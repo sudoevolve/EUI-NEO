@@ -219,35 +219,52 @@ Use a separate build directory for each backend combination. Vulkan requires a V
 
 ## Documentation
 
-- [Documentation index](https://sudoevolve.github.io/EUI-NEO/docs/README.md): public guides organized by topic; repository plans, reviews, and benchmark records live in `docs/internal/` and are excluded from the published site.
-- [Keyboard and control semantics](https://sudoevolve.github.io/EUI-NEO/docs/guides/keyboard-accessibility.md): navigation, focus, overlays, and semantic snapshots.
-- [Markdown viewport](https://sudoevolve.github.io/EUI-NEO/docs/guides/markdown-viewport.md): visible-content construction and cache contracts.
-- [Linux IME](https://sudoevolve.github.io/EUI-NEO/docs/platform/linux-ime-cursor.md): X11 positioning and troubleshooting.
+### Getting Started
 
-- [Quick Start and project overview](https://github.com/sudoevolve/EUI-NEO/blob/main/README.md): canonical app and CMake setup.
+- [Documentation index](https://sudoevolve.github.io/EUI-NEO/docs/README.md): public guides organized by topic; repository plans, reviews, and benchmark records live in `docs/internal/` and are excluded from the published site.
 - [Integration guide](https://sudoevolve.github.io/EUI-NEO/docs/guides/integration.md): SDK, `find_package`, FetchContent, and application entry-point boundaries.
+
+### Fundamentals
+
 - [DSL reference](https://sudoevolve.github.io/EUI-NEO/docs/guides/dsl.md): builders, primitives, layout, sizing, transitions, and loaders.
-- [Components](https://sudoevolve.github.io/EUI-NEO/docs/guides/components.md): component APIs and examples.
-- [Desktop UI](https://sudoevolve.github.io/EUI-NEO/docs/guides/desktop-ui.md): forms, dropdown popups, range sliders, typed tables, menus, and high-DPI windows.
-- [State](https://sudoevolve.github.io/EUI-NEO/docs/guides/state.md): persistent state and signals.
 - [Layout](https://sudoevolve.github.io/EUI-NEO/docs/guides/layout.md): row, column, stack, flow, sizing, and scrolling.
+- [State](https://sudoevolve.github.io/EUI-NEO/docs/guides/state.md): persistent state and signals.
 - [Events](https://sudoevolve.github.io/EUI-NEO/docs/guides/events.md): current keyboard, text, pointer, focus, and input dispatch.
 - [Animation](https://sudoevolve.github.io/EUI-NEO/docs/guides/animation.md): transitions, easing, and transforms.
+
+### Controls and Data
+
+- [Components](https://sudoevolve.github.io/EUI-NEO/docs/guides/components.md): component APIs and examples.
+- [Desktop UI](https://sudoevolve.github.io/EUI-NEO/docs/guides/desktop-ui.md): forms, dropdown popups, range sliders, typed tables, menus, and high-DPI windows.
+- [Keyboard and control semantics](https://sudoevolve.github.io/EUI-NEO/docs/guides/keyboard-accessibility.md): navigation, focus, overlays, and semantic snapshots.
+- [Markdown viewport](https://sudoevolve.github.io/EUI-NEO/docs/guides/markdown-viewport.md): visible-content construction and cache contracts.
+- [UI design skill](https://sudoevolve.github.io/EUI-NEO/docs/skills/eui-neo-ui-replicator/SKILL.md): detailed rules for generating or replicating polished EUI-NEO interfaces.
+
+### Media and Rendering
+
 - [Images](https://sudoevolve.github.io/EUI-NEO/docs/guides/images.md): local/remote images, SVG, GIF, and caching.
-- [Audio](https://sudoevolve.github.io/EUI-NEO/docs/guides/audio.md): miniaudio-backed playback, `eui::audio::Player`, resource paths, errors, and music-synchronized animation.
-- [Platform capabilities](https://sudoevolve.github.io/EUI-NEO/docs/guides/platform.md): windows, dialogs, URLs, clipboard, and tray.
-- [Modules](https://sudoevolve.github.io/EUI-NEO/docs/guides/modules.md): optional keyboard and serial modules.
-- [Network](https://sudoevolve.github.io/EUI-NEO/docs/guides/network.md): asynchronous requests and caching.
-- [Async](https://sudoevolve.github.io/EUI-NEO/docs/guides/async.md): asynchronous tasks and runtime result collection.
-- [Rendering architecture](https://sudoevolve.github.io/EUI-NEO/docs/architecture/rendering.md): renderer boundaries and backend flow.
 - [Dynamic textures and image streams](https://sudoevolve.github.io/EUI-NEO/docs/guides/dynamic-textures.md): RGBA8/BGRA8, NV12, I420, P010 frame submission and OpenGL/Vulkan behavior.
-- [Retained layer cache](https://sudoevolve.github.io/EUI-NEO/docs/architecture/retained-layers.md): cache lifecycle, constraints, and backend behavior.
+- [Audio](https://sudoevolve.github.io/EUI-NEO/docs/guides/audio.md): miniaudio-backed playback, `eui::audio::Player`, resource paths, errors, and music-synchronized animation.
 - [ShaderToy](https://sudoevolve.github.io/EUI-NEO/docs/guides/shadertoy.md): pass graphs and OpenGL/Vulkan shader contracts.
+
+### Services and Extensions
+
+- [Async](https://sudoevolve.github.io/EUI-NEO/docs/guides/async.md): asynchronous tasks and runtime result collection.
+- [Network](https://sudoevolve.github.io/EUI-NEO/docs/guides/network.md): asynchronous requests and caching.
+- [Platform capabilities](https://sudoevolve.github.io/EUI-NEO/docs/guides/platform.md): windows, dialogs, URLs, clipboard, and tray.
+- [Linux IME](https://sudoevolve.github.io/EUI-NEO/docs/platform/linux-ime-cursor.md): X11 positioning and troubleshooting.
+- [Modules](https://sudoevolve.github.io/EUI-NEO/docs/guides/modules.md): optional keyboard, serial, scientific plotting, and video examples, with module-local build rules.
+
+### Architecture and Maintenance
+
+- [Rendering architecture](https://sudoevolve.github.io/EUI-NEO/docs/architecture/rendering.md): renderer boundaries and backend flow.
+- [Retained layer cache](https://sudoevolve.github.io/EUI-NEO/docs/architecture/retained-layers.md): cache lifecycle, constraints, and backend behavior.
+- [Development and release guide](https://sudoevolve.github.io/EUI-NEO/docs/development/build-and-release.md): repository builds, tests, packaging, and maintenance.
+
+## Repository references
+
+- [Quick Start and project overview](https://github.com/sudoevolve/EUI-NEO/blob/main/README.md): canonical app and CMake setup.
+- [Chinese README](https://github.com/sudoevolve/EUI-NEO/blob/main/README.zh-CN.md): Chinese project overview and Quick Start.
 - [Runnable examples](https://github.com/sudoevolve/EUI-NEO/tree/main/examples): compact API demonstrations.
 - [Gallery application](https://github.com/sudoevolve/EUI-NEO/tree/main/apps/gallery): idiomatic multi-page composition and component usage.
-
-## Optional
-
-- [Chinese README](https://github.com/sudoevolve/EUI-NEO/blob/main/README.zh-CN.md): Chinese project overview and Quick Start.
-- [Development and release guide](https://sudoevolve.github.io/EUI-NEO/docs/development/build-and-release.md): repository builds, tests, packaging, and maintenance.
-- [UI design skill](https://github.com/sudoevolve/EUI-NEO/blob/main/docs/skills/eui-neo-ui-replicator/SKILL.md): detailed rules for generating or replicating polished EUI-NEO interfaces.
+- [Module examples](https://github.com/sudoevolve/EUI-NEO/tree/main/modules): examples and tests beside their owning modules.

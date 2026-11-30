@@ -1,37 +1,57 @@
 # 文档
 
-从[集成指南](guides/integration.md)开始接入；日常使用查阅组件、布局和事件。本文档对应当前源码，发布版本以 [GitHub Releases](https://github.com/sudoevolve/EUI-NEO/releases) 的 tag 为准。
+从[集成指南](guides/integration.md)开始。本文档对应当前源码，发布版本见 [Releases](https://github.com/sudoevolve/EUI-NEO/releases)。
 
-## 使用指南
+## 入门接入
 
 | 文档 | 内容 |
 | --- | --- |
 | [集成指南](guides/integration.md) | FetchContent、源码接入、安装 SDK、后端选择 |
+
+## 基础开发
+
+| 文档 | 内容 |
+| --- | --- |
+| [DSL 与界面声明](guides/dsl.md) | 应用入口、compose、Builder、图元和属性 |
+| [布局](guides/layout.md) | Row、Column、Stack、Flow、尺寸和滚动 |
+| [状态模型](guides/state.md) | 页面状态、Signal、状态作用域 |
+| [事件](guides/events.md) | 键盘、指针、文本、IME、事件派发 |
+| [动画](guides/animation.md) | 过渡、缓动、变换 |
+
+## 控件与数据
+
+| 文档 | 内容 |
+| --- | --- |
 | [组件](guides/components.md) | 控件、虚拟表格、实时曲线、长文本输入 |
 | [桌面表单与菜单](guides/desktop-ui.md) | 逻辑尺寸、Form、Dropdown、Slider 范围、表格选择、MenuBar |
 | [键盘与控件语义](guides/keyboard-accessibility.md) | Tab 导航、焦点、弹层、语义快照 |
-| [DSL](guides/dsl.md) | Builder、图元、属性、应用入口 |
-| [状态](guides/state.md) | 页面状态、Signal、状态作用域 |
-| [布局](guides/layout.md) | Row、Column、Stack、Flow、尺寸和滚动 |
-| [事件](guides/events.md) | 键盘、指针、文本、IME、事件派发 |
-| [动画](guides/animation.md) | 过渡、缓动、变换 |
+| [Markdown 视口](guides/markdown-viewport.md) | 只构建可见文本及缓存边界 |
+| [UI 设计技能](skills/eui-neo-ui-replicator/SKILL.md) | 生成与复刻界面的布局、主题和组件约定 |
+
+## 媒体与渲染
+
+| 文档 | 内容 |
+| --- | --- |
 | [图片](guides/images.md) | 图片、SVG、GIF、缓存 |
 | [动态纹理](guides/dynamic-textures.md) | 图像流、视频像素格式、GPU 图像 |
 | [音频](guides/audio.md) | 播放器、资源和同步 |
-| [网络](guides/network.md) | 文本与图片请求、结果缓存 |
-| [异步任务](guides/async.md) | 执行、取消、重启和回调生命周期 |
-| [平台能力](guides/platform.md) | 文件打开/保存、目录选择、窗口、托盘 |
-| [可选模块](guides/modules.md) | 键盘、串口、科学绘图模块的构建和接入 |
-| [Markdown 视口](guides/markdown-viewport.md) | 只构建可见文本及缓存边界 |
 | [Shadertoy](guides/shadertoy.md) | Pass graph、uniform、双后端契约 |
 
-## 架构与开发
+## 服务与扩展
+
+| 文档 | 内容 |
+| --- | --- |
+| [异步任务](guides/async.md) | 执行、取消、重启和回调生命周期 |
+| [网络](guides/network.md) | 文本与图片请求、结果缓存 |
+| [平台能力](guides/platform.md) | 文件打开/保存、目录选择、窗口、托盘 |
+| [Linux IME](platform/linux-ime-cursor.md) | X11 候选框定位与验证方法 |
+| [可选模块](guides/modules.md) | 键盘、串口、科学绘图和视频示例的构建与接入 |
+
+## 架构与维护
 
 - [渲染架构](architecture/rendering.md)：窗口、Runtime 和 GPU 后端边界。
 - [保留层缓存](architecture/retained-layers.md)：缓存生命周期、资源和限制。
 - [开发与发布](development/build-and-release.md)：构建、测试、SDK、发布流程。
-- [Linux IME](platform/linux-ime-cursor.md)：X11 候选框定位与验证方法。
-- [UI 设计技能](skills/eui-neo-ui-replicator/SKILL.md)：辅助生成与复刻界面的工作流。
 - [贡献规范](https://github.com/sudoevolve/EUI-NEO/blob/main/CONTRIBUTING.md)。
 
 ## 目录与命名约定

@@ -31,11 +31,30 @@ def check(root: Path, site_dir: Path | None = None) -> list[str]:
         errors.append('site/app.js: duplicate document entries')
     if set(catalog) != public_docs:
         errors.append(f'site catalog mismatch: missing={sorted(public_docs - set(catalog))}, stale={sorted(set(catalog) - public_docs)}')
+    category_block = re.search(r'const categories = \[(.*?)\n\];', app, re.S)
+    categories = re.findall(r'id: "([^"]+)", zh: "([^"]+)", en: "([^"]+)"',
+                            category_block.group(1) if category_block else '')
+    category_ids = [item[0] for item in categories]
+    entries = re.findall(r'category: "([^"]+)",\s+href: "(?:\.\./|\./)(docs/[^"#]+\.md)"', app)
+    if not categories or len(category_ids) != len(set(category_ids)):
+        errors.append('site/app.js: categories need unique IDs and bilingual labels')
+    if len(entries) != len(catalog) or {category for category, _ in entries} != set(category_ids):
+        errors.append('site/app.js: every document must belong to a nonempty, declared category')
+    elif [category_ids.index(category) for category, _ in entries] != sorted(category_ids.index(category) for category, _ in entries):
+        errors.append('site/app.js: documents must stay grouped in category order')
+    index = (root / 'docs' / 'README.md').read_text(encoding='utf-8')
+    index_links = re.findall(r'^(?:\| |- )\[[^\]\n]+\]\(((?:guides|architecture|development|platform|skills)/[^)]+\.md)\)', index, re.M)
+    if ['docs/' + path for path in index_links] != [path for path in catalog if path != 'docs/README.md']:
+        errors.append('docs/README.md: guide order must match the website catalog')
+    llms = (site / 'llms.txt').read_text(encoding='utf-8')
+    llms_links = re.findall(r'\]\(https://sudoevolve.github.io/EUI-NEO/(docs/[^)]+\.md)\)', llms)
+    if llms_links != catalog:
+        errors.append('site/llms.txt: guide order must match the website catalog')
     urls = [unquote(node.text or '') for node in ET.parse(site / 'sitemap.xml').iter('{http://www.sitemaps.org/schemas/sitemap/0.9}loc')]
     prefix = 'https://sudoevolve.github.io/EUI-NEO/'
-    expected = {prefix, prefix + 'llms.txt'} | {prefix + path for path in catalog}
-    if len(urls) != len(set(urls)) or set(urls) != expected:
-        errors.append('site/sitemap.xml: entries must match the public catalog exactly, without duplicates')
+    expected = [prefix, prefix + 'llms.txt'] + [prefix + path for path in catalog]
+    if urls != expected:
+        errors.append('site/sitemap.xml: entries must match public catalog order exactly, without duplicates')
     for name in ['index.html', 'app.js', 'llms.txt']:
         content = (site / name).read_text(encoding='utf-8')
         for path in re.findall(r'(?:\.\./|\./)(?:docs|assets)/[^"\s<>\)]+', content):

@@ -6,7 +6,7 @@ const copy = {
     "nav.start": "开始",
     "hero.eyebrow": "C++17 · OpenGL / Vulkan · GLFW / SDL2",
     "hero.title": "EUI-NEO",
-    "hero.lede": "一个基于 C++17、支持 GLFW/SDL2 和 OpenGL/Vulkan 的跨平台高性能轻量级 UI 框架。",
+    "hero.lede": "跨平台 C++17 UI 框架。",
     "hero.start": "开始接入",
     "hero.github": "GitHub",
     "hero.qq": "加入 QQ 群",
@@ -14,46 +14,39 @@ const copy = {
     "stats.window": "窗口后端",
     "stats.render": "渲染后端",
     "stats.components": "组件",
-    "why.eyebrow": "Why EUI-NEO",
-    "why.title": "为 C++ 应用保留速度、控制力和现代 UI 体验。",
+    "why.title": "功能",
     "why.performance.title": "按需渲染",
-    "why.performance.text": "静止时等待事件，有动画才推进帧；脏区、framebuffer cache 和保留层缓存减少重复绘制。",
+    "why.performance.text": "空闲时等待事件，脏区与图层缓存减少重绘。",
     "why.backends.title": "后端可选",
-    "why.backends.text": "GLFW / SDL2 窗口后端，OpenGL / Vulkan 渲染后端，同一套 DSL 输出。",
+    "why.backends.text": "窗口与渲染后端可独立选择。",
     "why.cpp.title": "C++ 直写",
-    "why.cpp.text": "无需引入 WebView 或脚本运行时，直接在 C++17 项目里声明界面和状态。",
+    "why.cpp.text": "用 C++ 声明界面和状态。",
     "why.components.title": "数据与交互",
-    "why.components.text": "虚拟表格支持排序、筛选和列宽调整；实时曲线按绘图区降采样，控件支持键盘导航与焦点反馈。",
-    "docs.eyebrow": "Documentation",
-    "docs.title": "从接入到开发，按主题查阅",
-    "docs.lede": "使用指南、架构和平台说明对应当前源码；已发布版本请查阅 Releases。",
+    "why.components.text": "表格排序与筛选、曲线降采样、键盘导航。",
+    "docs.title": "文档",
+    "docs.lede": "文档对应当前源码，发布版本见 Releases。",
     "docs.searchLabel": "搜索",
-    "docs.searchPlaceholder": "搜索 DSL、Vulkan、IME、组件、布局...",
+    "docs.searchPlaceholder": "标题或关键词",
     "docs.empty": "没有匹配的文档。",
+    "docs.count": "篇",
     "reader.loading": "正在读取文档...",
-    "reader.error": "文档读取失败，请检查本地服务或路径。",
-    "rendering.eyebrow": "Rendering Core",
-    "rendering.title": "统一 Runtime，双渲染后端",
-    "rendering.lede": "窗口、输入、Runtime 和 GPU 后端各守边界；dirty rect、render cache 和保留层缓存已覆盖 OpenGL / Vulkan。",
+    "reader.error": "文档加载失败，请重试。",
+    "rendering.title": "渲染",
     "flow.compose.title": "Compose",
-    "flow.compose.text": "C++ DSL 构建 UI 树，Runtime 负责布局、状态同步和交互派发。",
+    "flow.compose.text": "构建 UI 树，计算布局并派发交互。",
     "flow.dirty.title": "Dirty Rect",
-    "flow.dirty.text": "按 id 保留图元，变化时合并脏区；背景模糊会将受影响的采样区域一起重绘。",
+    "flow.dirty.text": "合并变化区域，重绘受影响的内容。",
     "flow.backend.title": "Backend",
-    "flow.backend.text": "OpenGL 与 Vulkan 各自管理 pipeline、atlas、texture、render cache、保留层和 frame lifecycle。",
-    "components.eyebrow": "Component Layer",
-    "components.title": "为工具型界面准备的组件层",
-    "components.lede": "从长文本输入、虚拟列表到表格和实时曲线，复用同一套主题、键盘导航和控件语义。文件保存与目录选择调用系统对话框。",
-    "start.eyebrow": "Quick Start",
+    "flow.backend.text": "OpenGL / Vulkan 管理 GPU 资源与绘制。",
+    "components.title": "组件",
     "start.title": "快速开始",
-    "start.lede": "只需一个 CMakeLists.txt 和一个 main.cpp，CMake 会自动拉取 EUI-NEO。",
     "start.cmake": "CMakeLists.txt",
     "start.app": "main.cpp",
     "start.build": "bash",
     "start.copy": "复制",
     "start.copied": "已复制",
     "start.copyFailed": "复制失败",
-    "start.guide": "安装与进阶接入",
+    "start.guide": "集成指南",
     "filter.all": "全部",
     "footer.contributors": "贡献者",
     "footer.rights": " · Apache License 2.0"
@@ -65,7 +58,7 @@ const copy = {
     "nav.start": "Start",
     "hero.eyebrow": "C++17 · OpenGL / Vulkan · GLFW / SDL2",
     "hero.title": "EUI-NEO",
-    "hero.lede": "A cross-platform, high-performance, low-overhead C++17 UI framework with GLFW/SDL2 window backends and OpenGL/Vulkan render backends.",
+    "hero.lede": "A cross-platform C++17 UI framework.",
     "hero.start": "Get Started",
     "hero.github": "GitHub",
     "hero.qq": "Join QQ Group",
@@ -73,144 +66,90 @@ const copy = {
     "stats.window": "window backends",
     "stats.render": "render backends",
     "stats.components": "components",
-    "why.eyebrow": "Why EUI-NEO",
-    "why.title": "Keep native C++ apps fast, controllable, and visually modern.",
+    "why.title": "Features",
     "why.performance.title": "On-demand rendering",
-    "why.performance.text": "Idle apps wait for events; animated views advance frames only when needed, while dirty regions, framebuffer cache, and retained layers reduce redraw work.",
+    "why.performance.text": "Wait for events when idle; dirty regions and layer caches reduce redraws.",
     "why.backends.title": "Backend choice",
-    "why.backends.text": "Use GLFW or SDL2 for windows, OpenGL or Vulkan for rendering, with one shared DSL.",
-    "why.cpp.title": "Native C++ workflow",
-    "why.cpp.text": "No WebView or scripting runtime. Declare UI and state directly inside a C++17 project.",
+    "why.backends.text": "Choose window and render backends independently.",
+    "why.cpp.title": "Native C++",
+    "why.cpp.text": "Declare UI and state in C++.",
     "why.components.title": "Data and interaction",
-    "why.components.text": "Virtual tables support sorting, filtering, and column resizing. Live charts downsample to the plot width, while controls provide keyboard navigation and focus feedback.",
-    "docs.eyebrow": "Documentation",
-    "docs.title": "Find your guide, from integration to development",
-    "docs.lede": "Guides, architecture, and platform references follow the current source. See Releases for published versions.",
+    "why.components.text": "Table sorting and filtering, chart downsampling, and keyboard navigation.",
+    "docs.title": "Docs",
+    "docs.lede": "Docs follow current source; see Releases for published versions.",
     "docs.searchLabel": "Search",
-    "docs.searchPlaceholder": "Search DSL, Vulkan, IME, components, layout...",
+    "docs.searchPlaceholder": "Title or keyword",
     "docs.empty": "No matching documents.",
+    "docs.count": "guides",
     "reader.loading": "Loading document...",
-    "reader.error": "Could not load this document. Check the local server or path.",
-    "rendering.eyebrow": "Rendering Core",
-    "rendering.title": "One Runtime, two render backends",
-    "rendering.lede": "Windowing, input, Runtime, and GPU backends stay separated; dirty rects, render cache, and retained layer cache now cover OpenGL and Vulkan.",
+    "reader.error": "Could not load this document. Please retry.",
+    "rendering.title": "Rendering",
     "flow.compose.title": "Compose",
-    "flow.compose.text": "The C++ DSL builds the UI tree while Runtime owns layout, state sync, and interaction dispatch.",
+    "flow.compose.text": "Build the UI tree, compute layout, and dispatch interactions.",
     "flow.dirty.title": "Dirty Rect",
-    "flow.dirty.text": "Primitives are retained by id and changes merge dirty regions; backdrop blur also repaints affected sampling regions.",
+    "flow.dirty.text": "Merge changed regions and repaint affected content.",
     "flow.backend.title": "Backend",
-    "flow.backend.text": "OpenGL and Vulkan manage their own pipelines, atlases, textures, render cache, retained layers, and frame lifecycle.",
-    "components.eyebrow": "Component Layer",
-    "components.title": "A component layer for tool-grade interfaces",
-    "components.lede": "Text editors, virtual lists, tables, and live charts share themes, keyboard navigation, and control semantics. File saving and directory selection use system dialogs.",
-    "start.eyebrow": "Quick Start",
-    "start.title": "Start",
-    "start.lede": "Create one CMakeLists.txt and one main.cpp; CMake fetches EUI-NEO automatically.",
+    "flow.backend.text": "OpenGL / Vulkan manage GPU resources and drawing.",
+    "components.title": "Components",
+    "start.title": "Quick Start",
     "start.cmake": "CMakeLists.txt",
     "start.app": "main.cpp",
     "start.build": "bash",
     "start.copy": "Copy",
     "start.copied": "Copied",
     "start.copyFailed": "Copy failed",
-    "start.guide": "Install and integrate",
+    "start.guide": "Integration Guide",
     "filter.all": "All",
     "footer.contributors": "Contributors",
     "footer.rights": " · Apache License 2.0"
   }
 };
 
-const categories = {
-  zh: ["全部", "核心", "渲染", "组件", "平台", "流程"],
-  en: ["All", "Core", "Rendering", "Components", "Platform", "Workflow"]
-};
+const categories = [
+  { id: "getting-started", zh: "入门接入", en: "Getting Started" },
+  { id: "fundamentals", zh: "基础开发", en: "Fundamentals" },
+  { id: "components", zh: "控件与数据", en: "Controls and Data" },
+  { id: "media", zh: "媒体与渲染", en: "Media and Rendering" },
+  { id: "extensions", zh: "服务与扩展", en: "Services and Extensions" },
+  { id: "architecture", zh: "架构与维护", en: "Architecture and Maintenance" }
+];
 
-const categoryMap = {
-  "全部": "all",
-  "核心": "core",
-  "渲染": "rendering",
-  "组件": "components",
-  "平台": "platform",
-  "流程": "workflow",
-  "All": "all",
-  "Core": "core",
-  "Rendering": "rendering",
-  "Components": "components",
-  "Platform": "platform",
-  "Workflow": "workflow"
-};
-
-// Ordered from onboarding to internals: integrate first, then daily-use
-// component/framework docs, then advanced DSL/rendering internals last.
 const docs = [
   {
-    category: "workflow",
+    category: "getting-started",
     href: "../docs/README.md",
-    zh: { title: "文档目录", desc: "按使用指南、架构、平台和开发流程查找现行文档。" },
-    en: { title: "Documentation Index", desc: "Current guides, architecture, platform references, and development workflows." },
+    zh: { title: "文档目录", desc: "全部指南与参考。" },
+    en: { title: "Documentation Index", desc: "All guides and references." },
     tags: "documentation index guide 文档 目录"
   },
   {
-    category: "workflow",
+    category: "getting-started",
     href: "../docs/guides/integration.md",
     zh: {
       title: "集成指南",
-      desc: "Quick Start、安装 SDK 和 FetchContent，从零接入 EUI-NEO。"
+      desc: "SDK、FetchContent 与 CMake 接入。"
     },
     en: {
       title: "Integration Guide",
-      desc: "Quick Start, SDK installation, and FetchContent to bring EUI-NEO into a project."
+      desc: "SDK, FetchContent, and CMake setup."
     },
     tags: "integration cmake sdk install find_package fetchcontent app quick start"
   },
   {
-    category: "workflow",
-    href: "../docs/development/build-and-release.md",
+    category: "fundamentals",
+    href: "../docs/guides/dsl.md",
     zh: {
-      title: "开发与发布",
-      desc: "构建、验证、release 和项目维护流程。"
+      title: "DSL 与界面声明",
+      desc: "应用入口、compose、Builder 与图元。"
     },
     en: {
-      title: "Development And Release",
-      desc: "Builds, verification, releases, and maintenance workflow."
+      title: "DSL and UI Composition",
+      desc: "App entry, compose, builders, and primitives."
     },
-    tags: "development release build verify"
+    tags: "dsl ui compose builder primitive layout interaction"
   },
   {
-    category: "components",
-    href: "../docs/guides/components.md",
-    zh: {
-      title: "组件",
-      desc: "长文本输入、虚拟表格、排序筛选、列宽调整和实时曲线。"
-    },
-    en: {
-      title: "Components",
-      desc: "Text editing, virtual tables, sorting, filtering, column resizing, and live charts."
-    },
-    tags: "components button input chart picker datatable markdown tooltip context menu mouse area signal virtual sort filter resize downsample 撤销 预算 表格 虚拟 排序 筛选 列宽 曲线 降采样"
-  },
-  {
-    category: "components",
-    href: "../docs/guides/desktop-ui.md",
-    zh: { title: "桌面界面", desc: "表单布局、下拉弹层、范围滑块、类型化表格、菜单与高 DPI 窗口。" },
-    en: { title: "Desktop UI", desc: "Forms, dropdown popups, range sliders, typed tables, menus, and high-DPI windows." },
-    tags: "desktop form label dropdown slider datatable menubar dpi 桌面 表单 下拉 滑块 表格 菜单"
-  },
-  {
-    category: "components",
-    href: "../docs/guides/keyboard-accessibility.md",
-    zh: { title: "键盘与控件语义", desc: "Tab 导航、焦点反馈、弹层焦点恢复与语义快照。" },
-    en: { title: "Keyboard and Control Semantics", desc: "Tab navigation, focus feedback, popup focus restoration, and semantic snapshots." },
-    tags: "accessibility keyboard focus tab semantics 无障碍 键盘 焦点 语义"
-  },
-  {
-    category: "components",
-    href: "../docs/guides/markdown-viewport.md",
-    zh: { title: "Markdown 视口", desc: "大文档只构建可见段落，保留全文高度与稳定标识。" },
-    en: { title: "Markdown Viewport", desc: "Build visible content while preserving full document bounds and stable IDs." },
-    tags: "markdown viewport virtual document 文档 视口 虚拟化"
-  },
-  {
-    category: "core",
+    category: "fundamentals",
     href: "../docs/guides/layout.md",
     zh: {
       title: "布局",
@@ -223,7 +162,7 @@ const docs = [
     tags: "layout row column stack flex"
   },
   {
-    category: "core",
+    category: "fundamentals",
     href: "../docs/guides/state.md",
     zh: {
       title: "状态模型",
@@ -236,33 +175,7 @@ const docs = [
     tags: "state signal controlled binding lifecycle"
   },
   {
-    category: "core",
-    href: "../docs/guides/animation.md",
-    zh: {
-      title: "动画",
-      desc: "Transition、缓动、状态动画和 transform。"
-    },
-    en: {
-      title: "Animation",
-      desc: "Transitions, easing, state animation, and transforms."
-    },
-    tags: "animation transition easing transform"
-  },
-  {
-    category: "core",
-    href: "../docs/guides/images.md",
-    zh: {
-      title: "图片",
-      desc: "图片源、远程图片、SVG、GIF 和纹理缓存。"
-    },
-    en: {
-      title: "Images",
-      desc: "Image sources, remote images, SVG, GIF, and texture cache."
-    },
-    tags: "image svg gif texture cache remote"
-  },
-  {
-    category: "platform",
+    category: "fundamentals",
     href: "../docs/guides/events.md",
     zh: {
       title: "事件",
@@ -275,33 +188,113 @@ const docs = [
     tags: "events input ime focus mouse keyboard"
   },
   {
-    category: "core",
+    category: "fundamentals",
+    href: "../docs/guides/animation.md",
+    zh: {
+      title: "动画",
+      desc: "Transition、缓动、状态动画和 transform。"
+    },
+    en: {
+      title: "Animation",
+      desc: "Transitions, easing, state animation, and transforms."
+    },
+    tags: "animation transition easing transform"
+  },
+  {
+    category: "components",
+    href: "../docs/guides/components.md",
+    zh: {
+      title: "组件",
+      desc: "输入、表格、图表与交互控件。"
+    },
+    en: {
+      title: "Components",
+      desc: "Inputs, tables, charts, and controls."
+    },
+    tags: "components button input chart picker datatable markdown tooltip context menu mouse area signal virtual sort filter resize downsample 撤销 预算 表格 虚拟 排序 筛选 列宽 曲线 降采样"
+  },
+  {
+    category: "components",
+    href: "../docs/guides/desktop-ui.md",
+    zh: { title: "桌面界面", desc: "表单、下拉框、滑块、菜单与 DPI。" },
+    en: { title: "Desktop UI", desc: "Forms, dropdowns, sliders, menus, and DPI." },
+    tags: "desktop form label dropdown slider datatable menubar dpi 桌面 表单 下拉 滑块 表格 菜单"
+  },
+  {
+    category: "components",
+    href: "../docs/guides/keyboard-accessibility.md",
+    zh: { title: "键盘与控件语义", desc: "Tab 导航、焦点与语义快照。" },
+    en: { title: "Keyboard and Control Semantics", desc: "Tab navigation, focus, and semantic snapshots." },
+    tags: "accessibility keyboard focus tab semantics 无障碍 键盘 焦点 语义"
+  },
+  {
+    category: "components",
+    href: "../docs/guides/markdown-viewport.md",
+    zh: { title: "Markdown 视口", desc: "段落虚拟化与高度缓存。" },
+    en: { title: "Markdown Viewport", desc: "Paragraph virtualization and height caching." },
+    tags: "markdown viewport virtual document 文档 视口 虚拟化"
+  },
+  {
+    category: "components",
+    href: "../docs/skills/eui-neo-ui-replicator/SKILL.md",
+    zh: { title: "UI 设计技能", desc: "界面生成与复刻规范。" },
+    en: { title: "UI Design Skill", desc: "UI generation and replication rules." },
+    tags: "skill design replicate UI 设计 复刻"
+  },
+  {
+    category: "media",
+    href: "../docs/guides/images.md",
+    zh: {
+      title: "图片",
+      desc: "图片源、远程图片、SVG、GIF 和纹理缓存。"
+    },
+    en: {
+      title: "Images",
+      desc: "Image sources, remote images, SVG, GIF, and texture cache."
+    },
+    tags: "image svg gif texture cache remote"
+  },
+  {
+    category: "media",
+    href: "../docs/guides/dynamic-textures.md",
+    zh: {
+      title: "动态纹理与图像流",
+      desc: "RGBA、YUV 帧提交与后端支持。"
+    },
+    en: {
+      title: "Dynamic Textures And Image Streams",
+      desc: "RGBA and YUV frame submission and backend support."
+    },
+    tags: "dynamic texture image stream rgba8 bgra8 nv12 i420 p010 yuv video remote desktop opengl vulkan"
+  },
+  {
+    category: "media",
     href: "../docs/guides/audio.md",
     zh: {
       title: "音频",
-      desc: "miniaudio 播放器、资源路径、错误处理和配乐卡点同步。"
+      desc: "播放器、资源路径与动画同步。"
     },
     en: {
       title: "Audio",
-      desc: "miniaudio playback, resource paths, errors, and music-synchronized animation."
+      desc: "Playback, resource paths, and animation sync."
     },
     tags: "audio miniaudio player music beat sync position duration mp3 wav flac ogg"
   },
   {
-    category: "platform",
-    href: "../docs/guides/network.md",
+    category: "media",
+    href: "../docs/guides/shadertoy.md",
     zh: {
-      title: "网络",
-      desc: "异步文本请求、图片请求和网络结果缓存。"
+      title: "Shadertoy",
+      desc: "Pass graph、通道、uniform 与预设。"
     },
     en: {
-      title: "Network",
-      desc: "Async text requests, image requests, and network result cache."
+      title: "Shadertoy",
+      desc: "Pass graphs, channels, uniforms, and presets."
     },
-    tags: "network async image request curl"
+    tags: "shadertoy shader graph pass channel uniform opengl vulkan"
   },
   {
-    category: "platform",
+    category: "extensions",
     href: "../docs/guides/async.md",
     zh: {
       title: "异步",
@@ -314,109 +307,89 @@ const docs = [
     tags: "async task request runtime"
   },
   {
-    category: "platform",
+    category: "extensions",
+    href: "../docs/guides/network.md",
+    zh: {
+      title: "网络",
+      desc: "异步文本请求、图片请求和网络结果缓存。"
+    },
+    en: {
+      title: "Network",
+      desc: "Async text requests, image requests, and network result cache."
+    },
+    tags: "network async image request curl"
+  },
+  {
+    category: "extensions",
     href: "../docs/guides/platform.md",
     zh: {
       title: "平台能力",
-      desc: "文件打开与保存、目录选择、URL、托盘和窗口能力。"
+      desc: "文件对话框、目录、URL、托盘与窗口。"
     },
     en: {
       title: "Platform Capabilities",
-      desc: "Open and save files, select directories, and use URLs, tray, and windows."
+      desc: "File dialogs, directories, URLs, tray, and windows."
     },
     tags: "platform dialog save directory folder tray clipboard window 保存 目录 文件 对话框"
   },
   {
-    category: "core",
+    category: "extensions",
+    href: "../docs/platform/linux-ime-cursor.md",
+    zh: { title: "Linux IME", desc: "X11 候选框定位与排查。" },
+    en: { title: "Linux IME", desc: "X11 candidate-window positioning and troubleshooting." },
+    tags: "linux x11 ime xim cursor input method 输入法 候选框"
+  },
+  {
+    category: "extensions",
     href: "../docs/guides/modules.md",
     zh: {
       title: "模块",
-      desc: "键盘、串口、科学绘图等可选功能模块的构建、使用和开发约束。"
+      desc: "键盘、串口、科学绘图与视频示例。"
     },
     en: {
       title: "Modules",
-      desc: "Build, usage, and development rules for optional keyboard, serial, and scientific plotting modules."
+      desc: "Keyboard, serial, scientific plotting, and video examples."
     },
     tags: "modules keyboard serial plot scientific optional feature 科学 绘图"
   },
   {
-    category: "core",
-    href: "../docs/guides/dsl.md",
-    zh: {
-      title: "DSL 设计与当前实现",
-      desc: "进阶：元素、布局属性、交互和 DSL app 入口的底层设计。"
-    },
-    en: {
-      title: "DSL Design",
-      desc: "Advanced: elements, layout properties, interactions, and the DSL app entry internals."
-    },
-    tags: "dsl ui compose layout interaction advanced internal"
-  },
-  {
-    category: "rendering",
+    category: "architecture",
     href: "../docs/architecture/rendering.md",
     zh: {
-      title: "渲染后端架构与流程",
-      desc: "GLFW/SDL2、OpenGL/Vulkan、Runtime 边界和渲染流程。"
+      title: "渲染架构",
+      desc: "Runtime、窗口与 GPU 后端边界。"
     },
     en: {
-      title: "Render Backend Architecture And Pipeline",
-      desc: "Boundaries and pipeline across GLFW/SDL2, OpenGL/Vulkan, and Runtime."
+      title: "Rendering Architecture",
+      desc: "Runtime, window, and GPU backend boundaries."
     },
     tags: "opengl vulkan glfw sdl2 backend runtime render dirty rect cache retained layer blur fps"
   },
   {
-    category: "rendering",
-    href: "../docs/guides/dynamic-textures.md",
-    zh: {
-      title: "动态纹理与图像流",
-      desc: "RGBA8/BGRA8、NV12、I420、P010 动态帧提交，以及 OpenGL/Vulkan 后端行为。"
-    },
-    en: {
-      title: "Dynamic Textures And Image Streams",
-      desc: "Dynamic frame submission for RGBA8/BGRA8, NV12, I420, and P010 across OpenGL/Vulkan."
-    },
-    tags: "dynamic texture image stream rgba8 bgra8 nv12 i420 p010 yuv video remote desktop opengl vulkan"
-  },
-  {
-    category: "rendering",
+    category: "architecture",
     href: "../docs/architecture/retained-layers.md",
     zh: {
       title: "保留层缓存",
-      desc: "稳定静态子树和相邻绘制段的离屏图层缓存，以及 OpenGL / Vulkan 后端资源和限制。"
+      desc: "离屏图层缓存、资源与限制。"
     },
     en: {
       title: "Retained Layer Cache",
-      desc: "Offscreen layer caching for stable static subtrees, with OpenGL / Vulkan backend resources and limits."
+      desc: "Offscreen layer caching, resources, and limits."
     },
     tags: "retained layer cache static subtree opengl vulkan framebuffer texture"
   },
   {
-    category: "rendering",
-    href: "../docs/guides/shadertoy.md",
+    category: "architecture",
+    href: "../docs/development/build-and-release.md",
     zh: {
-      title: "Shadertoy 底层图元",
-      desc: "Pass graph、通道、uniform、预设以及 OpenGL / Vulkan 双后端契约。"
+      title: "开发与发布",
+      desc: "构建、验证、release 和项目维护流程。"
     },
     en: {
-      title: "Shadertoy Primitive",
-      desc: "Pass graphs, channels, uniforms, presets, and the shared OpenGL / Vulkan contract."
+      title: "Development And Release",
+      desc: "Builds, verification, releases, and maintenance workflow."
     },
-    tags: "shadertoy shader graph pass channel uniform opengl vulkan"
-  },
-  {
-    category: "platform",
-    href: "../docs/platform/linux-ime-cursor.md",
-    zh: { title: "Linux IME", desc: "GLFW X11 输入法候选框定位、环境要求和排查方法。" },
-    en: { title: "Linux IME", desc: "GLFW X11 candidate-window positioning, requirements, and troubleshooting." },
-    tags: "linux x11 ime xim cursor input method 输入法 候选框"
-  },
-  {
-    category: "workflow",
-    href: "../docs/skills/eui-neo-ui-replicator/SKILL.md",
-    zh: { title: "UI 设计技能", desc: "辅助生成与复刻界面的布局、主题和组件使用约定。" },
-    en: { title: "UI Design Skill", desc: "Layout, theme, and component conventions for generating and replicating interfaces." },
-    tags: "skill design replicate UI 设计 复刻"
+    tags: "development release build verify"
   }
 ];
 
@@ -502,13 +475,15 @@ function setTheme(theme) {
 
 function renderFilters() {
   filters.innerHTML = "";
-  categories[currentLang].forEach((label) => {
+  const choices = [{ id: "all", zh: copy.zh["filter.all"], en: copy.en["filter.all"] }, ...categories];
+  choices.forEach((category) => {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "filter-button";
-    button.textContent = label;
-    const value = categoryMap[label];
+    button.textContent = category[currentLang];
+    const value = category.id;
     button.classList.toggle("active", value === activeCategory);
+    button.setAttribute("aria-pressed", String(value === activeCategory));
     button.addEventListener("click", () => {
       activeCategory = value;
       renderFilters();
@@ -525,8 +500,8 @@ function docMatches(doc, query) {
   if (!query) {
     return true;
   }
-  const localized = doc[currentLang];
-  const haystack = `${localized.title} ${localized.desc} ${doc.tags}`.toLowerCase();
+  const category = categories.find((item) => item.id === doc.category);
+  const haystack = `${doc.zh.title} ${doc.zh.desc} ${doc.en.title} ${doc.en.desc} ${doc.tags} ${category.zh} ${category.en}`.toLowerCase();
   return haystack.includes(query);
 }
 
@@ -541,26 +516,41 @@ function renderDocs() {
     docsGrid.appendChild(empty);
     return;
   }
-  matched.forEach((doc, index) => {
-    const localized = doc[currentLang];
-    const card = document.createElement("a");
-    card.className = "doc-card";
-    card.href = doc.href;
-    card.addEventListener("click", (event) => {
-      event.preventDefault();
-      openReader(doc);
-    });
-    card.innerHTML = `
-      <span class="doc-number">${String(index + 1).padStart(2, "0")}</span>
-      <span class="doc-category">${categoryLabel(doc.category)}</span>
-      <div class="doc-copy">
-        <h3>${escapeHtml(localized.title)}</h3>
-        <p>${escapeHtml(localized.desc)}</p>
+  categories.forEach((category) => {
+    const groupDocs = matched.filter((doc) => doc.category === category.id);
+    if (!groupDocs.length) return;
+    const group = document.createElement("div");
+    group.className = "doc-group";
+    group.setAttribute("role", "group");
+    group.setAttribute("aria-labelledby", `doc-group-${category.id}`);
+    group.innerHTML = `
+      <div class="doc-group-heading">
+        <h3 id="doc-group-${category.id}">${category[currentLang]}</h3>
+        <span class="doc-group-count">${groupDocs.length} ${t("docs.count")}</span>
       </div>
-      <span class="doc-arrow" aria-hidden="true">›</span>
     `;
-    docsGrid.appendChild(card);
-    observeReveal(card, "doc", index);
+    groupDocs.forEach((doc) => {
+      const index = docs.indexOf(doc);
+      const localized = doc[currentLang];
+      const card = document.createElement("a");
+      card.className = "doc-card";
+      card.href = doc.href;
+      card.addEventListener("click", (event) => {
+        event.preventDefault();
+        openReader(doc);
+      });
+      card.innerHTML = `
+        <span class="doc-number">${String(index + 1).padStart(2, "0")}</span>
+        <div class="doc-copy">
+          <h4>${escapeHtml(localized.title)}</h4>
+          <p>${escapeHtml(localized.desc)}</p>
+        </div>
+        <span class="doc-arrow" aria-hidden="true">›</span>
+      `;
+      group.appendChild(card);
+      observeReveal(card, "doc", index);
+    });
+    docsGrid.appendChild(group);
   });
 }
 
@@ -756,8 +746,8 @@ function findDocumentByHref(href) {
 }
 
 function categoryLabel(value) {
-  const list = categories[currentLang];
-  return list.find((label) => categoryMap[label] === value) || value;
+  const category = categories.find((item) => item.id === value);
+  return category ? category[currentLang] : value;
 }
 
 function escapeHtml(value) {
