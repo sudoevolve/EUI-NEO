@@ -14,6 +14,7 @@
 ```powershell
 & "$env:VCPKG_ROOT\vcpkg.exe" install ffmpeg
 cmake -S . -B build-video `
+  -DEUI_ENABLE_MODULES=ON `
   -DEUI_BUILD_APPS=OFF `
   -DEUI_BUILD_FFMPEG_VIDEO_EXAMPLE=ON `
   -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT\scripts\buildsystems\vcpkg.cmake"
@@ -21,6 +22,7 @@ cmake --build build-video --config Release --target ffmpeg_video_player --parall
 ```
 
 使用其他包管理器时，确保 CMake 能通过 `find_package(FFMPEG)` 找到 FFmpeg 的头文件和库。
+示例源码和构建规则均归属 `modules/ffmpeg/`；关闭模块发现或移除该目录时不注册此目标。
 
 ## 运行
 

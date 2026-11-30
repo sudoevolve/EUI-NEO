@@ -1,5 +1,4 @@
 #include "eui_neo.h"
-#include "core/platform/platform.h"
 
 extern "C" {
 #include <libavcodec/avcodec.h>
@@ -400,7 +399,7 @@ private:
             std::lock_guard lock(statusMutex_);
             status_ = std::move(value);
         }
-        core::platform::requestUiUpdate();
+        app::requestUpdate();
     }
 
     void decodeLoop(const std::string& source) {

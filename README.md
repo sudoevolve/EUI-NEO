@@ -138,7 +138,7 @@ core/         DSL, Runtime, primitives, text, image, network, and platform code
 docs/         User guides, architecture, and development documentation
 docs/internal/ Repository plans, reviews, validation records, and benchmark data
 examples/     Short, single-screen API demonstrations
-modules/      Optional feature modules such as keyboard and serial
+modules/      Optional modules with their own examples, tests, and build rules (keyboard, serial, plot, FFmpeg)
 apps/         Longer or multi-page applications; each app lives in its own folder
 include/      Public include path: eui_neo.h and eui/* facade headers
 tests/        Probe sources, fixture apps, and local benchmark notes

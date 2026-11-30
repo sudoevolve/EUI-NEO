@@ -2,6 +2,12 @@
 
 Cross-platform serial port communication module.
 
+The UI example is [examples/serial_tool.cpp](examples/serial_tool.cpp).
+Enable `EUI_ENABLE_MODULES=ON` and `EUI_BUILD_APPS=ON`, then build target
+`serial_tool`. It is a module example rather than an `EUI_BUILD_USER_APPS` target.
+The `serial_port` regression test lives in `tests/`, links `eui::module_serial`,
+and is registered when `EUI_BUILD_TEST_FIXTURES=ON`.
+
 `SerialPort` 独占系统串口资源，不可复制，可通过 `std::move` 转移所有权。`open()` 在新设备全部配置成功后才替换当前连接；失败时释放本次创建的资源，并保留原有连接（若存在）。移动后的源对象处于关闭状态。
 
 ## Usage

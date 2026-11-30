@@ -88,16 +88,8 @@ jobs:
           $arch = "${{ runner.arch }}".ToLowerInvariant()
           $out = "dist/EUI-NEO-$label-windows-$arch-runtime.zip"
           $binDir = "build/Release"
-          $runtimeApps = @(
-            Get-ChildItem examples -Filter *.cpp -File |
-              Where-Object { $_.BaseName -ne 'ffmpeg_video_player' } |
-              ForEach-Object { $_.BaseName }
-            Get-ChildItem apps -Filter *.cpp -File |
-              ForEach-Object { $_.BaseName }
-            Get-ChildItem apps -Directory |
-              Where-Object { Test-Path (Join-Path $_.FullName 'app.cpp') } |
-              ForEach-Object { $_.Name }
-          ) | Sort-Object -Unique
+          $runtimeApps = Get-Content build/eui-runtime-apps.txt |
+            Where-Object { -not [string]::IsNullOrWhiteSpace($_) }
 
           $items = @()
           $missing = @()
@@ -136,18 +128,11 @@ jobs:
           out="dist/EUI-NEO-${label}-${{ matrix.platform }}-${arch}-runtime.tar.gz"
 
           files=()
-          shopt -s nullglob
           runtime_apps=()
           missing=()
-          for src in examples/*.cpp apps/*.cpp; do
-            [ -f "$src" ] || continue
-            [ "$(basename "$src" .cpp)" = "ffmpeg_video_player" ] && continue
-            runtime_apps+=("$(basename "$src" .cpp)")
-          done
-          for src in apps/*/app.cpp; do
-            [ -f "$src" ] || continue
-            runtime_apps+=("$(basename "$(dirname "$src")")")
-          done
+          while IFS= read -r app; do
+            [ -n "$app" ] && runtime_apps+=("$app")
+          done < build/eui-runtime-apps.txt
           for app in "${runtime_apps[@]}"; do
             if [ -x "build/$app" ]; then
               files+=("build/$app")

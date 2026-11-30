@@ -192,7 +192,7 @@ Use these built-ins first:
 - Surfaces, typography, and diagnostics: `components::card`, `components::panel`, `components::text`, `components::image`, `components::layoutDebugOverlay`, `components::theme`
 - Workshop components: `components::workshop::heartSwitch`, `components::workshop::neumorphicButton`, `components::workshop::cardSlider`, `components::workshop::tiltCard`
 
-This is a component and composition index, not an exhaustive API reference. The framework surface also includes the core DSL primitives (`Rect`, `Text`, `Image`, `Svg`, `Polygon`, `Row`, `Column`, `Stack`, `Flow`, loaders, transitions, animation, focus, accessibility, and Runtime bindings), public services (`eui::audio`, `eui::network`, `eui::image`, `eui::platform`, `eui::json`, `eui::window`, `eui::async`, `eui::animation`, and `eui::Signal`), and optional modules (`modules/keyboard`, `modules/serial`, and `modules/plot`). Use these current guides as the API map: `dsl.md`, `layout.md`, `events.md`, `state.md`, `animation.md`, `keyboard-accessibility.md`, `images.md`, `dynamic-textures.md`, `audio.md`, `network.md`, `async.md`, `platform.md`, `modules.md`, and `shadertoy.md`; `integration.md` covers application setup and public facades. Verify exact names in headers when a guide and code disagree.
+This is a component and composition index, not an exhaustive API reference. The framework surface also includes the core DSL primitives (`Rect`, `Text`, `Image`, `Svg`, `Polygon`, `Row`, `Column`, `Stack`, `Flow`, loaders, transitions, animation, focus, accessibility, and Runtime bindings), public services (`eui::audio`, `eui::network`, `eui::image`, `eui::platform`, `eui::json`, `eui::window`, `eui::async`, `eui::animation`, and `eui::Signal`), and optional modules (`modules/keyboard`, `modules/serial`, `modules/plot`, and the examples-only `modules/ffmpeg`). Use these current guides as the API map: `dsl.md`, `layout.md`, `events.md`, `state.md`, `animation.md`, `keyboard-accessibility.md`, `images.md`, `dynamic-textures.md`, `audio.md`, `network.md`, `async.md`, `platform.md`, `modules.md`, and `shadertoy.md`; `integration.md` covers application setup and public facades. Verify exact names in headers when a guide and code disagree.
 
 For controlled components, keep business state in the page or owning model. Pass current values into the component and update them through `onChange`, `onOpenChange`, or `onDismiss`. When a builder supports signals, call the builder method `.bind(signal)`, `.bindOpen(signal)`, or `.bindVisible(signal)`; `eui::Signal<T>` itself has no `bind` method.
 
@@ -299,7 +299,7 @@ apps/
   my_app.cpp
 ```
 
-Do not add new user apps to `examples/`. Use `examples/` only when the user explicitly asks for a built-in example, gallery page, release demo, or regression fixture.
+Do not add new user apps to `examples/`. Core API examples belong in `examples/`; module examples belong in `modules/<module>/examples/` with module-local build registration. Keyboard, serial, dynamic texture, and plot examples follow `EUI_BUILD_APPS`; the FFmpeg video player uses its own `EUI_BUILD_FFMPEG_VIDEO_EXAMPLE` opt-in. Both dynamic texture and the video player live under `modules/ffmpeg/examples/`. Keep regression fixtures in `tests/fixtures/` (or the owning module's `tests/`).
 
 ## Page Skeleton
 

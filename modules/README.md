@@ -12,6 +12,8 @@ Module boundaries:
 
 - `keyboard/`: on-screen keyboard surface and input binding API.
 - `serial/`: cross-platform serial discovery, connection, and I/O.
+- `plot/`: opt-in scientific plotting, acquisition waveforms, and export.
+- `ffmpeg/`: dynamic texture demo and opt-in video decoding example; no public decoder library target.
 
 CMake behavior:
 
@@ -25,3 +27,11 @@ CMake behavior:
   compiled targets later.
 - Installed modules keep the same `eui::module_*` target names as source-tree
   builds.
+- Module examples and tests live under each module's `examples/` and `tests/`.
+  Module-local `cmake/Build.cmake` scripts register them after the framework's
+  app helpers are available. `EUI_BUILD_APPS` controls keyboard, serial,
+  dynamic texture, and plot examples; `EUI_BUILD_TEST_FIXTURES` controls their tests.
+  The FFmpeg video player is enabled
+  separately by `EUI_BUILD_FFMPEG_VIDEO_EXAMPLE` (OFF by default).
+- Examples use `eui_neo_configure_bundled_app()` to share the framework output
+  directory and register in `eui-runtime-apps.txt`, the release packaging manifest.

@@ -53,7 +53,7 @@ desktop->submit({pixels, width, height, stride,
   应移除该元素或将其改回静态图片，避免无意义的持续渲染。
 
 框架不会主动产生远程桌面帧。生产者由应用接入的采集器、编解码器或传输协议负责。
-`examples/dynamic_texture.cpp` 为了演示画面变化，使用元素的 `onFrame()` 人工生成帧；
+`modules/ffmpeg/examples/dynamic_texture.cpp` 为了演示画面变化，使用元素的 `onFrame()` 人工生成帧；
 真实远程桌面应由独立生产线程提交，不需要在 `compose()` 中重复提交。
 
 ## 像素格式
@@ -271,7 +271,7 @@ ctest --test-dir build-test -C Release -R "^image_stream(_primitive)?$" --output
 同时覆盖 BT.709 Limited、BT.601 Full、BT.2020 Limited：
 
 ```powershell
-cmake -S . -B build
+cmake -S . -B build -DEUI_ENABLE_MODULES=ON -DEUI_BUILD_APPS=ON
 cmake --build build --config Release --target dynamic_texture --parallel 4
 .\build\Release\dynamic_texture.exe
 ```
@@ -282,4 +282,4 @@ cmake --build build --config Release --target dynamic_texture --parallel 4
 
 仓库提供可选的 `ffmpeg_video_player`，用于验证 FFmpeg 解码后以 NV12 提交至 `ImageStream`
 的完整链路。它不属于核心库，也不增加核心库依赖；构建、运行及网络测试媒体说明见
-[FFmpeg 视频播放示例](../../examples/ffmpeg_video_player.md)。
+[FFmpeg 视频播放示例](https://github.com/sudoevolve/EUI-NEO/blob/dev/modules/ffmpeg/examples/ffmpeg_video_player.md)。

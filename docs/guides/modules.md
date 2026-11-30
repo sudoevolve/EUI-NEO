@@ -4,7 +4,7 @@ EUI-NEO 将大型、可选、平台相关或小众功能放在 `modules/` 下，
 
 ## 构建行为
 
-直接在 EUI-NEO 源码根目录构建时，模块发现默认启用（绘图仍需单独开启）；作为其他项目的
+直接在 EUI-NEO 源码根目录构建时，模块发现默认启用（绘图与 FFmpeg 播放器仍需单独开启）；作为其他项目的
 `FetchContent` 或子目录依赖时，模块默认关闭，因此不会额外生成仓库自带
 示例、应用或模块目标。外部项目只需构建自己的应用目标。
 
@@ -21,9 +21,17 @@ cmake -S . -B build -DEUI_ENABLE_MODULES=ON
 - `modules/keyboard`：屏幕键盘组件和输入绑定。
 - `modules/serial`：跨平台串口发现、连接与读写能力。
 - `modules/plot`：可选科学绘图，包含二维曲线、热力图、等高线、矢量场、三维/体数据、采集波形及 PNG/SVG/PDF 导出。
+- `modules/ffmpeg`：动态纹理与 FFmpeg 视频解码示例及构建规则；视频播放器默认关闭，不提供公共解码库 target。
 
 每个模块按需维护自己的 `CMakeLists.txt`、README、头文件、示例和测试。
-启用安装时，现有模块 target 会随 `EuiNeoTargets.cmake` 一起导出；源码接入和 `find_package` 接入使用相同的 `eui::module_*` 名称。
+模块示例统一位于 `modules/<module>/examples/`，模块测试位于对应的 `tests/`。
+启用安装时，现有模块库 target 会随 `EuiNeoTargets.cmake` 一起导出；源码接入和 `find_package` 接入使用相同的 `eui::module_*` 名称。FFmpeg 当前只有示例，不导出模块库。
+
+`EUI_ENABLE_MODULES=ON` 和 `EUI_BUILD_APPS=ON` 注册 `keyboard`、`serial_tool`、`dynamic_texture` 等模块示例；
+串口工具不再由 `EUI_BUILD_USER_APPS` 控制。输出仍与核心示例相同，多配置生成器位于
+`build/Release/`。FFmpeg 使用独立的 `EUI_BUILD_FFMPEG_VIDEO_EXAMPLE=ON` 开关，
+可以与 `EUI_BUILD_APPS=OFF` 一起使用；依赖及运行方式见
+[FFmpeg 说明](https://github.com/sudoevolve/EUI-NEO/blob/dev/modules/ffmpeg/README.md)。
 
 ## 使用模块
 
@@ -83,6 +91,8 @@ OpenGL 与 Vulkan 支持二维 GPU 光栅化，设备子像素精度不足时使
 绝对路径。顶层会在应用/测试 helpers 定义后、安装导出前执行这些脚本，使模块能自行按
 `EUI_BUILD_APPS`、`EUI_BUILD_TEST_FIXTURES` 注册示例和测试，无需在顶层硬编码模块名称。
 脚本应使用明确的源码和构建目录调用 `add_subdirectory()`，避免依赖调用者当前目录。
+仓库示例调用 `eui_neo_configure_bundled_app(target)`，统一设置入口、资源部署和输出目录，
+并加入构建目录中的 `eui-runtime-apps.txt`；发布流程读取该清单，不再按源码路径猜测目标。
 
 模块需要控制公开头文件集合时，向全局属性 `EUI_NEO_MODULE_OWN_HEADER_DIRS` 追加其相对于
 `modules/` 的目录名，并自行提供 `install(FILES ...)` 规则。通用头文件安装会排除该目录，

@@ -61,7 +61,7 @@ cmake --build build-vk --target gallery --parallel
 
 ## CMake Targets
 
-项目导出 `eui::neo` 静态库 target。顶层构建时 `EUI_BUILD_APPS` 和 `EUI_BUILD_USER_APPS` 默认开启，分别构建 `examples/*.cpp` 下的短小演示和 `apps/` 下的较长/多页面应用；作为其他项目的子目录接入时，两者默认关闭，只提供库和辅助函数。新增单页面 demo 时添加 `examples/<name>.cpp`；新增复杂应用时添加 `apps/<name>/app.cpp`，同名可执行目标和 release 运行包收集都会自动跟随。
+项目导出 `eui::neo` 静态库 target。顶层构建时 `EUI_BUILD_APPS` 和 `EUI_BUILD_USER_APPS` 默认开启，分别构建 `examples/*.cpp` 与已启用模块的示例，以及 `apps/` 下的较长/多页面应用；作为其他项目的子目录接入时，两者默认关闭，只提供库和辅助函数。核心 API 示例添加到 `examples/<name>.cpp`；模块示例添加到 `modules/<module>/examples/` 并由模块脚本注册；复杂应用添加到 `apps/<name>/app.cpp`。仓库示例通过 `eui_neo_configure_bundled_app()` 登记发布清单，FFmpeg 仍需显式开启独立开关。
 
 - `eui::neo`：核心 DSL、Runtime、图元、组件可用的库 target。
 - `eui_neo_configure_app(target)`：加入所选后端 app main、链接 `eui::neo`、配置平台可执行文件选项并复制 `assets/`。
@@ -119,7 +119,8 @@ Vulkan 安装包导出 `eui::shadertoy_wrap` 和这三条 helper；其中配置 
 | 高级通用组件 | `components/*.h` | dialog、dropdown、datepicker、datatable、charts、markdown、carousel 等由多个基础图元/组件组合而成但仍然领域无关的控件 | 只服务某个 demo 的布局、固定文案、固定数据源 |
 | 实验 / 风格化组件 | `components/workshop/*.h` | 复刻组件、强视觉风格组件、API 还在试验的新组件，例如 slide card、tilt card、特殊 switch | 被稳定 API 依赖的核心能力 |
 | 可选大型功能 | `modules/<name>/` | 键盘、媒体、串口、硬件集成、平台适配较多或小众功能 | 默认核心库必须依赖的代码 |
-| 应用层示例 | `examples/*.cpp` | 短小的单页面 demo、临时验证、固定数据、组件组合展示 | 可复用控件实现本体 |
+| 核心 API 示例 | `examples/*.cpp` | 短小的单页面 demo、固定数据、组件组合展示 | 模块专属示例、可复用控件实现本体 |
+| 模块示例与测试 | `modules/<module>/examples/`、`modules/<module>/tests/` | 模块集成演示与回归，由本模块注册 | 顶层按模块名特判依赖 |
 | 应用层应用 | `apps/<name>/app.cpp`、`pages/`、`components/`、`assets/` | 代码较长、多页面、网络/业务流程或应用专属资源 | 可复用控件实现本体 |
 
 基础组件和高级通用组件都可以通过 `components/components.h` 聚合暴露。新增稳定组件时需要把头文件加入 `components/components.h`；如果只是 workshop 实验组件，也可以先只在 `components/workshop/` 内维护，等 API、命名、状态模型和文档稳定后再提升为正式组件。
@@ -421,7 +422,7 @@ chore(deps): trim bundled third-party sources
 - 推送 `v*` tag 会触发 `.github/workflows/release.yml`。
 - macOS 单独重打包可运行 `gh workflow run release.yml --ref main -f tag=vX.Y.Z`；手动入口只构建指定标签的 macOS 包，保留 Windows/Linux 附件。macOS 构建并发为 2，Windows/Linux 为 4。
 - CI 构建 Windows、Linux、macOS 运行包和 SDK 包。
-- 运行包会从 `examples/*.cpp`、`apps/*.cpp` 和 `apps/*/app.cpp` 自动推导可执行文件列表；新增 demo 或应用不需要手动维护 release.yml 的应用名单。
+- 运行包读取 CMake 生成的 `eui-runtime-apps.txt`，仅打包本次启用的核心示例、应用和模块示例。模块示例须调用 `eui_neo_configure_bundled_app()`，无需在 release.yml 重复维护目标名单。
 - Release assets 上传运行包和 SDK 包，不上传正文截图。
 - Release 正文截图使用已提交的仓库图片或 GitHub 正文附件。
 - 正式版本说明保存为 `docs/releases/vX.Y.Z.md` 并提交，供 tag 发布流程读取；该目录默认被 `.gitignore` 忽略，新版本说明需显式加入跟踪。临时草稿和素材不提交，历史版本说明不进入官网现行文档目录。

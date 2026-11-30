@@ -1,0 +1,13 @@
+if(EUI_BUILD_APPS)
+    add_executable(serial_tool "${CMAKE_CURRENT_LIST_DIR}/../examples/serial_tool.cpp")
+    eui_neo_configure_bundled_app(serial_tool)
+    target_link_libraries(serial_tool PRIVATE eui::module_serial)
+endif()
+
+if(EUI_BUILD_TEST_FIXTURES)
+    add_executable(serial_port "${CMAKE_CURRENT_LIST_DIR}/../tests/serial_port.cpp")
+    target_link_libraries(serial_port PRIVATE eui::module_serial)
+    eui_apply_compile_options(serial_port)
+    add_test(NAME serial_port COMMAND serial_port)
+    set_tests_properties(serial_port PROPERTIES LABELS "unit")
+endif()

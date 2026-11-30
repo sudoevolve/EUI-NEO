@@ -140,7 +140,7 @@ core/         DSL、Runtime、图元、文本、图片、网络和平台能力
 docs/         使用指南、架构说明和开发文档
 docs/internal/ 仓库计划、审查、验证记录和性能原始数据
 examples/     短小、单页面的 API 演示
-modules/      键盘、串口等可选功能模块
+modules/      键盘、串口、绘图、FFmpeg 等可选模块及其示例、测试和构建规则
 apps/         代码较长或多页面应用；每个应用使用独立目录和 app.cpp
 include/      公共 include 路径：eui_neo.h 和 eui/* facade 头文件
 tests/        probe 源码、fixture 应用和本地 benchmark 记录

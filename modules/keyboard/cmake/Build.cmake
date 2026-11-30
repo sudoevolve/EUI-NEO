@@ -1,0 +1,13 @@
+if(EUI_BUILD_APPS)
+    add_executable(keyboard "${CMAKE_CURRENT_LIST_DIR}/../examples/keyboard.cpp")
+    eui_neo_configure_bundled_app(keyboard)
+    target_link_libraries(keyboard PRIVATE eui::module_keyboard)
+endif()
+
+if(EUI_BUILD_TEST_FIXTURES)
+    add_executable(keyboard_module "${CMAKE_CURRENT_LIST_DIR}/../tests/keyboard_module.cpp")
+    target_link_libraries(keyboard_module PRIVATE eui::module_keyboard)
+    eui_apply_compile_options(keyboard_module)
+    add_test(NAME keyboard_module COMMAND keyboard_module)
+    set_tests_properties(keyboard_module PROPERTIES LABELS "unit")
+endif()

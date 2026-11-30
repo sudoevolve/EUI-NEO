@@ -29,3 +29,8 @@ keyboard.compose(ui, "keyboard", screen.width, screen.height);
 The panel watches the bound input ids, opens when one is focused, writes text
 back to the bound value, and owns the default bottom-center position, drag
 handle, edge resize behavior, theme application, and layout switching.
+
+The runnable example is [examples/keyboard.cpp](examples/keyboard.cpp).
+Enable `EUI_ENABLE_MODULES=ON` and `EUI_BUILD_APPS=ON`, then build target `keyboard`.
+The `keyboard_module` unit test lives in `tests/` and requires
+`EUI_BUILD_TEST_FIXTURES=ON`.

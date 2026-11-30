@@ -194,7 +194,9 @@ CMake cache options:
 - `EUI_WINDOW_BACKEND=glfw|sdl2`
 - `EUI_RENDER_BACKEND=opengl|vulkan|auto`
 - `EUI_BUILD_SHARED=ON|OFF`
-- `EUI_BUILD_APPS=ON|OFF` for repository `examples/`
+- `EUI_BUILD_APPS=ON|OFF` for core `examples/` and examples in enabled modules (`keyboard`, `serial_tool`, `dynamic_texture`, and optional plot demos)
+- Module examples belong in `modules/<module>/examples/`; FFmpeg lives in `modules/ffmpeg/` and requires `EUI_ENABLE_MODULES=ON` plus `EUI_BUILD_FFMPEG_VIDEO_EXAMPLE=ON` (default OFF, independent of `EUI_BUILD_APPS`).
+- Runtime packages read the CMake-generated `eui-runtime-apps.txt` manifest of enabled applications.
 - `EUI_BUILD_USER_APPS=ON|OFF` for repository `apps/`
 - `EUI_ENABLE_MODULES=ON|OFF`
 - `EUI_ENABLE_PLOT=ON|OFF` defaults to OFF. Enable it together with module discovery, link `eui::module_plot` explicitly and include `modules/plot/plot.h`; it is not part of the core target. Supports XY, heatmap, contour, vector, acquisition and 3D/volume views plus PNG/SVG/PDF export. OpenGL/Vulkan use GPU rasterization for 2D when supported; Vulkan 3D currently uses CPU rendering and upload. High-load benchmarks also default to OFF; opt in with `EUI_PLOT_BUILD_BENCHMARKS=ON`. See the module guide for setup and limits.
