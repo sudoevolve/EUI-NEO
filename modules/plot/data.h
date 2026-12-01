@@ -13,14 +13,16 @@ class WaveformBuffer;
 
 /** @brief 原始数据坐标；非有限分量代表缺失点，不会被转换为零。 */
 struct Point {
+    /** @brief 横向坐标，单位遵循所属类型。 */
     double x = 0;
+    /** @brief 纵向坐标，单位遵循所属类型。 */
     double y = 0;
 };
 
 /** Valid original sample extent; extrema ties use the first original index. */
 struct DataSummary {
-    std::size_t valid = 0, minYIndex = 0, maxYIndex = 0;
-    Point min, max;
+    std::size_t valid /**< 有效原始样本数量。 */ = 0, minYIndex /**< Y 最小值对应的最早原始索引。 */ = 0, maxYIndex /**< Y 最大值对应的最早原始索引。 */ = 0;
+    Point min /**< 数值范围或包围盒下界。 */, max /**< 数值范围或包围盒上界。 */;
 };
 
 /**
@@ -31,6 +33,7 @@ struct DataSummary {
  */
 class Data {
   public:
+    /** @brief Data 单块的原始样本容量。 */
     static constexpr std::size_t blockCapacity = 4096;
 
     /** @brief 创建空数据，不注入默认样本。 */
@@ -41,6 +44,7 @@ class Data {
     std::size_t size() const noexcept;
     /** @brief 读取原始点；越界抛出 std::out_of_range。 */
     Point at(std::size_t index) const;
+    /** @brief 读取指定原始样本的 X 值；索引与 Data::at 一致。 */
     double xAt(std::size_t index) const;
     /** @brief 返回版本号；每次非空更新加一，溢出抛出 std::overflow_error。 */
     std::uint64_t revision() const noexcept;
@@ -56,9 +60,11 @@ class Data {
     const void* blockIdentity(std::size_t block) const;
     /** Cached hierarchical summary of [first,end). */
     DataSummary summary(std::size_t first, std::size_t end) const;
+    /** @brief 查询有效 X 数据是否满足有序索引条件。 */
     bool orderedX() const noexcept;
     /** First X >= value (or > value for upper=true); requires orderedX(). */
     std::size_t boundX(double value, bool upper = false) const;
+    /** @brief 取得非有限原始样本的索引，不返回显示降采样点。 */
     std::vector<std::size_t> missingIndices() const;
 
   private:

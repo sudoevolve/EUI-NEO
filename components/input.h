@@ -16,9 +16,12 @@
 
 namespace components {
 
+/** @brief 文本输入框的颜色、尺寸及效果参数；使用 style 应用到组件。 */
 struct InputStyle {
+    /** @brief 初始化组件样式；传入主题时从对应 token 推导视觉参数。 */
     InputStyle() : InputStyle(theme::dark()) {}
 
+    /** @brief 初始化组件样式；传入主题时从对应 token 推导视觉参数。 */
     explicit InputStyle(const theme::ThemeColorTokens& tokens) {
         background = tokens.surface;
         focused = theme::resolveFieldFill(tokens, tokens.surface, 0.20f, 0.70f);
@@ -31,34 +34,54 @@ struct InputStyle {
         radius = tokens.metrics.radius.popup;
     }
 
+    /** @brief 背景填充色。 */
     core::Color background;
+    /** @brief 聚焦背景色，RGBA 分量使用 0..1。 */
     core::Color focused;
+    /** @brief 边框样式或颜色。 */
     core::Color border;
+    /** @brief 键盘聚焦时的边框色。 */
     core::Color focusBorder;
+    /** @brief 文字颜色，RGBA 分量使用 0..1。 */
     core::Color text;
+    /** @brief 空内容提示色。 */
     core::Color placeholder;
+    /** @brief 文本光标颜色，RGBA 分量使用 0..1。 */
     core::Color cursor;
+    /** @brief 外阴影参数。 */
     core::Shadow shadow;
+    /** @brief 圆角逻辑半径。 */
     float radius = 10.0f;
 };
 
+/** @brief 文本输入框声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
 class InputBuilder : public ComponentLayout<InputBuilder> {
 public:
+    /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     InputBuilder(core::dsl::Ui& ui, std::string id)
         : ui_(ui), id_(std::move(id)) {}
 
+    /** @brief 指定相对父容器的横向逻辑坐标；流式布局仍由父容器定位。 */
     InputBuilder& x(float value) { x_ = value; hasX_ = true; return *this; }
+    /** @brief 指定相对父容器的纵向逻辑坐标；流式布局仍由父容器定位。 */
     InputBuilder& y(float value) { y_ = value; hasY_ = true; return *this; }
+    /** @brief 指定逻辑坐标；Stack 中覆盖自动对齐位置。 */
     InputBuilder& position(float xValue, float yValue) { return x(xValue).y(yValue); }
+    /** @brief 指定宽高；UI 几何尺寸使用逻辑单位。 */
     InputBuilder& size(float width, float height) { width_ = width; height_ = height; return *this; }
+    /** @brief 设置输入框的受控 UTF-8 业务值；输入后通过 onChange 写回页面。 */
     InputBuilder& value(std::string value) { text_ = std::move(value); return *this; }
+    /** @brief 读取 Signal 当前值并绑定变化写回；Signal 必须比控件回调活得更久。 */
     InputBuilder& bind(eui::Signal<std::string>& signal) {
         value(signal.get());
         onChange([&signal](const std::string& value) { signal.set(value); });
         return *this;
     }
+    /** @brief 设置内容为空或尚未选择时显示的提示文本。 */
     InputBuilder& placeholder(std::string value) { placeholder_ = std::move(value); return *this; }
+    /** @brief 设置面向辅助技术的控件名称，避免仅依赖图标或占位符。 */
     InputBuilder& accessibleName(std::string value) { accessibleName_ = std::move(value); return *this; }
+    /** @brief 启用多行输入；密码模式仍强制单行。 */
     InputBuilder& multiline(bool value = true) { multiline_ = value; return *this; }
     /** @brief 以掩码显示输入内容；密码模式始终使用单行布局，业务值仍保持原文。 */
     InputBuilder& password(bool value = true) { password_ = value; return *this; }
@@ -66,34 +89,45 @@ public:
     InputBuilder& undoByteBudget(std::size_t value) { undoByteBudget_ = value; return *this; }
     /** @brief 多行输入溢出时显示垂直滚动条，默认关闭；不影响滚轮和光标跟随。 */
     InputBuilder& scrollbar(bool value = true) { scrollbar_ = value; return *this; }
+    /** @brief 设置逻辑字号；最终渲染由 Runtime 应用 DPI 与 UI 缩放。 */
     InputBuilder& fontSize(float value) { fontSize_ = std::max(1.0f, value); return *this; }
+    /** @brief 设置字体族或字体文件；无法加载时按字体栈回退。 */
     InputBuilder& fontFamily(std::string value) { fontFamily_ = std::move(value); return *this; }
+    /** @brief 设置内容与边缘的逻辑内缩距离。 */
     InputBuilder& inset(float value) { inset_ = std::max(0.0f, value); return *this; }
+    /** @brief 应用组件的样式值；不转移业务状态所有权。 */
     InputBuilder& style(const InputStyle& value) { style_ = value; return *this; }
+    /** @brief 由主题 token 更新组件视觉与尺寸参数；之后仍可逐项覆盖。 */
     InputBuilder& theme(const theme::ThemeColorTokens& tokens) {
         style_ = InputStyle(tokens);
         scrollStyle_ = ScrollStyle(tokens);
         metrics_ = tokens.metrics;
         return *this;
     }
+    /** @brief 配置状态变化的过渡；duration 使用秒。 */
     InputBuilder& transition(const core::Transition& value) { transition_ = value; return *this; }
+    /** @brief 配置状态变化的过渡；duration 使用秒。 */
     InputBuilder& transition(float duration, core::Ease ease = core::Ease::OutCubic) {
         transition_ = core::Transition::make(duration, ease);
         return *this;
     }
+    /** @brief 绑定控件业务值变化通知；受控用法需在回调中更新页面状态。 */
     InputBuilder& onChange(std::function<void(const std::string&)> callback) {
         onChange_ = std::move(callback);
         return *this;
     }
+    /** @brief 绑定输入确认回调。 */
     InputBuilder& onEnter(std::function<void()> callback) {
         onEnter_ = std::move(callback);
         return *this;
     }
+    /** @brief 绑定输入控件的焦点变化通知。 */
     InputBuilder& onFocus(std::function<void(bool)> callback) {
         onFocus_ = std::move(callback);
         return *this;
     }
 
+    /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
         const std::string hitId = id_ + ".hit";
         const bool focused = ui_.isFocused(hitId);
@@ -544,6 +578,7 @@ private:
     bool hasY_ = false;
 };
 
+/** @brief 创建文本输入框构建器；id 在页面作用域内需唯一且跨帧稳定。 */
 inline InputBuilder input(core::dsl::Ui& ui, const std::string& id) {
     return InputBuilder(ui, id);
 }

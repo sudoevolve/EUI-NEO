@@ -9,23 +9,32 @@ namespace modules::plot {
 
 /** @brief 单条数据空间等高线线段，可直接转换为 Path 或矢量导出路径。 */
 struct ContourSegment {
+    /** @brief 测距或线段起点。 */
     Point from;
+    /** @brief 测距或线段终点。 */
     Point to;
 };
 /** @brief 一个指定等值的全部线段；鞍点使用双线性渐近判别，判别为零时采用固定连接。 */
 struct ContourLines {
+    /** @brief 等值线标量水平。 */
     double level = 0;
+    /** @brief 等值线连续线段集合。 */
     std::vector<ContourSegment> segments;
 };
 /** @brief 数据空间等高线标签锚点。 */
 struct ContourLabel {
+    /** @brief 等值线标量水平。 */
     double level = 0;
+    /** @brief 数据或世界位置；导出场景使用目标图面坐标。 */
     Point position;
 };
 /** @brief 一个填充等高带的数据空间三角形；范围下界含、上界不含，最后带含上界。 */
 struct ContourBand {
+    /** @brief 区间或色带下界。 */
     double lower = 0;
+    /** @brief 区间或色带上界。 */
     double upper = 0;
+    /** @brief 填充当前等值带的二维三角形点集。 */
     std::vector<std::array<Point, 3>> triangles;
 };
 

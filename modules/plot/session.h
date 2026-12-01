@@ -17,6 +17,7 @@ namespace modules::plot {
  */
 template <class T> class LatestValue {
   public:
+    /** @brief 线程安全地发布最新显示快照，替换旧快照；关闭后返回 false，不自动唤醒 UI。 */
     bool publish(T value) {
         std::optional<T> next(std::move(value));
         {
@@ -27,6 +28,7 @@ template <class T> class LatestValue {
         }
         return true;
     }
+    /** @brief 线程安全地取走最新显示快照；无新值时返回空。 */
     std::optional<T> take() {
         std::optional<T> result;
         {
@@ -35,6 +37,7 @@ template <class T> class LatestValue {
         }
         return result;
     }
+    /** @brief 线程安全地关闭信箱并丢弃当前快照；后续 publish 被拒绝。 */
     void close() {
         std::optional<T> previous;
         {
@@ -82,21 +85,31 @@ class PlotSession {
     };
 
   public:
+    /** @brief 每窗口绘图会话；在所属 UI 线程创建图表并登记有序退出处理。 */
     PlotSession() : state_(std::make_shared<State>()) {}
+    /** @brief 禁止复制拥有资源的对象，避免重复释放。 */
     PlotSession(const PlotSession&) = delete;
+    /** @brief 禁止复制拥有资源的对象，避免重复释放。 */
     PlotSession& operator=(const PlotSession&) = delete;
+    /** @brief 在所属 UI 线程创建共享图表，并登记窗口退出前的 GPU 释放。 */
     template <class Chart, class... Args> std::shared_ptr<Chart> make(Args&&... args) {
         checkOpen();
         auto chart = std::make_shared<Chart>(std::forward<Args>(args)...);
         state_->releases.push_back([chart] { chart->releaseGpu(); });
         return chart;
     }
+    /** @brief 创建由会话管理的最新值信箱；会话关闭时自动关闭。 */
     template <class T> std::shared_ptr<LatestValue<T>> mailbox() {
         checkOpen();
         auto result = std::make_shared<LatestValue<T>>();
         state_->closes.push_back([result] { result->close(); });
         return result;
     }
+    /**
+     * @brief 生成窗口退出回调：先关闭信箱，再停止生产线程，最后释放 GPU；stopProducers 不得抛异常。
+     * @param stopProducers 应用负责停止并 join 生产线程；回调不得抛出异常。
+     * @return 注册到所属窗口 onShutdown 的闭包，保持会话状态有效。
+     */
     std::function<void()> shutdownHandler(std::function<void()> stopProducers = {}) const {
         checkOpen();
         return [state = state_, stop = std::move(stopProducers)] { state->shutdown(stop); };

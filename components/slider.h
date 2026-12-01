@@ -13,26 +13,36 @@
 
 namespace components {
 
+/** @brief 滑块的颜色、尺寸及效果参数；使用 style 应用到组件。 */
 struct SliderStyle {
+    /** @brief 初始化组件样式；传入主题时从对应 token 推导视觉参数。 */
     SliderStyle() : SliderStyle(theme::dark()) {}
 
+    /** @brief 初始化组件样式；传入主题时从对应 token 推导视觉参数。 */
     explicit SliderStyle(const theme::ThemeColorTokens& tokens) {
         track = core::mixColor(tokens.surfaceHover, tokens.surfaceActive, tokens.dark ? 0.24f : 0.18f);
         fill = tokens.primary;
         knob = tokens.text;
     }
 
+    /** @brief 轨道颜色。 */
     core::Color track;
+    /** @brief 进度或轨道已填充部分的颜色。 */
     core::Color fill;
+    /** @brief 旋钮或滑块颜色。 */
     core::Color knob;
 };
 
+/** @brief 滑块声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
 class SliderBuilder : public ComponentLayout<SliderBuilder> {
 public:
+    /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     SliderBuilder(core::dsl::Ui& ui, std::string id)
         : ui_(ui), id_(std::move(id)) {}
 
+    /** @brief 指定宽高；UI 几何尺寸使用逻辑单位。 */
     SliderBuilder& size(float width, float height) { width_ = width; height_ = height; return *this; }
+    /** @brief 设置 range 范围内的业务值；超界及步长吸附在构建时处理。 */
     SliderBuilder& value(float value) { value_ = value; return *this; }
     /** @brief 业务值范围，默认 0..1；端点逆序时自动交换，相等时为固定值。 */
     SliderBuilder& range(float minimum, float maximum) {
@@ -43,26 +53,35 @@ public:
     }
     /** @brief 相对最小值吸附的业务步长；0 表示连续取值。 */
     SliderBuilder& step(float value) { step_ = std::isfinite(value) && value > 0 ? value : 0; return *this; }
+    /** @brief 设置面向辅助技术的控件名称，避免仅依赖图标或占位符。 */
     SliderBuilder& accessibleName(std::string value) { accessibleName_ = std::move(value); return *this; }
+    /** @brief 设置禁用状态，阻止该控件的正常用户操作。 */
     SliderBuilder& disabled(bool value = true) { disabled_ = value; return *this; }
+    /** @brief 读取 Signal 当前值并绑定变化写回；Signal 必须比控件回调活得更久。 */
     SliderBuilder& bind(eui::Signal<float>& signal) {
         value(signal.get());
         onChange([&signal](float value) { signal.set(value); });
         return *this;
     }
+    /** @brief 应用组件的样式值；不转移业务状态所有权。 */
     SliderBuilder& style(const SliderStyle& value) { style_ = value; return *this; }
+    /** @brief 由主题 token 更新组件视觉与尺寸参数；之后仍可逐项覆盖。 */
     SliderBuilder& theme(const theme::ThemeColorTokens& tokens) {
         style_ = SliderStyle(tokens);
         metrics_ = tokens.metrics;
         return *this;
     }
+    /** @brief 配置状态变化的过渡；duration 使用秒。 */
     SliderBuilder& transition(const core::Transition& value) { transition_ = value; return *this; }
+    /** @brief 配置状态变化的过渡；duration 使用秒。 */
     SliderBuilder& transition(float duration, core::Ease ease = core::Ease::OutCubic) {
         transition_ = core::Transition::make(duration, ease);
         return *this;
     }
+    /** @brief 绑定控件业务值变化通知；受控用法需在回调中更新页面状态。 */
     SliderBuilder& onChange(std::function<void(float)> callback) { onChange_ = std::move(callback); return *this; }
 
+    /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
         const float minimum = minimum_, maximum = maximum_, step = step_;
         const double span = static_cast<double>(maximum) - minimum;
@@ -176,6 +195,7 @@ private:
     float minimum_ = 0.0f, maximum_ = 1.0f, step_ = 0.0f;
 };
 
+/** @brief 创建滑块构建器；id 在页面作用域内需唯一且跨帧稳定。 */
 inline SliderBuilder slider(core::dsl::Ui& ui, const std::string& id) {
     return SliderBuilder(ui, id);
 }

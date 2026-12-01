@@ -13,64 +13,113 @@
 
 namespace components {
 
+/** @brief MouseArea 局部与窗口指针坐标，以及当前区域边界。 */
 struct MouseEvent {
+    /** @brief 横向坐标，单位遵循所属类型。 */
     float x = 0.0f;
+    /** @brief 纵向坐标，单位遵循所属类型。 */
     float y = 0.0f;
+    /** @brief 窗口坐标系横向逻辑位置。 */
     float globalX = 0.0f;
+    /** @brief 窗口坐标系纵向逻辑位置。 */
     float globalY = 0.0f;
+    /** @brief 本事件横向位移。 */
     float deltaX = 0.0f;
+    /** @brief 本事件纵向位移。 */
     float deltaY = 0.0f;
+    /** @brief 当前区域边界。 */
     core::Rect bounds;
+    /** @brief 输入动作阶段。 */
     core::PointerAction action = core::PointerAction::Move;
+    /** @brief 引发事件或拥有捕获的鼠标按钮。 */
     core::PointerButton button = core::PointerButton::None;
+    /** @brief 当前按下的按钮集合。 */
     core::PointerButtons buttons;
+    /** @brief 事件发生时的键盘修饰状态。 */
     core::KeyModifiers modifiers;
+    /** @brief 指针是否仍在交互区域内。 */
     bool inside = false;
 };
 
+/** @brief MouseArea 拖动增量与从按下位置起累计的逻辑位移。 */
 struct MouseDragEvent : MouseEvent {
+    /** @brief 从本次拖动起点累计的横向逻辑位移。 */
     float totalX = 0.0f;
+    /** @brief 从本次拖动起点累计的纵向逻辑位移。 */
     float totalY = 0.0f;
 };
 
+/** @brief MouseArea 归一化后的滚动距离。 */
 struct MouseScrollEvent {
+    /** @brief 本事件横向位移。 */
     float deltaX = 0.0f;
+    /** @brief 本事件纵向位移。 */
     float deltaY = 0.0f;
+    /** @brief 横向滚动步进量。 */
     float stepX = 0.0f;
+    /** @brief 纵向滚动步进量。 */
     float stepY = 0.0f;
 };
 
+/** @brief 指针交互区域声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
 class MouseAreaBuilder : public ComponentLayout<MouseAreaBuilder> {
 public:
+    /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     MouseAreaBuilder(core::dsl::Ui& ui, std::string id)
         : ui_(ui), id_(std::move(id)) {}
 
+    /** @brief 指定相对父容器的横向逻辑坐标；流式布局仍由父容器定位。 */
     MouseAreaBuilder& x(float value) { x_ = value; hasX_ = true; return *this; }
+    /** @brief 指定相对父容器的纵向逻辑坐标；流式布局仍由父容器定位。 */
     MouseAreaBuilder& y(float value) { y_ = value; hasY_ = true; return *this; }
+    /** @brief 指定逻辑坐标；Stack 中覆盖自动对齐位置。 */
     MouseAreaBuilder& position(float xValue, float yValue) { return x(xValue).y(yValue); }
+    /** @brief 指定宽高；UI 几何尺寸使用逻辑单位。 */
     MouseAreaBuilder& size(float width, float height) { width_ = width; height_ = height; return *this; }
+    /** @brief 指定固定逻辑宽度，不自动裁剪超出的绘制内容。 */
     MouseAreaBuilder& width(float value) { width_ = value; return *this; }
+    /** @brief 指定固定逻辑高度，不自动裁剪超出的绘制内容。 */
     MouseAreaBuilder& height(float value) { height_ = value; return *this; }
+    /** @brief 指定绘制与命中层级，不参与尺寸计算。 */
     MouseAreaBuilder& zIndex(int value) { zIndex_ = value; hasZIndex_ = true; return *this; }
+    /** @brief 设置圆角的逻辑半径。 */
     MouseAreaBuilder& radius(float value) { radius_ = std::max(0.0f, value); return *this; }
+    /** @brief 指定当前图元颜色；分量使用 0..1 的 RGBA。 */
     MouseAreaBuilder& color(const core::Color& value) { color_ = value; return *this; }
+    /** @brief 指定指针悬停在交互节点上时的光标形状。 */
     MouseAreaBuilder& cursor(core::CursorShape value) { cursor_ = value; return *this; }
+    /** @brief 设置禁用状态，阻止该控件的正常用户操作。 */
     MouseAreaBuilder& disabled(bool value = true) { disabled_ = value; return *this; }
+    /** @brief 按下该交互节点时保留已有键盘焦点。 */
     MouseAreaBuilder& preserveFocusOnPress(bool value = true) { preserveFocusOnPress_ = value; return *this; }
+    /** @brief 指定允许触发交互的鼠标按钮集合；默认接受左键。 */
     MouseAreaBuilder& acceptedButtons(core::PointerButtons value) { acceptedButtons_ = value; return *this; }
+    /** @brief 指定滚动步进对应的逻辑距离。 */
     MouseAreaBuilder& scrollStep(float value) { scrollStep_ = std::max(0.0f, value); return *this; }
+    /** @brief 限制一次滚动事件累积的步进距离。 */
     MouseAreaBuilder& maxScrollStep(float value) { maxScrollStep_ = std::max(0.0f, value); return *this; }
+    /** @brief 指定识别拖动前的最小逻辑距离。 */
     MouseAreaBuilder& dragThreshold(float value) { dragThreshold_ = std::max(0.0f, value); return *this; }
+    /** @brief 拖动结束后抑制同一次按压生成的点击。 */
     MouseAreaBuilder& suppressClickAfterDrag(bool value = true) { suppressClickAfterDrag_ = value; return *this; }
 
+    /** @brief 绑定满足点击条件的轻触回调。 */
     MouseAreaBuilder& onTap(std::function<void()> callback) { onClick_ = std::move(callback); return *this; }
+    /** @brief 绑定满足点击条件的轻触回调。 */
     MouseAreaBuilder& onTap(std::function<void(const MouseEvent&)> callback) { onClickAt_ = std::move(callback); return *this; }
+    /** @brief 绑定被接受的指针按下回调。 */
     MouseAreaBuilder& onPress(std::function<void(const MouseEvent&)> callback) { onPress_ = std::move(callback); return *this; }
+    /** @brief 绑定捕获指针释放回调。 */
     MouseAreaBuilder& onRelease(std::function<void(const MouseEvent&)> callback) { onRelease_ = std::move(callback); return *this; }
+    /** @brief 绑定悬停状态变化回调，参数表示是否进入。 */
     MouseAreaBuilder& onHover(std::function<void(bool)> callback) { onHover_ = std::move(callback); return *this; }
+    /** @brief 绑定指针进入当前区域的通知。 */
     MouseAreaBuilder& onEnter(std::function<void()> callback) { onEnter_ = std::move(callback); return *this; }
+    /** @brief 绑定指针离开区域时的回调。 */
     MouseAreaBuilder& onLeave(std::function<void()> callback) { onLeave_ = std::move(callback); return *this; }
+    /** @brief 绑定指针移动回调；bool 返回值用于报告是否处理。 */
     MouseAreaBuilder& onMove(std::function<bool(const MouseEvent&)> callback) { onMove_ = std::move(callback); return *this; }
+    /** @brief 绑定指针移动通知，回调执行后按已处理事件上报。 */
     template <typename Callback,
               typename = std::enable_if_t<!std::is_convertible_v<Callback, std::function<bool(const MouseEvent&)>>>>
     MouseAreaBuilder& onMove(Callback callback) {
@@ -80,12 +129,18 @@ public:
         };
         return *this;
     }
+    /** @brief 绑定拖动距离超过阈值后的开始回调。 */
     MouseAreaBuilder& onDragStart(std::function<void(const MouseEvent&)> callback) { onDragStart_ = std::move(callback); return *this; }
+    /** @brief 绑定拖动回调；捕获按钮与增量由事件携带。 */
     MouseAreaBuilder& onDrag(std::function<void(const MouseDragEvent&)> callback) { onDrag_ = std::move(callback); return *this; }
+    /** @brief 绑定拖动结束回调。 */
     MouseAreaBuilder& onDragEnd(std::function<void(const MouseDragEvent&)> callback) { onDragEnd_ = std::move(callback); return *this; }
+    /** @brief 绑定滚轮或触摸滚动回调。 */
     MouseAreaBuilder& onScroll(std::function<void(const MouseScrollEvent&)> callback) { onScroll_ = std::move(callback); return *this; }
+    /** @brief 绑定上下文菜单请求；事件中包含指针位置与按钮。 */
     MouseAreaBuilder& onContextMenu(std::function<void(const MouseEvent&)> callback) { onContextMenu_ = std::move(callback); return *this; }
 
+    /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
         MouseAreaState* state = &ui_.state<MouseAreaState>(id_);
         const float safeWidth = std::max(1.0f, width_);
@@ -353,6 +408,7 @@ private:
     bool suppressClickAfterDrag_ = true;
 };
 
+/** @brief 创建指针交互区域构建器；id 在页面作用域内需唯一且跨帧稳定。 */
 inline MouseAreaBuilder mouseArea(core::dsl::Ui& ui, const std::string& id) {
     return MouseAreaBuilder(ui, id);
 }

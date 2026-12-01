@@ -15,9 +15,12 @@
 
 namespace components {
 
+/** @brief 级联上下文菜单的颜色、尺寸及效果参数；使用 style 应用到组件。 */
 struct ContextMenuStyle {
+    /** @brief 初始化组件样式；传入主题时从对应 token 推导视觉参数。 */
     ContextMenuStyle() : ContextMenuStyle(theme::dark()) {}
 
+    /** @brief 初始化组件样式；传入主题时从对应 token 推导视觉参数。 */
     explicit ContextMenuStyle(const theme::ThemeColorTokens& tokens) {
         background = tokens.dark
             ? core::mixColor(tokens.surface, theme::color(0.0f, 0.0f, 0.0f), 0.16f)
@@ -31,18 +34,29 @@ struct ContextMenuStyle {
         radius = tokens.metrics.radius.card;
     }
 
+    /** @brief 背景填充色。 */
     core::Color background;
+    /** @brief 悬停状态填充色。 */
     core::Color hover;
+    /** @brief 按下状态填充色。 */
     core::Color pressed;
+    /** @brief 文字颜色，RGBA 分量使用 0..1。 */
     core::Color text;
+    /** @brief 次要文本颜色。 */
     core::Color mutedText;
+    /** @brief 边框样式或颜色。 */
     core::Color border;
+    /** @brief 外阴影参数。 */
     core::Shadow shadow;
+    /** @brief 圆角逻辑半径。 */
     float radius = 12.0f;
 };
 
+/** @brief 菜单项；可包含子菜单、操作回调、禁用状态或分隔标记。 */
 struct ContextMenuItem {
+    /** @brief UTF-8 显示文本。 */
     std::string text;
+    /** @brief 拥有的子节点或子菜单项目。 */
     std::vector<ContextMenuItem> children;
     /** @brief 叶子项被点击或键盘激活时同步调用；随后发送选择回调并关闭菜单。 */
     std::function<void()> action;
@@ -51,14 +65,19 @@ struct ContextMenuItem {
     /** @brief 分隔线不占普通行高，不可交互；通常通过 separatorItem 创建。 */
     bool separator = false;
 
+    /** @brief 菜单项；可包含子菜单、操作回调、禁用状态或分隔标记。 */
     ContextMenuItem(std::string value) : text(std::move(value)) {}
+    /** @brief 菜单项；可包含子菜单、操作回调、禁用状态或分隔标记。 */
     ContextMenuItem(std::string value, std::vector<ContextMenuItem> childItems)
         : text(std::move(value)), children(std::move(childItems)) {}
+    /** @brief 菜单项；可包含子菜单、操作回调、禁用状态或分隔标记。 */
     template <typename Callback, std::enable_if_t<std::is_invocable_r_v<void, Callback&>, int> = 0>
     ContextMenuItem(std::string value, Callback callback)
         : text(std::move(value)), action(std::move(callback)) {}
+    /** @brief 构造不执行操作的菜单分隔项。 */
     static ContextMenuItem separatorItem() { ContextMenuItem item(""); item.separator = true; return item; }
 
+    /** @brief 查询菜单项是否含有子菜单。 */
     bool hasChildren() const { return !children.empty(); }
 };
 
@@ -94,22 +113,30 @@ inline float childMenuX(float parentX, float parentWidth, float childWidth, floa
 
 } // namespace context_menu_detail
 
+/** @brief 级联上下文菜单声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
 class ContextMenuBuilder {
 public:
+    /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     ContextMenuBuilder(core::dsl::Ui& ui, std::string id)
         : ui_(ui), id_(std::move(id)) {}
 
+    /** @brief 设置弹层展开状态；受控用法需保存 onOpenChange 通知的新值。 */
     ContextMenuBuilder& open(bool value = true) { open_ = value; return *this; }
+    /** @brief 双向绑定弹层开关；Signal 必须在回调期间有效。 */
     ContextMenuBuilder& bindOpen(eui::Signal<bool>& signal) {
         open(signal.get());
         onOpenChange([&signal](bool value) { signal.set(value); });
         return *this;
     }
+    /** @brief 提供屏幕逻辑宽高，用于把浮层约束在窗口内。 */
     ContextMenuBuilder& screen(float width, float height) { screenWidth_ = width; screenHeight_ = height; return *this; }
+    /** @brief 指定逻辑坐标；Stack 中覆盖自动对齐位置。 */
     ContextMenuBuilder& position(float x, float y) { x_ = x; y_ = y; return *this; }
     /** @brief 外部菜单栏保留可交互区域；区域之外的点击关闭菜单。坐标相对当前父容器。 */
     ContextMenuBuilder& dismissExclusion(const core::Rect& rect) { dismissExclusion_ = rect; hasExclusion_ = true; return *this; }
+    /** @brief 设置菜单面板宽度和单项逻辑高度，不是整个菜单高度。 */
     ContextMenuBuilder& size(float width, float itemHeight) { width_ = width; itemHeight_ = itemHeight; return *this; }
+    /** @brief 提供选项或卡片数据；容器内容被保存供本次构建使用。 */
     ContextMenuBuilder& items(std::vector<std::string> value) {
         items_.clear();
         items_.reserve(value.size());
@@ -118,23 +145,34 @@ public:
         }
         return *this;
     }
+    /** @brief 提供选项或卡片数据；容器内容被保存供本次构建使用。 */
     ContextMenuBuilder& items(std::initializer_list<std::string> value) {
         return items(std::vector<std::string>(value));
     }
+    /** @brief 提供选项或卡片数据；容器内容被保存供本次构建使用。 */
     ContextMenuBuilder& items(std::vector<ContextMenuItem> value) { items_ = std::move(value); return *this; }
+    /** @brief 应用组件的样式值；不转移业务状态所有权。 */
     ContextMenuBuilder& style(const ContextMenuStyle& value) { style_ = value; return *this; }
+    /** @brief 由主题 token 更新组件视觉与尺寸参数；之后仍可逐项覆盖。 */
     ContextMenuBuilder& theme(const theme::ThemeColorTokens& tokens) {
         style_ = ContextMenuStyle(tokens);
         metrics_ = tokens.metrics;
         return *this;
     }
+    /** @brief 配置状态变化的过渡；duration 使用秒。 */
     ContextMenuBuilder& transition(const core::Transition& value) { transition_ = value; return *this; }
+    /** @brief 指定绘制与命中层级，不参与尺寸计算。 */
     ContextMenuBuilder& zIndex(int value) { zIndex_ = value; return *this; }
+    /** @brief 绑定菜单或选项被选择的回调。 */
     ContextMenuBuilder& onSelect(std::function<void(int)> callback) { onSelect_ = std::move(callback); return *this; }
+    /** @brief 绑定级联菜单选择回调；路径包含逐级索引。 */
     ContextMenuBuilder& onSelectPath(std::function<void(const std::vector<int>&)> callback) { onSelectPath_ = std::move(callback); return *this; }
+    /** @brief 绑定弹层展开或关闭通知；受控用法需同步保存新值。 */
     ContextMenuBuilder& onOpenChange(std::function<void(bool)> callback) { onOpenChange_ = std::move(callback); return *this; }
+    /** @brief 绑定菜单键盘导航；返回是否消费按键。 */
     ContextMenuBuilder& onNavigate(std::function<bool(const core::KeyEvent&)> callback) { onNavigate_ = std::move(callback); return *this; }
 
+    /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
         if (items_.empty()) {
             return;
@@ -417,6 +455,7 @@ private:
     int zIndex_ = layer::Menu;
 };
 
+/** @brief 创建级联上下文菜单构建器；id 在页面作用域内需唯一且跨帧稳定。 */
 inline ContextMenuBuilder contextMenu(core::dsl::Ui& ui, const std::string& id) {
     return ContextMenuBuilder(ui, id);
 }

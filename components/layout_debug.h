@@ -8,9 +8,12 @@
 
 namespace components {
 
+/** @brief 布局调试叠层的颜色、尺寸及效果参数；使用 style 应用到组件。 */
 struct LayoutDebugStyle {
+    /** @brief 初始化组件样式；传入主题时从对应 token 推导视觉参数。 */
     LayoutDebugStyle() = default;
 
+    /** @brief 初始化组件样式；传入主题时从对应 token 推导视觉参数。 */
     explicit LayoutDebugStyle(const theme::ThemeColorTokens& tokens) {
         stroke = tokens.metrics.spacing.hairline;
         labelFontSize = tokens.metrics.typography.caption;
@@ -20,18 +23,29 @@ struct LayoutDebugStyle {
         labelHeight = tokens.metrics.typography.control;
     }
 
+    /** @brief 调试边界颜色，RGBA 分量使用 0..1。 */
     core::Color frame = theme::color(0.96f, 0.32f, 0.38f, 0.64f);
+    /** @brief 左上右下的逻辑内边距。 */
     core::Color padding = theme::color(0.95f, 0.70f, 0.20f, 0.34f);
+    /** @brief 调试内容区域颜色，RGBA 分量使用 0..1。 */
     core::Color content = theme::color(0.28f, 0.58f, 0.98f, 0.56f);
+    /** @brief 标签颜色，RGBA 分量使用 0..1。 */
     core::Color label = theme::color(0.92f, 0.95f, 1.0f, 0.88f);
+    /** @brief 调试边框逻辑线宽。 */
     float stroke = 1.0f;
+    /** @brief 调试标签逻辑字号。 */
     float labelFontSize = 12.0f;
+    /** @brief 调试标签逻辑行高。 */
     float labelLineHeight = 16.0f;
+    /** @brief 调试标签横向逻辑偏移。 */
     float labelX = 8.0f;
+    /** @brief 调试标签纵向逻辑偏移。 */
     float labelY = 6.0f;
+    /** @brief 调试标签逻辑高度。 */
     float labelHeight = 18.0f;
 };
 
+/** @brief 在指定逻辑区域绘制布局边界、内边距和标签，不代替正常布局。 */
 inline void layoutDebugOverlay(core::dsl::Ui& ui,
                                const std::string& id,
                                float width,

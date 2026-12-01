@@ -15,9 +15,12 @@
 
 namespace components {
 
+/** @brief 饼图的颜色、尺寸及效果参数；使用 style 应用到组件。 */
 struct PieChartStyle {
+    /** @brief 初始化组件样式；传入主题时从对应 token 推导视觉参数。 */
     PieChartStyle() : PieChartStyle(theme::dark()) {}
 
+    /** @brief 初始化组件样式；传入主题时从对应 token 推导视觉参数。 */
     explicit PieChartStyle(const theme::ThemeColorTokens& tokens) {
         background = tokens.surface;
         title = tokens.text;
@@ -36,16 +39,25 @@ struct PieChartStyle {
         };
     }
 
+    /** @brief 背景填充色。 */
     core::Color background;
+    /** @brief 标题颜色，RGBA 分量使用 0..1。 */
     core::Color title;
+    /** @brief 数据提示框背景色。 */
     core::Color tooltipBackground;
+    /** @brief 数据提示框文字色。 */
     core::Color tooltipText;
+    /** @brief 边框样式或颜色。 */
     core::Color border;
+    /** @brief 外阴影参数。 */
     core::Shadow shadow;
+    /** @brief 数据项按顺序使用的调色板。 */
     std::vector<core::Color> palette;
+    /** @brief 圆角逻辑半径。 */
     float radius = 18.0f;
 };
 
+/** @brief 饼图声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
 class PieChartBuilder : public ComponentLayout<PieChartBuilder> {
     struct TooltipItem {
         std::string sourceId;
@@ -55,22 +67,32 @@ class PieChartBuilder : public ComponentLayout<PieChartBuilder> {
     };
 
 public:
+    /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     PieChartBuilder(core::dsl::Ui& ui, std::string id)
         : ui_(ui), id_(std::move(id)) {}
 
+    /** @brief 指定宽高；UI 几何尺寸使用逻辑单位。 */
     PieChartBuilder& size(float width, float height) { width_ = width; height_ = height; return *this; }
+    /** @brief 设置窗口或组件标题文本。 */
     PieChartBuilder& title(const std::string& value) { title_ = value; return *this; }
+    /** @brief 提供图表数据值；顺序与标签一致。 */
     PieChartBuilder& values(std::vector<float> value) { values_ = std::move(value); return *this; }
+    /** @brief 设置与数据项对应的显示标签。 */
     PieChartBuilder& labels(std::vector<std::string> value) { labels_ = std::move(value); return *this; }
+    /** @brief 设置数据项配色或控件状态色。 */
     PieChartBuilder& colors(std::vector<core::Color> value) { style_.palette = std::move(value); return *this; }
+    /** @brief 应用组件的样式值；不转移业务状态所有权。 */
     PieChartBuilder& style(const PieChartStyle& value) { style_ = value; return *this; }
+    /** @brief 由主题 token 更新组件视觉与尺寸参数；之后仍可逐项覆盖。 */
     PieChartBuilder& theme(const theme::ThemeColorTokens& tokens) {
         style_ = PieChartStyle(tokens);
         tokens_ = tokens;
         return *this;
     }
+    /** @brief 配置状态变化的过渡；duration 使用秒。 */
     PieChartBuilder& transition(const core::Transition& value) { transition_ = value; return *this; }
 
+    /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
         const theme::ThemeMetricTokens& metrics = tokens_.metrics;
         const float titleX = metrics.spacing.large;
@@ -279,6 +301,7 @@ private:
     float height_ = 236.0f;
 };
 
+/** @brief 创建饼图构建器；id 在页面作用域内需唯一且跨帧稳定。 */
 inline PieChartBuilder pieChart(core::dsl::Ui& ui, const std::string& id) {
     return PieChartBuilder(ui, id);
 }

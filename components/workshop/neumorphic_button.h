@@ -10,21 +10,35 @@
 
 namespace components::workshop {
 
+/** @brief 拟物按钮的颜色、尺寸及效果参数；使用 style 应用到组件。 */
 struct NeumorphicButtonStyle {
+    /** @brief 主内容表面色。 */
     core::Color surface{0.91f, 0.91f, 0.91f, 1.0f};
+    /** @brief 悬停状态填充色。 */
     core::Color hover{0.95f, 0.95f, 0.95f, 1.0f};
+    /** @brief 按下状态填充色。 */
     core::Color pressed{0.84f, 0.84f, 0.84f, 1.0f};
+    /** @brief 文字颜色，RGBA 分量使用 0..1。 */
     core::Color text{0.035f, 0.035f, 0.035f, 1.0f};
+    /** @brief 按下状态文字色。 */
     core::Color pressedText{0.40f, 0.40f, 0.40f, 1.0f};
+    /** @brief 边框样式或颜色。 */
     core::Color border{0.91f, 0.91f, 0.91f, 1.0f};
+    /** @brief 深侧外阴影颜色。 */
     core::Color darkShadow{0.77f, 0.77f, 0.77f, 1.0f};
+    /** @brief 浅侧外阴影颜色。 */
     core::Color lightShadow{1.0f, 1.0f, 1.0f, 1.0f};
+    /** @brief 内凹深侧阴影颜色。 */
     core::Color innerDark{0.77f, 0.77f, 0.77f, 1.0f};
+    /** @brief 内凹浅侧阴影颜色。 */
     core::Color innerLight{1.0f, 1.0f, 1.0f, 1.0f};
+    /** @brief 圆角逻辑半径。 */
     float radius = 14.0f;
+    /** @brief 按压时的视觉缩放系数。 */
     float pressScale = 0.986f;
 };
 
+/** @brief 由主题生成拟物按钮的阴影与颜色样式。 */
 inline NeumorphicButtonStyle neumorphicButtonStyle(const theme::ThemeColorTokens& tokens) {
     NeumorphicButtonStyle style;
     style.radius = tokens.metrics.radius.elevated;
@@ -57,68 +71,82 @@ inline NeumorphicButtonStyle neumorphicButtonStyle(const theme::ThemeColorTokens
     return style;
 }
 
+/** @brief 拟物按钮声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
 class NeumorphicButtonBuilder {
 public:
+    /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     NeumorphicButtonBuilder(core::dsl::Ui& ui, std::string id)
         : ui_(ui), id_(std::move(id)) {}
 
+    /** @brief 指定宽高；UI 几何尺寸使用逻辑单位。 */
     NeumorphicButtonBuilder& size(float width, float height) {
         width_ = width;
         height_ = height;
         return *this;
     }
 
+    /** @brief 设置 UTF-8 显示文本；超出布局框时按文本 overflow 策略处理。 */
     NeumorphicButtonBuilder& text(std::string value) {
         text_ = std::move(value);
         return *this;
     }
 
+    /** @brief 设置逻辑字号；最终渲染由 Runtime 应用 DPI 与 UI 缩放。 */
     NeumorphicButtonBuilder& fontSize(float value) {
         fontSize_ = value;
         return *this;
     }
 
+    /** @brief 应用组件的样式值；不转移业务状态所有权。 */
     NeumorphicButtonBuilder& style(const NeumorphicButtonStyle& value) {
         style_ = value;
         return *this;
     }
 
+    /** @brief 由主题 token 更新组件视觉与尺寸参数；之后仍可逐项覆盖。 */
     NeumorphicButtonBuilder& theme(const theme::ThemeColorTokens& tokens) {
         style_ = neumorphicButtonStyle(tokens);
         metrics_ = tokens.metrics;
         return *this;
     }
 
+    /** @brief 设置圆角的逻辑半径。 */
     NeumorphicButtonBuilder& radius(float value) {
         style_.radius = std::max(0.0f, value);
         return *this;
     }
 
+    /** @brief 设置按压时的视觉缩放系数，1 不缩放。 */
     NeumorphicButtonBuilder& pressScale(float value) {
         style_.pressScale = std::clamp(value, 0.80f, 1.0f);
         return *this;
     }
 
+    /** @brief 设置禁用状态，阻止该控件的正常用户操作。 */
     NeumorphicButtonBuilder& disabled(bool value = true) {
         disabled_ = value;
         return *this;
     }
 
+    /** @brief 配置状态变化的过渡；duration 使用秒。 */
     NeumorphicButtonBuilder& transition(const core::Transition& value) {
         transition_ = value;
         return *this;
     }
 
+    /** @brief 配置状态变化的过渡；duration 使用秒。 */
     NeumorphicButtonBuilder& transition(float duration, core::Ease ease = core::Ease::OutCubic) {
         transition_ = core::Transition::make(duration, ease);
         return *this;
     }
 
+    /** @brief 绑定点击回调；回调被保存，在 Runtime 派发时调用。 */
     NeumorphicButtonBuilder& onClick(std::function<void()> callback) {
         onClick_ = std::move(callback);
         return *this;
     }
 
+    /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
         const float w = std::max(1.0f, width_);
         const float h = std::max(1.0f, height_);
@@ -245,6 +273,7 @@ private:
     bool disabled_ = false;
 };
 
+/** @brief 创建拟物按钮构建器；id 在页面作用域内需唯一且跨帧稳定。 */
 inline NeumorphicButtonBuilder neumorphicButton(core::dsl::Ui& ui, const std::string& id) {
     return NeumorphicButtonBuilder(ui, id);
 }

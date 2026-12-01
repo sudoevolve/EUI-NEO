@@ -16,9 +16,12 @@
 
 namespace components {
 
+/** @brief 颜色选择器的颜色、尺寸及效果参数；使用 style 应用到组件。 */
 struct ColorPickerStyle {
+    /** @brief 初始化组件样式；传入主题时从对应 token 推导视觉参数。 */
     ColorPickerStyle() : ColorPickerStyle(theme::dark()) {}
 
+    /** @brief 初始化组件样式；传入主题时从对应 token 推导视觉参数。 */
     explicit ColorPickerStyle(const theme::ThemeColorTokens& tokens) {
         backdrop = theme::color(0.0f, 0.0f, 0.0f, tokens.dark ? 0.42f : 0.26f);
         surface = tokens.dark
@@ -34,52 +37,78 @@ struct ColorPickerStyle {
         radius = tokens.metrics.radius.overlay;
     }
 
+    /** @brief 覆盖页面的遮罩色。 */
     core::Color backdrop;
+    /** @brief 主内容表面色。 */
     core::Color surface;
+    /** @brief 轨道颜色。 */
     core::Color track;
+    /** @brief 文字颜色，RGBA 分量使用 0..1。 */
     core::Color text;
+    /** @brief 次要文本颜色。 */
     core::Color mutedText;
+    /** @brief 强调色。 */
     core::Color accent;
+    /** @brief 边框样式或颜色。 */
     core::Color border;
+    /** @brief 旋钮或滑块颜色。 */
     core::Color knob;
+    /** @brief 外阴影参数。 */
     core::Shadow shadow;
+    /** @brief 圆角逻辑半径。 */
     float radius = 16.0f;
 };
 
+/** @brief 颜色选择器声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
 class ColorPickerBuilder {
     struct ColorDraft;
 
 public:
+    /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     ColorPickerBuilder(core::dsl::Ui& ui, std::string id)
         : ui_(ui), id_(std::move(id)) {}
 
+    /** @brief 设置弹层展开状态；受控用法需保存 onOpenChange 通知的新值。 */
     ColorPickerBuilder& open(bool value = true) { open_ = value; return *this; }
+    /** @brief 双向绑定弹层开关；Signal 必须在回调期间有效。 */
     ColorPickerBuilder& bindOpen(eui::Signal<bool>& signal) {
         open(signal.get());
         onOpenChange([&signal](bool value) { signal.set(value); });
         return *this;
     }
+    /** @brief 提供屏幕逻辑宽高，用于把浮层约束在窗口内。 */
     ColorPickerBuilder& screen(float width, float height) { screenWidth_ = width; screenHeight_ = height; return *this; }
+    /** @brief 指定宽高；UI 几何尺寸使用逻辑单位。 */
     ColorPickerBuilder& size(float width, float height) { width_ = width; height_ = height; return *this; }
+    /** @brief 设置颜色选择器当前受控 RGBA 值；onChange 由页面保存新值。 */
     ColorPickerBuilder& value(core::Color value) { value_ = clampColor(value); return *this; }
+    /** @brief 读取 Signal 当前值并绑定变化写回；Signal 必须比控件回调活得更久。 */
     ColorPickerBuilder& bind(eui::Signal<core::Color>& signal) {
         value(signal.get());
         onChange([&signal](core::Color value) { signal.set(value); });
         return *this;
     }
+    /** @brief 设置数据项配色或控件状态色。 */
     ColorPickerBuilder& colors(std::vector<core::Color> value) { colors_ = std::move(value); return *this; }
+    /** @brief 应用组件的样式值；不转移业务状态所有权。 */
     ColorPickerBuilder& style(const ColorPickerStyle& value) { style_ = value; return *this; }
+    /** @brief 由主题 token 更新组件视觉与尺寸参数；之后仍可逐项覆盖。 */
     ColorPickerBuilder& theme(const theme::ThemeColorTokens& tokens) {
         style_ = ColorPickerStyle(tokens);
         metrics_ = tokens.metrics;
         tokens_ = tokens;
         return *this;
     }
+    /** @brief 配置状态变化的过渡；duration 使用秒。 */
     ColorPickerBuilder& transition(const core::Transition& value) { transition_ = value; return *this; }
+    /** @brief 指定绘制与命中层级，不参与尺寸计算。 */
     ColorPickerBuilder& zIndex(int value) { zIndex_ = value; return *this; }
+    /** @brief 绑定控件业务值变化通知；受控用法需在回调中更新页面状态。 */
     ColorPickerBuilder& onChange(std::function<void(core::Color)> callback) { onChange_ = std::move(callback); return *this; }
+    /** @brief 绑定弹层展开或关闭通知；受控用法需同步保存新值。 */
     ColorPickerBuilder& onOpenChange(std::function<void(bool)> callback) { onOpenChange_ = std::move(callback); return *this; }
 
+    /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
         const float panelWidth = std::min(width_, std::max(0.0f, screenWidth_ - metrics_.spacing.overlay));
         const float panelHeight = std::min(height_, std::max(0.0f, screenHeight_ - metrics_.spacing.overlay));
@@ -439,6 +468,7 @@ private:
     int zIndex_ = 1000;
 };
 
+/** @brief 创建颜色选择器构建器；id 在页面作用域内需唯一且跨帧稳定。 */
 inline ColorPickerBuilder colorPicker(core::dsl::Ui& ui, const std::string& id) {
     return ColorPickerBuilder(ui, id);
 }

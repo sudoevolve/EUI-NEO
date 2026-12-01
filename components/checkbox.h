@@ -15,9 +15,12 @@
 
 namespace components {
 
+/** @brief 复选框的颜色、尺寸及效果参数；使用 style 应用到组件。 */
 struct CheckboxStyle {
+    /** @brief 初始化组件样式；传入主题时从对应 token 推导视觉参数。 */
     CheckboxStyle() : CheckboxStyle(theme::dark()) {}
 
+    /** @brief 初始化组件样式；传入主题时从对应 token 推导视觉参数。 */
     explicit CheckboxStyle(const theme::ThemeColorTokens& tokens) {
         box = tokens.surface;
         boxHover = tokens.surfaceHover;
@@ -33,50 +36,78 @@ struct CheckboxStyle {
         radius = tokens.metrics.radius.small;
     }
 
+    /** @brief 复选框默认填充色。 */
     core::Color box;
+    /** @brief 复选框悬停填充色。 */
     core::Color boxHover;
+    /** @brief 复选框按下填充色。 */
     core::Color boxPressed;
+    /** @brief 勾选背景色，RGBA 分量使用 0..1。 */
     core::Color checked;
+    /** @brief 勾选后悬停色。 */
     core::Color checkedHover;
+    /** @brief 勾选后按下色。 */
     core::Color checkedPressed;
+    /** @brief 边框样式或颜色。 */
     core::Color border;
+    /** @brief 勾选标记颜色。 */
     core::Color mark;
+    /** @brief 文字颜色，RGBA 分量使用 0..1。 */
     core::Color text;
+    /** @brief 整行悬停颜色。 */
     core::Color rowHover;
+    /** @brief 整行按下颜色。 */
     core::Color rowPressed;
+    /** @brief 圆角逻辑半径。 */
     float radius = 6.0f;
 };
 
+/** @brief 复选框声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
 class CheckboxBuilder : public ComponentLayout<CheckboxBuilder> {
 public:
+    /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     CheckboxBuilder(core::dsl::Ui& ui, std::string id)
         : ui_(ui), id_(std::move(id)) {}
 
+    /** @brief 指定宽高；UI 几何尺寸使用逻辑单位。 */
     CheckboxBuilder& size(float width, float height) { width_ = width; height_ = height; return *this; }
+    /** @brief 设置当前勾选状态；用户操作通过 onChange 请求新值。 */
     CheckboxBuilder& checked(bool value) { checked_ = value; return *this; }
+    /** @brief 读取 Signal 当前值并绑定变化写回；Signal 必须比控件回调活得更久。 */
     CheckboxBuilder& bind(eui::Signal<bool>& signal) {
         checked(signal.get());
         onChange([&signal](bool value) { signal.set(value); });
         return *this;
     }
+    /** @brief 设置 UTF-8 显示文本；超出布局框时按文本 overflow 策略处理。 */
     CheckboxBuilder& text(std::string value) { text_ = std::move(value); return *this; }
+    /** @brief 设置面向辅助技术的控件名称，避免仅依赖图标或占位符。 */
     CheckboxBuilder& accessibleName(std::string value) { accessibleName_ = std::move(value); return *this; }
+    /** @brief 设置禁用状态，阻止该控件的正常用户操作。 */
     CheckboxBuilder& disabled(bool value = true) { disabled_ = value; return *this; }
+    /** @brief 设置逻辑字号；最终渲染由 Runtime 应用 DPI 与 UI 缩放。 */
     CheckboxBuilder& fontSize(float value) { fontSize_ = std::max(1.0f, value); return *this; }
+    /** @brief 设置勾选方框边长，使用逻辑单位。 */
     CheckboxBuilder& boxSize(float value) { boxSize_ = std::max(10.0f, value); return *this; }
+    /** @brief 应用组件的样式值；不转移业务状态所有权。 */
     CheckboxBuilder& style(const CheckboxStyle& value) { style_ = value; return *this; }
+    /** @brief 由主题 token 更新组件视觉与尺寸参数；之后仍可逐项覆盖。 */
     CheckboxBuilder& theme(const theme::ThemeColorTokens& tokens) {
         style_ = CheckboxStyle(tokens);
         metrics_ = tokens.metrics;
         return *this;
     }
+    /** @brief 配置状态变化的过渡；duration 使用秒。 */
     CheckboxBuilder& transition(const core::Transition& value) { transition_ = value; return *this; }
+    /** @brief 配置状态变化的过渡；duration 使用秒。 */
     CheckboxBuilder& transition(float duration, core::Ease ease = core::Ease::OutCubic) {
         transition_ = core::Transition::make(duration, ease);
         return *this;
     }
+    /** @brief 绑定控件业务值变化通知；受控用法需在回调中更新页面状态。 */
     CheckboxBuilder& onChange(std::function<void(bool)> callback) { onChange_ = std::move(callback); return *this; }
 
+    /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
         const float fontSize = fontSize_ > 0.0f ? fontSize_ : metrics_.typography.control;
         const float boxSize = boxSize_ > 0.0f ? boxSize_ : metrics_.control.indicator;
@@ -223,6 +254,7 @@ private:
     float fontSize_ = 0.0f;
 };
 
+/** @brief 创建复选框构建器；id 在页面作用域内需唯一且跨帧稳定。 */
 inline CheckboxBuilder checkbox(core::dsl::Ui& ui, const std::string& id) {
     return CheckboxBuilder(ui, id);
 }

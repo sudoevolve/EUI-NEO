@@ -15,9 +15,12 @@
 
 namespace components {
 
+/** @brief 数值步进器的颜色、尺寸及效果参数；使用 style 应用到组件。 */
 struct StepperStyle {
+    /** @brief 初始化组件样式；传入主题时从对应 token 推导视觉参数。 */
     StepperStyle() : StepperStyle(theme::dark()) {}
 
+    /** @brief 初始化组件样式；传入主题时从对应 token 推导视觉参数。 */
     explicit StepperStyle(const theme::ThemeColorTokens& tokens) {
         button = tokens.surface;
         buttonHover = tokens.surfaceHover;
@@ -32,54 +35,86 @@ struct StepperStyle {
         radius = tokens.metrics.radius.card;
     }
 
+    /** @brief 按钮背景色，RGBA 分量使用 0..1。 */
     core::Color button;
+    /** @brief 按钮悬停色。 */
     core::Color buttonHover;
+    /** @brief 按钮按下色。 */
     core::Color buttonPressed;
+    /** @brief 按钮禁用色。 */
     core::Color buttonDisabled;
+    /** @brief 字段背景色。 */
     core::Color field;
+    /** @brief 字段边框色。 */
     core::Color fieldBorder;
+    /** @brief 文字颜色，RGBA 分量使用 0..1。 */
     core::Color text;
+    /** @brief 次要文本颜色。 */
     core::Color mutedText;
+    /** @brief 强调色。 */
     core::Color accent;
+    /** @brief 外阴影参数。 */
     core::Shadow shadow;
+    /** @brief 圆角逻辑半径。 */
     float radius = 12.0f;
 };
 
+/** @brief 数值步进器声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
 class StepperBuilder : public ComponentLayout<StepperBuilder> {
 public:
+    /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     StepperBuilder(core::dsl::Ui& ui, std::string id)
         : ui_(ui), id_(std::move(id)) {}
 
+    /** @brief 指定宽高；UI 几何尺寸使用逻辑单位。 */
     StepperBuilder& size(float width, float height) { width_ = width; height_ = height; return *this; }
+    /** @brief 设置整数业务值，构建时按最小值、最大值和位宽约束。 */
     StepperBuilder& value(long long value) { value_ = value; return *this; }
+    /** @brief 读取 Signal 当前值并绑定变化写回；Signal 必须比控件回调活得更久。 */
     StepperBuilder& bind(eui::Signal<long long>& signal) {
         value(signal.get());
         onChange([&signal](long long value) { signal.set(value); });
         return *this;
     }
+    /** @brief 设置数值变化的步长。 */
     StepperBuilder& step(long long value) { step_ = value; return *this; }
+    /** @brief 设置数值下界。 */
     StepperBuilder& min(long long value) { min_ = value; hasMin_ = true; return *this; }
+    /** @brief 设置数值上界。 */
     StepperBuilder& max(long long value) { max_ = value; hasMax_ = true; return *this; }
+    /** @brief 选择数值步进器显示进制。 */
     StepperBuilder& base(int value) { base_ = value; return *this; }
+    /** @brief 设置数值显示的最少位数。 */
     StepperBuilder& digits(int value) { digits_ = std::max(0, value); return *this; }
+    /** @brief 指定二进制或十六进制表示所使用的位宽。 */
     StepperBuilder& bitWidth(int value) { bitWidth_ = std::max(0, value); return *this; }
+    /** @brief 控制非十进制数值是否显示进制前缀。 */
     StepperBuilder& showBasePrefix(bool value = true) { showBasePrefix_ = value; return *this; }
+    /** @brief 设置步进器数值前缀，不改变业务值。 */
     StepperBuilder& prefix(std::string value) { prefix_ = std::move(value); return *this; }
+    /** @brief 控制字符或数值字母是否使用大写。 */
     StepperBuilder& uppercase(bool value = true) { uppercase_ = value; return *this; }
+    /** @brief 设置逻辑字号；最终渲染由 Runtime 应用 DPI 与 UI 缩放。 */
     StepperBuilder& fontSize(float value) { fontSize_ = std::max(1.0f, value); return *this; }
+    /** @brief 应用组件的样式值；不转移业务状态所有权。 */
     StepperBuilder& style(const StepperStyle& value) { style_ = value; return *this; }
+    /** @brief 由主题 token 更新组件视觉与尺寸参数；之后仍可逐项覆盖。 */
     StepperBuilder& theme(const theme::ThemeColorTokens& tokens) {
         style_ = StepperStyle(tokens);
         metrics_ = tokens.metrics;
         return *this;
     }
+    /** @brief 配置状态变化的过渡；duration 使用秒。 */
     StepperBuilder& transition(const core::Transition& value) { transition_ = value; return *this; }
+    /** @brief 配置状态变化的过渡；duration 使用秒。 */
     StepperBuilder& transition(float duration, core::Ease ease = core::Ease::OutCubic) {
         transition_ = core::Transition::make(duration, ease);
         return *this;
     }
+    /** @brief 绑定控件业务值变化通知；受控用法需在回调中更新页面状态。 */
     StepperBuilder& onChange(std::function<void(long long)> callback) { onChange_ = std::move(callback); return *this; }
 
+    /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
         const int base = clampBase(base_);
         const int bitWidth = std::max(0, bitWidth_);
@@ -344,6 +379,7 @@ private:
     bool uppercase_ = true;
 };
 
+/** @brief 创建数值步进器构建器；id 在页面作用域内需唯一且跨帧稳定。 */
 inline StepperBuilder stepper(core::dsl::Ui& ui, const std::string& id) {
     return StepperBuilder(ui, id);
 }

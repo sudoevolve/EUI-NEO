@@ -6,9 +6,12 @@
 
 namespace eui {
 
+/** @copydoc core::dsl::Ui */
 using Ui = core::dsl::Ui;
+/** @copydoc core::dsl::Screen */
 using Screen = core::dsl::Screen;
 
+/** @brief 把 Unicode codepoint 编码为 UTF-8 字符串。 */
 inline std::string utf8(unsigned int codepoint) {
     std::string result;
     if (codepoint <= 0x7F) {
@@ -31,10 +34,12 @@ inline std::string utf8(unsigned int codepoint) {
 
 namespace dsl {
 
+/** @copydoc core::dsl::HitTestMode */
 using HitTestMode = core::dsl::HitTestMode;
 
 } // namespace dsl
 
+/** @copydoc core::dsl::LoaderMode */
 using LoaderMode = core::dsl::LoaderMode;
 
 } // namespace eui

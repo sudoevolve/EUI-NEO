@@ -15,11 +15,13 @@ class Figure {
     Plot& addPlot(Budget budget = {});
     /** @brief 返回子图；索引越界抛出 std::out_of_range。 */
     Plot& plot(std::size_t index);
+    /** @brief 按从 0 开始的单元索引读取 Figure 中的绘图区。 */
     const Plot& plot(std::size_t index) const;
     /** @brief 子图数量。 */
     std::size_t size() const noexcept;
     /** @brief 设置布局列数；必须大于零。 */
     void setColumns(std::size_t columns);
+    /** @brief 读取网格列数。 */
     std::size_t columns() const noexcept;
     /** @brief 将列出的子图链接到同一个 X 范围；少于两个不同索引抛出 std::invalid_argument。 */
     void linkX(std::vector<std::size_t> plots);

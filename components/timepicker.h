@@ -13,9 +13,12 @@
 
 namespace components {
 
+/** @brief 时间选择器的颜色、尺寸及效果参数；使用 style 应用到组件。 */
 struct TimePickerStyle {
+    /** @brief 初始化组件样式；传入主题时从对应 token 推导视觉参数。 */
     TimePickerStyle() : TimePickerStyle(theme::dark()) {}
 
+    /** @brief 初始化组件样式；传入主题时从对应 token 推导视觉参数。 */
     explicit TimePickerStyle(const theme::ThemeColorTokens& tokens) {
         backdrop = theme::color(0.0f, 0.0f, 0.0f, tokens.dark ? 0.42f : 0.26f);
         surface = tokens.dark
@@ -31,50 +34,75 @@ struct TimePickerStyle {
         radius = tokens.metrics.radius.overlay;
     }
 
+    /** @brief 覆盖页面的遮罩色。 */
     core::Color backdrop;
+    /** @brief 主内容表面色。 */
     core::Color surface;
+    /** @brief 滚轮选择列背景色，RGBA 分量使用 0..1。 */
     core::Color column;
+    /** @brief 选中背景色，RGBA 分量使用 0..1。 */
     core::Color selected;
+    /** @brief 文字颜色，RGBA 分量使用 0..1。 */
     core::Color text;
+    /** @brief 次要文本颜色。 */
     core::Color mutedText;
+    /** @brief 强调色。 */
     core::Color accent;
+    /** @brief 边框样式或颜色。 */
     core::Color border;
+    /** @brief 外阴影参数。 */
     core::Shadow shadow;
+    /** @brief 圆角逻辑半径。 */
     float radius = 16.0f;
 };
 
+/** @brief 时间选择器声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
 class TimePickerBuilder {
     struct TimeDraft;
 
 public:
+    /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     TimePickerBuilder(core::dsl::Ui& ui, std::string id)
         : ui_(ui), id_(std::move(id)) {}
 
+    /** @brief 设置弹层展开状态；受控用法需保存 onOpenChange 通知的新值。 */
     TimePickerBuilder& open(bool value = true) { open_ = value; return *this; }
+    /** @brief 双向绑定弹层开关；Signal 必须在回调期间有效。 */
     TimePickerBuilder& bindOpen(eui::Signal<bool>& signal) {
         open(signal.get());
         onOpenChange([&signal](bool value) { signal.set(value); });
         return *this;
     }
+    /** @brief 提供屏幕逻辑宽高，用于把浮层约束在窗口内。 */
     TimePickerBuilder& screen(float width, float height) { screenWidth_ = width; screenHeight_ = height; return *this; }
+    /** @brief 指定宽高；UI 几何尺寸使用逻辑单位。 */
     TimePickerBuilder& size(float width, float height) { width_ = width; height_ = height; return *this; }
+    /** @brief 设置小时与分钟业务值。 */
     TimePickerBuilder& time(int hour, int minute) {
         hour_ = std::clamp(hour, 0, 23);
         minute_ = std::clamp(minute, 0, 59);
         return *this;
     }
+    /** @brief 指定时间选择器的分钟步长。 */
     TimePickerBuilder& minuteStep(int value) { minuteStep_ = std::clamp(value, 1, 30); return *this; }
+    /** @brief 应用组件的样式值；不转移业务状态所有权。 */
     TimePickerBuilder& style(const TimePickerStyle& value) { style_ = value; return *this; }
+    /** @brief 由主题 token 更新组件视觉与尺寸参数；之后仍可逐项覆盖。 */
     TimePickerBuilder& theme(const theme::ThemeColorTokens& tokens) {
         style_ = TimePickerStyle(tokens);
         metrics_ = tokens.metrics;
         return *this;
     }
+    /** @brief 配置状态变化的过渡；duration 使用秒。 */
     TimePickerBuilder& transition(const core::Transition& value) { transition_ = value; return *this; }
+    /** @brief 指定绘制与命中层级，不参与尺寸计算。 */
     TimePickerBuilder& zIndex(int value) { zIndex_ = value; return *this; }
+    /** @brief 绑定控件业务值变化通知；受控用法需在回调中更新页面状态。 */
     TimePickerBuilder& onChange(std::function<void(int, int)> callback) { onChange_ = std::move(callback); return *this; }
+    /** @brief 绑定弹层展开或关闭通知；受控用法需同步保存新值。 */
     TimePickerBuilder& onOpenChange(std::function<void(bool)> callback) { onOpenChange_ = std::move(callback); return *this; }
 
+    /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
         const float panelWidth = std::min(width_, std::max(0.0f, screenWidth_ - metrics_.spacing.overlay));
         const float panelHeight = std::min(height_, std::max(0.0f, screenHeight_ - metrics_.spacing.overlay));
@@ -453,6 +481,7 @@ private:
     int zIndex_ = 1000;
 };
 
+/** @brief 创建时间选择器构建器；id 在页面作用域内需唯一且跨帧稳定。 */
 inline TimePickerBuilder timePicker(core::dsl::Ui& ui, const std::string& id) {
     return TimePickerBuilder(ui, id);
 }

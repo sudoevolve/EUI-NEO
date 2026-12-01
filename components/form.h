@@ -12,24 +12,38 @@ namespace components {
 
 /** @brief 表单的逻辑尺寸；标签和控件共用行框，通过垂直居中对齐。 */
 struct FormMetrics {
+    /** @brief 表单标签列逻辑宽度。 */
     float labelWidth = 124;
+    /** @brief 表单控件行默认逻辑高度。 */
     float controlHeight = 32;
+    /** @brief 相邻表单行逻辑间距。 */
     float rowGap = 12;
+    /** @brief 标签列与控件列逻辑间距。 */
     float columnGap = 12;
+    /** @brief 左上右下的逻辑内边距。 */
     float padding = 16;
 };
 
 /** @brief 两列表单；内容回调在 build 时同步执行，接收实际可用的控件宽高。 */
 class FormBuilder : public ComponentLayout<FormBuilder> {
 public:
+    /** @brief 子内容组合回调；执行期间捕获的页面状态必须有效。 */
     using Content = std::function<void(core::dsl::Ui&, float, float)>;
+    /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     FormBuilder(core::dsl::Ui& ui, std::string id) : ui_(ui), id_(std::move(id)) {}
+    /** @brief 指定固定逻辑宽度，不自动裁剪超出的绘制内容。 */
     FormBuilder& width(float value) { width_ = std::max(0.0f, value); return *this; }
+    /** @brief 覆盖组件的逻辑尺寸配置。 */
     FormBuilder& metrics(const FormMetrics& value) { metrics_ = value; return *this; }
+    /** @brief 指定表单标签列的逻辑宽度。 */
     FormBuilder& labelWidth(float value) { metrics_.labelWidth = std::max(0.0f, value); return *this; }
+    /** @brief 指定表单控件行的默认逻辑高度。 */
     FormBuilder& controlHeight(float value) { metrics_.controlHeight = std::max(1.0f, value); return *this; }
+    /** @brief 指定同一布局行或列中相邻内容的逻辑间距。 */
     FormBuilder& gap(float value) { metrics_.rowGap = std::max(0.0f, value); return *this; }
+    /** @brief 设置内边距；四边使用同一逻辑距离。 */
     FormBuilder& padding(float value) { metrics_.padding = std::max(0.0f, value); return *this; }
+    /** @brief 由主题 token 更新组件视觉与尺寸参数；之后仍可逐项覆盖。 */
     FormBuilder& theme(const theme::ThemeColorTokens& value) {
         tokens_ = value;
         metrics_.controlHeight = value.metrics.control.control;
@@ -50,6 +64,7 @@ public:
     FormBuilder& actions(std::string id, Content content, float height = 0) {
         return row(std::move(id), {}, std::move(content), height);
     }
+    /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
         const float padding = std::clamp(metrics_.padding, 0.0f, width_ * .5f);
         const float inner = std::max(0.0f, width_ - padding * 2);
@@ -91,6 +106,7 @@ private:
     float width_ = 600;
 };
 
+/** @brief 创建表单布局构建器；id 在页面作用域内需唯一且跨帧稳定。 */
 inline FormBuilder form(core::dsl::Ui& ui, const std::string& id) { return FormBuilder(ui, id); }
 
 /** @brief 单行控件标签；保留基础 TextBuilder 的 Top 默认值用于正文。 */

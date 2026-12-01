@@ -16,28 +16,33 @@
 
 namespace modules::keyboard {
 
+/** @brief 屏幕键盘当前显示的字符页。 */
 enum class KeyboardMode {
-    Letters,
-    Symbols,
-    MoreSymbols
+    Letters /**< 字母页。 */,
+    Symbols /**< 符号页。 */,
+    MoreSymbols /**< 扩展符号页。 */
 };
 
+/** @brief 屏幕键盘明暗主题。 */
 enum class KeyboardTheme {
-    Light,
-    Night
+    Light /**< 浅色主题。 */,
+    Night /**< 夜间主题。 */
 };
 
+/** @brief 屏幕键盘的非文字功能操作。 */
 enum class KeyboardAction {
-    Backspace,
-    Enter,
-    Space,
-    ToggleCase,
-    ToggleLetters,
-    ToggleSymbols,
-    Dismiss
+    Backspace /**< 删除光标前的内容。 */,
+    Enter /**< 确认键。 */,
+    Space /**< 空格键。 */,
+    ToggleCase /**< 切换字母大小写。 */,
+    ToggleLetters /**< 切换到字母页。 */,
+    ToggleSymbols /**< 切换符号页。 */,
+    Dismiss /**< 请求关闭键盘。 */
 };
 
+/** @brief 屏幕键盘的颜色、尺寸及效果参数；使用 style 应用到组件。 */
 struct KeyboardStyle {
+    /** @brief 生成浅色主题参数。 */
     static KeyboardStyle light(core::Color accent = components::theme::defaultPrimary()) {
         KeyboardStyle style;
         style.background = core::mixColor(components::theme::color(0.95f, 0.97f, 1.0f), accent, 0.06f);
@@ -55,6 +60,7 @@ struct KeyboardStyle {
         return style;
     }
 
+    /** @brief 生成夜间键盘主题参数。 */
     static KeyboardStyle night(core::Color accent = components::theme::defaultPrimary()) {
         KeyboardStyle style;
         style.background = core::mixColor(components::theme::color(0.08f, 0.09f, 0.11f), accent, 0.07f);
@@ -72,55 +78,97 @@ struct KeyboardStyle {
         return style;
     }
 
+    /** @brief 背景填充色。 */
     core::Color background;
+    /** @brief 键帽背景色，RGBA 分量使用 0..1。 */
     core::Color key;
+    /** @brief 键帽悬停色。 */
     core::Color keyHover;
+    /** @brief 键帽按下色。 */
     core::Color keyPressed;
+    /** @brief 功能键背景色。 */
     core::Color actionKey;
+    /** @brief 功能键悬停色。 */
     core::Color actionKeyHover;
+    /** @brief 功能键按下色。 */
     core::Color actionKeyPressed;
+    /** @brief 确认键背景色。 */
     core::Color primaryKey;
+    /** @brief 确认键悬停色。 */
     core::Color primaryKeyHover;
+    /** @brief 确认键按下色。 */
     core::Color primaryKeyPressed;
+    /** @brief 文字颜色，RGBA 分量使用 0..1。 */
     core::Color text;
+    /** @brief 确认键文字颜色。 */
     core::Color primaryText;
+    /** @brief 圆角逻辑半径。 */
     float radius = 12.0f;
+    /** @brief 左上右下的逻辑内边距。 */
     float padding = 10.0f;
+    /** @brief 相邻键帽的逻辑间距。 */
     float gap = 8.0f;
+    /** @brief 键帽逻辑高度。 */
     float keyHeight = 80.0f;
+    /** @brief 逻辑字号，由渲染阶段应用 DPI 与 UI 缩放。 */
     float fontSize = 31.0f;
 };
 
+/** @brief 屏幕键盘模式、大小写、主题及文字和功能键回调。 */
 struct KeyboardOptions {
+    /** @brief 键盘字母、数字或符号等按键布局模式。 */
     KeyboardMode mode = KeyboardMode::Letters;
+    /** @brief 键盘明暗主题。 */
     KeyboardTheme theme = KeyboardTheme::Night;
+    /** @brief 是否使用大写字母。 */
     bool uppercase = true;
+    /** @brief 强调色。 */
     core::Color accent = components::theme::defaultPrimary();
+    /** @brief 文字输出回调。 */
     std::function<void(const std::string&)> onText;
+    /** @brief 功能键动作回调。 */
     std::function<void(KeyboardAction)> onAction;
 };
 
+/** @brief 屏幕键盘面板的逻辑位置与尺寸。 */
 struct KeyboardPanelFrame {
+    /** @brief 横向坐标，单位遵循所属类型。 */
     float x = 0.0f;
+    /** @brief 纵向坐标，单位遵循所属类型。 */
     float y = 0.0f;
+    /** @brief 区域宽度，单位遵循所属类型。 */
     float width = 760.0f;
+    /** @brief 区域高度，单位遵循所属类型。 */
     float height = 350.0f;
 };
 
+/** @brief 键盘面板的显式尺寸、最小尺寸、边距与位置策略。 */
 struct KeyboardPanelConfig {
+    /** @brief 区域宽度，单位遵循所属类型。 */
     float width = 0.0f;
+    /** @brief 区域高度，单位遵循所属类型。 */
     float height = 0.0f;
+    /** @brief 横向坐标，单位遵循所属类型。 */
     float x = 0.0f;
+    /** @brief 纵向坐标，单位遵循所属类型。 */
     float y = 0.0f;
+    /** @brief 是否显式指定面板宽度。 */
     bool hasWidth = false;
+    /** @brief 是否显式指定面板高度。 */
     bool hasHeight = false;
+    /** @brief 是否显式指定面板位置。 */
     bool hasPosition = false;
+    /** @brief 最小区域宽度，0 不限制。 */
     float minWidth = 460.0f;
+    /** @brief 最小区域高度，0 不限制。 */
     float minHeight = 260.0f;
+    /** @brief 键盘面板与窗口边缘的逻辑间距。 */
     float margin = 16.0f;
 };
 
+/** @brief 键盘面板背景、标题、拖动手柄与缩放提示的视觉参数。 */
 struct KeyboardPanelStyle {
+    /** @brief 生成浅色主题参数。 */
     static KeyboardPanelStyle light(core::Color accent = components::theme::defaultPrimary()) {
         KeyboardPanelStyle style;
         style.panel = {0.93f, 0.965f, 1.0f, 0.98f};
@@ -131,6 +179,7 @@ struct KeyboardPanelStyle {
         return style;
     }
 
+    /** @brief 生成夜间键盘主题参数。 */
     static KeyboardPanelStyle night(core::Color accent = components::theme::defaultPrimary()) {
         KeyboardPanelStyle style;
         style.panel = {0.045f, 0.052f, 0.066f, 0.98f};
@@ -141,51 +190,76 @@ struct KeyboardPanelStyle {
         return style;
     }
 
+    /** @brief 键盘面板的 RGBA 背景色。 */
     core::Color panel;
+    /** @brief 边框样式或颜色。 */
     core::Color border;
+    /** @brief 面板拖动手柄的 RGBA 颜色。 */
     core::Color handle;
+    /** @brief 缩放角标颜色。 */
     core::Color resizeHint;
+    /** @brief 外阴影参数。 */
     core::Shadow shadow;
+    /** @brief 圆角逻辑半径。 */
     float radius = 22.0f;
+    /** @brief 左上右下的逻辑内边距。 */
     float padding = 10.0f;
+    /** @brief 拖动手柄区域逻辑高度。 */
     float handleZone = 38.0f;
 };
 
+/** @brief 键盘与输入业务值的绑定；回调捕获的状态必须保持有效。 */
 struct KeyboardInputBinding {
+    /** @brief 键盘与输入业务值的绑定；回调捕获的状态必须保持有效。 */
     KeyboardInputBinding(std::string inputId, std::string& inputValue, bool multilineInput = false)
         : id(std::move(inputId)), value(&inputValue), multiline(multilineInput) {}
 
+    /** @brief 作用域内稳定的标识，不应随帧改变。 */
     std::string id;
+    /** @brief 借用外部输入值；绑定期间该字符串必须保持有效。 */
     std::string* value = nullptr;
+    /** @brief 是否允许输入目标接收多行文字。 */
     bool multiline = false;
 };
 
+/** @brief 屏幕键盘声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
 class KeyboardBuilder {
 public:
+    /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     KeyboardBuilder(core::dsl::Ui& ui, std::string id)
         : ui_(ui), id_(std::move(id)) {}
 
+    /** @brief 指定宽高；UI 几何尺寸使用逻辑单位。 */
     KeyboardBuilder& size(float width, float height) { width_ = width; height_ = height; return *this; }
+    /** @brief 选择当前对象的运行或显示模式。 */
     KeyboardBuilder& mode(KeyboardMode value) { mode_ = value; return *this; }
+    /** @brief 控制字符或数值字母是否使用大写。 */
     KeyboardBuilder& uppercase(bool value) { uppercase_ = value; return *this; }
+    /** @brief 选择键盘主题与可选强调色，更新键帽及面板视觉样式。 */
     KeyboardBuilder& theme(KeyboardTheme value) {
         return theme(value, components::theme::defaultPrimary());
     }
+    /** @brief 选择键盘主题与可选强调色，更新键帽及面板视觉样式。 */
     KeyboardBuilder& theme(KeyboardTheme value, core::Color accent) {
         style_ = value == KeyboardTheme::Night ? KeyboardStyle::night(accent) : KeyboardStyle::light(accent);
         return *this;
     }
+    /** @brief 应用组件的样式值；不转移业务状态所有权。 */
     KeyboardBuilder& style(const KeyboardStyle& value) { style_ = value; return *this; }
+    /** @brief 配置状态变化的过渡；duration 使用秒。 */
     KeyboardBuilder& transition(const core::Transition& value) { transition_ = value; return *this; }
+    /** @brief 绑定键盘产生的 UTF-8 文字回调。 */
     KeyboardBuilder& onText(std::function<void(const std::string&)> callback) {
         onText_ = std::move(callback);
         return *this;
     }
+    /** @brief 绑定退格、确认、切换模式等键盘功能动作。 */
     KeyboardBuilder& onAction(std::function<void(KeyboardAction)> callback) {
         onAction_ = std::move(callback);
         return *this;
     }
 
+    /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
         const auto rows = mode_ == KeyboardMode::Letters
             ? letterRows()
@@ -456,42 +530,52 @@ private:
     float height_ = 390.0f;
 };
 
+/** @brief 管理键盘模式、大小写与显示状态，向应用转交文字及操作。 */
 class KeyboardController {
 public:
+    /** @brief 显示屏幕键盘并采用传入的模式、主题与事件回调。 */
     void show(KeyboardOptions options = {}) {
         options_ = std::move(options);
         visible_ = true;
     }
 
+    /** @brief 隐藏屏幕键盘。 */
     void hide() {
         visible_ = false;
     }
 
+    /** @brief 查询键盘当前是否显示。 */
     bool visible() const {
         return visible_;
     }
 
+    /** @brief 选择当前对象的运行或显示模式。 */
     KeyboardMode mode() const {
         return options_.mode;
     }
 
+    /** @brief 查询当前是否使用大写字母布局。 */
     bool uppercase() const {
         return options_.uppercase;
     }
 
+    /** @brief 选择屏幕键盘字符页。 */
     void setMode(KeyboardMode value) {
         options_.mode = value;
     }
 
+    /** @brief 设置屏幕键盘字母大小写状态。 */
     void setUppercase(bool value) {
         options_.uppercase = value;
     }
 
+    /** @brief 设置键盘主题与强调色。 */
     void setAppearance(KeyboardTheme theme, core::Color accent = components::theme::defaultPrimary()) {
         options_.theme = theme;
         options_.accent = accent;
     }
 
+    /** @brief 由应用声明本帧界面；screen 为当前可用逻辑尺寸。 */
     void compose(core::dsl::Ui& ui, const std::string& id, float width, float height) {
         if (!visible_) {
             return;
@@ -527,10 +611,13 @@ private:
     bool visible_ = false;
 };
 
+/** @brief 在窗口逻辑边界内组合键盘面板，并管理输入目标绑定。 */
 class KeyboardPanelController {
 public:
+    /** @brief 在窗口逻辑边界内组合键盘面板，并管理输入目标绑定。 */
     KeyboardPanelController() = default;
 
+    /** @brief 在窗口逻辑边界内组合键盘面板，并管理输入目标绑定。 */
     KeyboardPanelController(std::initializer_list<KeyboardInputBinding> bindings) {
         for (const KeyboardInputBinding& binding : bindings) {
             if (binding.value != nullptr) {
@@ -539,6 +626,7 @@ public:
         }
     }
 
+    /** @brief 指定宽高；UI 几何尺寸使用逻辑单位。 */
     KeyboardPanelController& size(float width, float height) {
         config_.width = width;
         config_.height = height;
@@ -549,6 +637,7 @@ public:
         return *this;
     }
 
+    /** @brief 指定逻辑坐标；Stack 中覆盖自动对齐位置。 */
     KeyboardPanelController& position(float x, float y) {
         config_.x = x;
         config_.y = y;
@@ -558,17 +647,20 @@ public:
         return *this;
     }
 
+    /** @brief 限制布局的最小宽高；数值使用逻辑单位。 */
     KeyboardPanelController& minSize(float width, float height) {
         config_.minWidth = std::max(1.0f, width);
         config_.minHeight = std::max(1.0f, height);
         return *this;
     }
 
+    /** @brief 设置键盘面板与窗口边缘的逻辑间距，负值按 0 处理。 */
     KeyboardPanelController& margin(float value) {
         config_.margin = std::max(0.0f, value);
         return *this;
     }
 
+    /** @brief 绑定输入框 id 与业务字符串引用；字符串须在键盘使用期间持续有效。 */
     KeyboardPanelController& bindInput(std::string id, std::string& value, bool multiline = false) {
         for (KeyboardInputBinding& binding : bindings_) {
             if (binding.id == id) {
@@ -581,6 +673,7 @@ public:
         return *this;
     }
 
+    /** @brief 替换屏幕键盘面板的尺寸与定位配置。 */
     KeyboardPanelController& config(const KeyboardPanelConfig& value) {
         config_ = value;
         if (config_.hasPosition) {
@@ -596,6 +689,7 @@ public:
         return *this;
     }
 
+    /** @brief 显示屏幕键盘并采用传入的模式、主题与事件回调。 */
     void show(KeyboardOptions options = {}) {
         appearanceTheme_ = options.theme;
         accent_ = options.accent;
@@ -603,30 +697,37 @@ public:
         keyboard_.show(std::move(options));
     }
 
+    /** @brief 隐藏屏幕键盘。 */
     void hide() {
         keyboard_.hide();
     }
 
+    /** @brief 查询键盘面板当前是否显示。 */
     bool visible() const {
         return keyboard_.visible();
     }
 
+    /** @brief 选择当前对象的运行或显示模式。 */
     KeyboardMode mode() const {
         return keyboard_.mode();
     }
 
+    /** @brief 查询键盘面板当前是否使用大写字母布局。 */
     bool uppercase() const {
         return keyboard_.uppercase();
     }
 
+    /** @brief 选择屏幕键盘字符页。 */
     void setMode(KeyboardMode value) {
         keyboard_.setMode(value);
     }
 
+    /** @brief 设置屏幕键盘字母大小写状态。 */
     void setUppercase(bool value) {
         keyboard_.setUppercase(value);
     }
 
+    /** @brief 设置键盘主题与强调色。 */
     void setAppearance(KeyboardTheme theme, core::Color accent = components::theme::defaultPrimary()) {
         appearanceTheme_ = theme;
         accent_ = accent;
@@ -636,6 +737,7 @@ public:
         }
     }
 
+    /** @brief 由应用声明本帧界面；screen 为当前可用逻辑尺寸。 */
     void compose(core::dsl::Ui& ui, const std::string& id, float screenWidth, float screenHeight) {
         syncFocusedInput(ui);
         if (!keyboard_.visible()) {
@@ -925,6 +1027,7 @@ private:
     bool handlePressed_ = false;
 };
 
+/** @brief 创建屏幕键盘构建器；文字与功能动作通过回调交给应用。 */
 inline KeyboardBuilder keyboard(core::dsl::Ui& ui, const std::string& id) {
     return KeyboardBuilder(ui, id);
 }

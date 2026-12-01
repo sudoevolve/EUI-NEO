@@ -9,32 +9,52 @@
 
 namespace modules::plot {
 
+/** @brief 导出场景中带位置、字号与颜色的 UTF-8 文本。 */
 struct ExportText {
+    /** @brief 数据或世界位置；导出场景使用目标图面坐标。 */
     Point position;
+    /** @brief UTF-8 显示文本。 */
     std::string text;
+    /** @brief 逻辑字号，由渲染阶段应用 DPI 与 UI 缩放。 */
     float fontSize = 12;
+    /** @brief RGBA 绘制颜色。 */
     std::array<float, 4> color{1, 1, 1, 1};
 };
+/** @brief 导出场景中的折线或填充多边形。 */
 struct ExportPath {
+    /** @brief 保持声明顺序的路径点列。 */
     std::vector<Point> points;
+    /** @brief 是否把路径末点连接回起点。 */
     bool closed = false;
+    /** @brief 是否填充闭合路径内部。 */
     bool filled = false;
+    /** @brief RGBA 绘制颜色。 */
     std::array<float, 4> color{1, 1, 1, 1};
+    /** @brief 绘制逻辑线宽。 */
     float lineWidth = 1;
 };
+/** @brief 导出场景中的 RGBA8 像素与目标放置矩形。 */
 struct ExportRaster {
+    /** @brief 数据或世界位置；导出场景使用目标图面坐标。 */
     Point position;
-    double width = 1, height = 1;
-    std::uint32_t pixelWidth = 0, pixelHeight = 0;
+    double width /**< 区域横向跨度；物理像素或数据单位由所属类型定义。 */ = 1, height /**< 区域纵向跨度；物理像素或数据单位由所属类型定义。 */ = 1;
+    std::uint32_t pixelWidth /**< 原始栅格像素宽度。 */ = 0, pixelHeight /**< 原始栅格像素高度。 */ = 0;
+    /** @brief RGBA 像素或传递函数分量；值域由元素类型规定。 */
     std::vector<std::uint8_t> rgba;
 };
 /** @brief 与窗口和 GPU 无关的二维导出场景。 */
 struct ExportScene {
+    /** @brief 区域横向跨度；物理像素或数据单位由所属类型定义。 */
     double width = 1;
+    /** @brief 区域纵向跨度；物理像素或数据单位由所属类型定义。 */
     double height = 1;
+    /** @brief 背景填充色。 */
     std::array<float, 4> background{0, 0, 0, 1};
+    /** @brief 按绘制顺序排列的导出路径图层。 */
     std::vector<ExportPath> paths;
+    /** @brief 导出场景的文本图层。 */
     std::vector<ExportText> texts;
+    /** @brief 导出场景的栅格图层。 */
     std::vector<ExportRaster> rasters;
 };
 

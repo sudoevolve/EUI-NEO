@@ -10,17 +10,27 @@
 
 namespace components::workshop {
 
+/** @brief 倾斜卡片的颜色、尺寸及效果参数；使用 style 应用到组件。 */
 struct TiltCardStyle {
+    /** @brief 主内容表面色。 */
     core::Color surface{0.12f, 0.13f, 0.16f, 1.0f};
+    /** @brief 上层表面色。 */
     core::Color surfaceTop{0.22f, 0.24f, 0.30f, 1.0f};
+    /** @brief 强调色。 */
     core::Color accent{1.0f, 0.36f, 0.58f, 1.0f};
+    /** @brief 文字颜色，RGBA 分量使用 0..1。 */
     core::Color text{0.96f, 0.97f, 1.0f, 1.0f};
+    /** @brief 卡片次要文本的 RGBA 颜色。 */
     core::Color muted{0.66f, 0.70f, 0.78f, 1.0f};
+    /** @brief 边框样式或颜色。 */
     core::Color border{1.0f, 1.0f, 1.0f, 0.15f};
+    /** @brief 卡片阴影的 RGBA 颜色。 */
     core::Color shadow{0.0f, 0.0f, 0.0f, 0.28f};
+    /** @brief 圆角逻辑半径。 */
     float radius = 22.0f;
 };
 
+/** @brief 由主题生成倾斜卡片的视觉样式。 */
 inline TiltCardStyle tiltCardStyle(const theme::ThemeColorTokens& tokens) {
     TiltCardStyle style;
     style.radius = tokens.metrics.radius.feature;
@@ -42,53 +52,64 @@ inline TiltCardStyle tiltCardStyle(const theme::ThemeColorTokens& tokens) {
     return style;
 }
 
+/** @brief 倾斜卡片声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
 class TiltCardBuilder {
 public:
+    /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     TiltCardBuilder(core::dsl::Ui& ui, std::string id)
         : ui_(ui), id_(std::move(id)) {}
 
+    /** @brief 指定宽高；UI 几何尺寸使用逻辑单位。 */
     TiltCardBuilder& size(float width, float height) {
         width_ = width;
         height_ = height;
         return *this;
     }
 
+    /** @brief 设置窗口或组件标题文本。 */
     TiltCardBuilder& title(std::string value) {
         title_ = std::move(value);
         return *this;
     }
 
+    /** @brief 设置标题下方的辅助说明文本。 */
     TiltCardBuilder& subtitle(std::string value) {
         subtitle_ = std::move(value);
         return *this;
     }
 
+    /** @brief 应用组件的样式值；不转移业务状态所有权。 */
     TiltCardBuilder& style(const TiltCardStyle& value) {
         style_ = value;
         return *this;
     }
 
+    /** @brief 由主题 token 更新组件视觉与尺寸参数；之后仍可逐项覆盖。 */
     TiltCardBuilder& theme(const theme::ThemeColorTokens& tokens) {
         style_ = tiltCardStyle(tokens);
         metrics_ = tokens.metrics;
         return *this;
     }
 
+    /** @brief 限制卡片随指针变化的最大倾斜幅度。 */
     TiltCardBuilder& maxTilt(float radians) {
         maxTilt_ = std::clamp(radians, 0.0f, 0.80f);
         return *this;
     }
 
+    /** @brief 配置状态变化的过渡；duration 使用秒。 */
     TiltCardBuilder& transition(const core::Transition& value) {
         transition_ = value;
         return *this;
     }
 
+    /** @brief 配置状态变化的过渡；duration 使用秒。 */
     TiltCardBuilder& transition(float duration, core::Ease ease = core::Ease::OutCubic) {
         transition_ = core::Transition::make(duration, ease);
         return *this;
     }
 
+    /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
         const float w = std::max(1.0f, width_);
         const float h = std::max(1.0f, height_);
@@ -192,6 +213,7 @@ private:
     float maxTilt_ = 0.22f;
 };
 
+/** @brief 创建倾斜卡片构建器；id 在页面作用域内需唯一且跨帧稳定。 */
 inline TiltCardBuilder tiltCard(core::dsl::Ui& ui, const std::string& id) {
     return TiltCardBuilder(ui, id);
 }

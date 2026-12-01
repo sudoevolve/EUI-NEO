@@ -14,47 +14,65 @@
 
 namespace components {
 
+/** @brief 导航条项目的稳定 id、显示名称与图标。 */
 struct NavbarItem {
+    /** @brief 作用域内稳定的标识，不应随帧改变。 */
     std::string id;
+    /** @brief 标签文本。 */
     std::string label;
+    /** @brief 图标字体中的 Unicode 码点；0 表示不显示图标。 */
     unsigned int icon = 0;
+    /** @brief 导航项的业务标识，选择时通过回调返回。 */
     int value = 0;
 };
 
+/** @brief 导航栏声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
 class NavbarBuilder : public ComponentLayout<NavbarBuilder> {
 public:
+    /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     NavbarBuilder(core::dsl::Ui& ui, std::string id)
         : ui_(ui), id_(std::move(id)) {}
 
+    /** @brief 指定宽高；UI 几何尺寸使用逻辑单位。 */
     NavbarBuilder& size(float width, float height) { width_ = width; height_ = height; return *this; }
+    /** @brief 切换导航栏紧凑布局。 */
     NavbarBuilder& compact(bool value = true) { compact_ = value; return *this; }
+    /** @brief 由主题 token 更新组件视觉与尺寸参数；之后仍可逐项覆盖。 */
     NavbarBuilder& theme(const theme::ThemeColorTokens& tokens) { tokens_ = tokens; return *this; }
+    /** @brief 配置状态变化的过渡；duration 使用秒。 */
     NavbarBuilder& transition(const core::Transition& value) { transition_ = value; return *this; }
+    /** @brief 设置当前选中项的业务 value，与 NavbarItem::value 对应。 */
     NavbarBuilder& selected(int value) { selected_ = value; return *this; }
+    /** @brief 设置导航栏品牌标题。 */
     NavbarBuilder& brand(std::string title, unsigned int icon) {
         title_ = std::move(title);
         icon_ = icon;
         return *this;
     }
+    /** @brief 设置标题下方的辅助说明文本。 */
     NavbarBuilder& subtitle(std::string value) {
         subtitle_ = std::move(value);
         return *this;
     }
+    /** @brief 提供选项或卡片数据；容器内容被保存供本次构建使用。 */
     NavbarBuilder& items(std::vector<NavbarItem> value) {
         items_ = std::move(value);
         return *this;
     }
+    /** @brief 设置导航栏底部的辅助文本。 */
     NavbarBuilder& footer(std::string text, unsigned int icon, std::function<void()> onClick) {
         footerText_ = std::move(text);
         footerIcon_ = icon;
         footerClick_ = std::move(onClick);
         return *this;
     }
+    /** @brief 绑定控件业务值变化通知；受控用法需在回调中更新页面状态。 */
     NavbarBuilder& onChange(std::function<void(int)> callback) {
         onChange_ = std::move(callback);
         return *this;
     }
 
+    /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
         const theme::ThemeMetricTokens& metrics = tokens_.metrics;
         const float compactWidth = metrics.control.navigation + metrics.spacing.micro;
@@ -267,6 +285,7 @@ private:
     bool compact_ = false;
 };
 
+/** @brief 创建导航栏构建器；id 在页面作用域内需唯一且跨帧稳定。 */
 inline NavbarBuilder navbar(core::dsl::Ui& ui, const std::string& id) {
     return NavbarBuilder(ui, id);
 }

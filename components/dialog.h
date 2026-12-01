@@ -13,9 +13,12 @@
 
 namespace components {
 
+/** @brief 模态对话框的颜色、尺寸及效果参数；使用 style 应用到组件。 */
 struct DialogStyle {
+    /** @brief 初始化组件样式；传入主题时从对应 token 推导视觉参数。 */
     DialogStyle() : DialogStyle(theme::dark()) {}
 
+    /** @brief 初始化组件样式；传入主题时从对应 token 推导视觉参数。 */
     explicit DialogStyle(const theme::ThemeColorTokens& tokens) {
         backdrop = theme::color(0.0f, 0.0f, 0.0f, tokens.dark ? 0.46f : 0.28f);
         surface = tokens.surface;
@@ -32,52 +35,84 @@ struct DialogStyle {
         radius = tokens.metrics.radius.section;
     }
 
+    /** @brief 覆盖页面的遮罩色。 */
     core::Color backdrop;
+    /** @brief 主内容表面色。 */
     core::Color surface;
+    /** @brief 边框样式或颜色。 */
     core::Color border;
+    /** @brief 标题颜色，RGBA 分量使用 0..1。 */
     core::Color title;
+    /** @brief 正文颜色，RGBA 分量使用 0..1。 */
     core::Color message;
+    /** @brief 主操作或主题强调色。 */
     core::Color primary;
+    /** @brief 次操作填充色。 */
     core::Color secondary;
+    /** @brief 主操作悬停色。 */
     core::Color primaryHover;
+    /** @brief 主操作按下色。 */
     core::Color primaryPressed;
+    /** @brief 次操作悬停色。 */
     core::Color secondaryHover;
+    /** @brief 次操作按下色。 */
     core::Color secondaryPressed;
+    /** @brief 外阴影参数。 */
     core::Shadow shadow;
+    /** @brief 圆角逻辑半径。 */
     float radius = 18.0f;
 };
 
+/** @brief 模态对话框声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
 class DialogBuilder {
 public:
+    /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     DialogBuilder(core::dsl::Ui& ui, std::string id)
         : ui_(ui), id_(std::move(id)) {}
 
+    /** @brief 设置弹层展开状态；受控用法需保存 onOpenChange 通知的新值。 */
     DialogBuilder& open(bool value = true) { open_ = value; return *this; }
+    /** @brief 双向绑定弹层开关；Signal 必须在回调期间有效。 */
     DialogBuilder& bindOpen(eui::Signal<bool>& signal) {
         open(signal.get());
         onOpenChange([&signal](bool value) { signal.set(value); });
         return *this;
     }
+    /** @brief 提供屏幕逻辑宽高，用于把浮层约束在窗口内。 */
     DialogBuilder& screen(float width, float height) { screenWidth_ = width; screenHeight_ = height; return *this; }
+    /** @brief 指定宽高；UI 几何尺寸使用逻辑单位。 */
     DialogBuilder& size(float width, float height) { width_ = width; height_ = height; return *this; }
+    /** @brief 设置窗口或组件标题文本。 */
     DialogBuilder& title(const std::string& value) { title_ = value; return *this; }
+    /** @brief 设置对话框或提示中的正文。 */
     DialogBuilder& message(const std::string& value) { message_ = value; return *this; }
+    /** @brief 设置主操作按钮标签。 */
     DialogBuilder& primaryText(const std::string& value) { primaryText_ = value; return *this; }
+    /** @brief 设置次操作按钮标签。 */
     DialogBuilder& secondaryText(const std::string& value) { secondaryText_ = value; return *this; }
+    /** @brief 应用组件的样式值；不转移业务状态所有权。 */
     DialogBuilder& style(const DialogStyle& value) { style_ = value; return *this; }
+    /** @brief 由主题 token 更新组件视觉与尺寸参数；之后仍可逐项覆盖。 */
     DialogBuilder& theme(const theme::ThemeColorTokens& tokens) {
         style_ = DialogStyle(tokens);
         metrics_ = tokens.metrics;
         tokens_ = tokens;
         return *this;
     }
+    /** @brief 配置状态变化的过渡；duration 使用秒。 */
     DialogBuilder& transition(const core::Transition& value) { transition_ = value; return *this; }
+    /** @brief 指定绘制与命中层级，不参与尺寸计算。 */
     DialogBuilder& zIndex(int value) { zIndex_ = value; return *this; }
+    /** @brief 注册子内容组合函数；捕获的引用须在函数执行时仍有效。 */
     DialogBuilder& content(std::function<void()> callback) { content_ = std::move(callback); return *this; }
+    /** @brief 绑定对话框主操作按钮的回调。 */
     DialogBuilder& onPrimary(std::function<void()> callback) { onPrimary_ = std::move(callback); return *this; }
+    /** @brief 绑定对话框次操作按钮的回调。 */
     DialogBuilder& onSecondary(std::function<void()> callback) { onSecondary_ = std::move(callback); return *this; }
+    /** @brief 绑定弹层展开或关闭通知；受控用法需同步保存新值。 */
     DialogBuilder& onOpenChange(std::function<void(bool)> callback) { onOpenChange_ = std::move(callback); return *this; }
 
+    /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
         const float width = std::min(width_, std::max(0.0f, screenWidth_ - metrics_.spacing.overlay));
         const float height = std::min(height_, std::max(0.0f, screenHeight_ - metrics_.spacing.overlay));
@@ -247,6 +282,7 @@ private:
     int zIndex_ = layer::Dialog;
 };
 
+/** @brief 创建模态对话框构建器；id 在页面作用域内需唯一且跨帧稳定。 */
 inline DialogBuilder dialog(core::dsl::Ui& ui, const std::string& id) {
     return DialogBuilder(ui, id);
 }

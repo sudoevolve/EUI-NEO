@@ -17,15 +17,22 @@
 
 namespace components {
 
+/** @brief 轮播卡片的图像来源、标题与副标题。 */
 struct CarouselItem {
+    /** @brief 图像或通道资源来源。 */
     std::string source;
+    /** @brief 标题文本。 */
     std::string title;
+    /** @brief 副标题文本。 */
     std::string subtitle;
 };
 
+/** @brief 轮播视图的颜色、尺寸及效果参数；使用 style 应用到组件。 */
 struct CarouselStyle {
+    /** @brief 初始化组件样式；传入主题时从对应 token 推导视觉参数。 */
     CarouselStyle() : CarouselStyle(theme::dark()) {}
 
+    /** @brief 初始化组件样式；传入主题时从对应 token 推导视觉参数。 */
     explicit CarouselStyle(const theme::ThemeColorTokens& tokens) {
         background = tokens.surface;
         border = theme::withOpacity(tokens.border, 0.62f);
@@ -39,47 +46,72 @@ struct CarouselStyle {
         radius = tokens.metrics.radius.feature;
     }
 
+    /** @brief 背景填充色。 */
     core::Color background;
+    /** @brief 边框样式或颜色。 */
     core::Color border;
+    /** @brief 文字颜色，RGBA 分量使用 0..1。 */
     core::Color text;
+    /** @brief 次要文本颜色。 */
     core::Color mutedText;
+    /** @brief 图像上沿覆盖渐变色。 */
     core::Color overlayTop;
+    /** @brief 图像下沿覆盖渐变色。 */
     core::Color overlayBottom;
+    /** @brief 未激活指示器颜色。 */
     core::Color indicator;
+    /** @brief 当前指示器颜色。 */
     core::Color activeIndicator;
+    /** @brief 外阴影参数。 */
     core::Shadow shadow;
+    /** @brief 圆角逻辑半径。 */
     float radius = 22.0f;
 };
 
+/** @brief 轮播视图声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
 class CarouselBuilder : public ComponentLayout<CarouselBuilder> {
 public:
+    /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     CarouselBuilder(core::dsl::Ui& ui, std::string id)
         : ui_(ui), id_(std::move(id)) {}
 
+    /** @brief 指定宽高；UI 几何尺寸使用逻辑单位。 */
     CarouselBuilder& size(float width, float height) { width_ = width; height_ = height; return *this; }
+    /** @brief 提供选项或卡片数据；容器内容被保存供本次构建使用。 */
     CarouselBuilder& items(std::vector<CarouselItem> value) { items_ = std::move(value); return *this; }
+    /** @brief 设置轮播当前位置，浮点部分用于滑动过渡。 */
     CarouselBuilder& index(float value) { index_ = value; return *this; }
+    /** @brief 读取 Signal 当前值并绑定变化写回；Signal 必须比控件回调活得更久。 */
     CarouselBuilder& bind(eui::Signal<float>& signal) {
         index(signal.get());
         onChange([&signal](float value) { signal.set(value); });
         return *this;
     }
+    /** @brief 指定轮播卡片宽度相对组件宽度的比例。 */
     CarouselBuilder& cardWidthRatio(float value) { cardWidthRatio_ = std::clamp(value, 0.32f, 1.0f); return *this; }
+    /** @brief 设置相邻轮播卡片的重叠程度。 */
     CarouselBuilder& overlap(float value) { overlap_ = std::clamp(value, 0.0f, 0.60f); return *this; }
+    /** @brief 设置轮播图像随滑动偏移的视差强度。 */
     CarouselBuilder& parallax(float value) { parallax_ = std::max(0.0f, value); return *this; }
+    /** @brief 应用组件的样式值；不转移业务状态所有权。 */
     CarouselBuilder& style(const CarouselStyle& value) { style_ = value; return *this; }
+    /** @brief 由主题 token 更新组件视觉与尺寸参数；之后仍可逐项覆盖。 */
     CarouselBuilder& theme(const theme::ThemeColorTokens& tokens) {
         style_ = CarouselStyle(tokens);
         metrics_ = tokens.metrics;
         return *this;
     }
+    /** @brief 配置状态变化的过渡；duration 使用秒。 */
     CarouselBuilder& transition(const core::Transition& value) { transition_ = value; return *this; }
+    /** @brief 配置状态变化的过渡；duration 使用秒。 */
     CarouselBuilder& transition(float duration, core::Ease ease = core::Ease::OutCubic) {
         transition_ = core::Transition::make(duration, ease);
         return *this;
     }
+    /** @brief 绑定控件业务值变化通知；受控用法需在回调中更新页面状态。 */
     CarouselBuilder& onChange(std::function<void(float)> callback) { onChange_ = std::move(callback); return *this; }
 
+    /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
         const int count = static_cast<int>(items_.size());
         const float safeWidth = std::max(1.0f, width_);
@@ -417,6 +449,7 @@ private:
     float parallax_ = 28.0f;
 };
 
+/** @brief 创建轮播视图构建器；id 在页面作用域内需唯一且跨帧稳定。 */
 inline CarouselBuilder carousel(core::dsl::Ui& ui, const std::string& id) {
     return CarouselBuilder(ui, id);
 }

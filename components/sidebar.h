@@ -13,36 +13,50 @@
 
 namespace components {
 
+/** @brief 侧栏声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
 class SidebarBuilder : public ComponentLayout<SidebarBuilder> {
 public:
+    /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     SidebarBuilder(core::dsl::Ui& ui, std::string id)
         : ui_(ui), id_(std::move(id)) {}
 
+    /** @brief 指定宽高；UI 几何尺寸使用逻辑单位。 */
     SidebarBuilder& size(float width, float height) { width_ = width; height_ = height; return *this; }
+    /** @brief 指定侧栏展开时的逻辑宽度。 */
     SidebarBuilder& drawerWidth(float value) { drawerWidth_ = std::max(280.0f, value); return *this; }
+    /** @brief 设置弹层展开状态；受控用法需保存 onOpenChange 通知的新值。 */
     SidebarBuilder& open(bool value = true) { open_ = value; return *this; }
+    /** @brief 双向绑定弹层开关；Signal 必须在回调期间有效。 */
     SidebarBuilder& bindOpen(eui::Signal<bool>& signal) {
         open(signal.get());
         onOpenChange([&signal](bool value) { signal.set(value); });
         return *this;
     }
+    /** @brief 设置窗口或组件标题文本。 */
     SidebarBuilder& title(std::string value) { title_ = std::move(value); return *this; }
+    /** @brief 设置侧栏标题上方的辅助标签。 */
     SidebarBuilder& eyebrow(std::string value) { eyebrow_ = std::move(value); return *this; }
+    /** @brief 由主题 token 更新组件视觉与尺寸参数；之后仍可逐项覆盖。 */
     SidebarBuilder& theme(const theme::ThemeColorTokens& tokens) { tokens_ = tokens; return *this; }
+    /** @brief 指定绘制与命中层级，不参与尺寸计算。 */
     SidebarBuilder& zIndex(int value) { zIndex_ = value; return *this; }
+    /** @brief 配置状态变化的过渡；duration 使用秒。 */
     SidebarBuilder& transition(const core::Transition& value) { transition_ = value; return *this; }
 
+    /** @brief 绑定弹层展开或关闭通知；受控用法需同步保存新值。 */
     SidebarBuilder& onOpenChange(std::function<void(bool)> callback) {
         onOpenChange_ = std::move(callback);
         return *this;
     }
 
+    /** @brief 注册子内容组合函数；捕获的引用须在函数执行时仍有效。 */
     template <typename ComposeFn>
     SidebarBuilder& content(ComposeFn&& compose) {
         content_ = std::forward<ComposeFn>(compose);
         return *this;
     }
 
+    /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
         const theme::ThemeMetricTokens& metrics = tokens_.metrics;
         const float panelWidth = std::min(drawerWidth_, std::max(metrics.control.compact * 10.0f,
@@ -242,6 +256,7 @@ private:
     bool open_ = false;
 };
 
+/** @brief 创建侧栏构建器；id 在页面作用域内需唯一且跨帧稳定。 */
 inline SidebarBuilder sidebar(core::dsl::Ui& ui, const std::string& id) {
     return SidebarBuilder(ui, id);
 }

@@ -9,13 +9,17 @@ namespace modules::plot {
 
 /** @brief 绘图资源预算；超额时抛出 std::length_error，不截断数据。 */
 struct Budget {
+    /** @brief 顶点缓冲字节预算。 */
     std::size_t vertexBytes = 64 * 1024 * 1024;
+    /** @brief 离屏纹理字节预算。 */
     std::size_t textureBytes = 64 * 1024 * 1024;
 };
 
 /** @brief 一次同色三角形批次。 */
 struct Batch {
+    /** @brief 已经映射的三角形顶点数组。 */
     std::vector<Vertex> vertices;
+    /** @brief RGBA 绘制颜色。 */
     std::array<float, 4> color;
 };
 
@@ -28,9 +32,13 @@ struct Batch {
  */
 class Renderer {
   public:
+    /** @brief 二维绘图离屏渲染器；由创建它的窗口 UI/渲染线程使用。 */
     explicit Renderer(Budget budget = {});
+    /** @brief 释放当前对象拥有的资源；此前借用的内部引用不再有效。 */
     ~Renderer();
+    /** @brief 禁止复制拥有资源的对象，避免重复释放。 */
     Renderer(const Renderer&) = delete;
+    /** @brief 禁止复制拥有资源的对象，避免重复释放。 */
     Renderer& operator=(const Renderer&) = delete;
     /** @brief 按逻辑尺寸绘制到物理像素纹理，复用缓冲容量；颜色为 straight RGBA。 */
     void render(const std::vector<Batch>& batches, double width, double height, double dpi = 1);

@@ -25,7 +25,9 @@
 
 namespace components {
 
+/** @brief Markdown 文档视图的颜色、尺寸及效果参数；使用 style 应用到组件。 */
 struct MarkdownStyle {
+    /** @brief 初始化组件样式；传入主题时从对应 token 推导视觉参数。 */
     explicit MarkdownStyle(const theme::ThemeColorTokens& tokens = theme::dark())
         : text(theme::withOpacity(tokens.text, 0.78f)),
           heading(theme::withOpacity(tokens.text, 0.96f)),
@@ -48,27 +50,49 @@ struct MarkdownStyle {
           tableCellPadding(tokens.metrics.spacing.control),
           radius(tokens.metrics.radius.small) {}
 
+    /** @brief 文字颜色，RGBA 分量使用 0..1。 */
     core::Color text;
+    /** @brief Markdown 标题颜色。 */
     core::Color heading;
+    /** @brief Markdown 次要文本颜色。 */
     core::Color muted;
+    /** @brief 强调色。 */
     core::Color accent;
+    /** @brief 行内代码文字色。 */
     core::Color codeText;
+    /** @brief 代码背景色。 */
     core::Color codeBackground;
+    /** @brief 引用块背景色。 */
     core::Color quoteBackground;
+    /** @brief 分隔线颜色。 */
     core::Color divider;
+    /** @brief 字体族或字体文件；不可用时按字体栈回退。 */
     std::string fontFamily;
+    /** @brief 代码字体族。 */
     std::string codeFontFamily = "monospace";
+    /** @brief Markdown 正文逻辑字号。 */
     float bodySize = 16.0f;
+    /** @brief Markdown 正文逻辑行高。 */
     float bodyLineHeight = 24.0f;
+    /** @brief 一级标题逻辑字号。 */
     float h1Size = 30.0f;
+    /** @brief 二级标题逻辑字号。 */
     float h2Size = 24.0f;
+    /** @brief 三级标题逻辑字号。 */
     float h3Size = 20.0f;
+    /** @brief 代码逻辑字号。 */
     float codeSize = 14.0f;
+    /** @brief 相邻 Markdown 块逻辑间距。 */
     float blockGap = 12.0f;
+    /** @brief 列表逻辑缩进。 */
     float listIndent = 22.0f;
+    /** @brief 代码块逻辑内边距。 */
     float codePadding = 12.0f;
+    /** @brief 引用块逻辑内边距。 */
     float quotePadding = 12.0f;
+    /** @brief 表格单元格逻辑内边距。 */
     float tableCellPadding = 10.0f;
+    /** @brief 圆角逻辑半径。 */
     float radius = 6.0f;
 };
 
@@ -818,13 +842,16 @@ inline std::shared_ptr<const MarkdownDocument> cachedMarkdownDocument(const std:
 
 } // namespace detail
 
+/** @brief Markdown 文档视图声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
 class MarkdownBuilder : public ComponentLayout<MarkdownBuilder> {
     struct ViewportLayout;
 
   public:
+    /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     MarkdownBuilder(core::dsl::Ui& ui, std::string id)
         : ui_(ui), id_(std::move(id)) {}
 
+    /** @brief 按文档、样式和可用宽度估算完整 Markdown 高度。 */
     static float estimateHeight(const std::string& markdown,
                                 float width,
                                 const MarkdownStyle& style = MarkdownStyle()) {
@@ -849,9 +876,13 @@ class MarkdownBuilder : public ComponentLayout<MarkdownBuilder> {
         return height;
     }
 
+    /** @brief 设置 UTF-8 Markdown 源文档；布局和可见段落由组件构建。 */
     MarkdownBuilder& markdown(std::string value) { markdown_ = std::move(value); return *this; }
+    /** @brief 指定相对父容器的横向逻辑坐标；流式布局仍由父容器定位。 */
     MarkdownBuilder& x(float value) { x_ = value; hasX_ = true; return *this; }
+    /** @brief 指定相对父容器的纵向逻辑坐标；流式布局仍由父容器定位。 */
     MarkdownBuilder& y(float value) { y_ = value; hasY_ = true; return *this; }
+    /** @brief 指定逻辑坐标；Stack 中覆盖自动对齐位置。 */
     MarkdownBuilder& position(float xValue, float yValue) {
         x_ = xValue;
         y_ = yValue;
@@ -859,35 +890,46 @@ class MarkdownBuilder : public ComponentLayout<MarkdownBuilder> {
         hasY_ = true;
         return *this;
     }
+    /** @brief 设置外边距；四边使用同一逻辑距离。 */
     MarkdownBuilder& margin(float value) {
         margin_ = core::EdgeInsets::all(std::max(0.0f, value));
         return *this;
     }
+    /** @brief 设置外边距；参数依次为水平、垂直距离。 */
     MarkdownBuilder& margin(float horizontal, float vertical) {
         margin_ = {std::max(0.0f, horizontal), std::max(0.0f, vertical), std::max(0.0f, horizontal), std::max(0.0f, vertical)};
         return *this;
     }
+    /** @brief 设置外边距；参数依次为左、上、右、下距离。 */
     MarkdownBuilder& margin(float left, float top, float right, float bottom) {
         margin_ = {std::max(0.0f, left), std::max(0.0f, top), std::max(0.0f, right), std::max(0.0f, bottom)};
         return *this;
     }
+    /** @brief 指定宽高；UI 几何尺寸使用逻辑单位。 */
     MarkdownBuilder& size(float width, float height) {
         width_ = std::max(0.0f, width);
         height_ = core::SizeValue::fixed(std::max(0.0f, height));
         return *this;
     }
+    /** @brief 指定固定逻辑宽度，不自动裁剪超出的绘制内容。 */
     MarkdownBuilder& width(float value) { width_ = std::max(0.0f, value); return *this; }
+    /** @brief 指定固定逻辑高度，不自动裁剪超出的绘制内容。 */
     MarkdownBuilder& height(float value) {
         height_ = core::SizeValue::fixed(std::max(0.0f, value));
         return *this;
     }
+    /** @brief 按子内容测量高度，保留已设置的宽度。 */
     MarkdownBuilder& wrapContentHeight() { height_ = core::SizeValue::wrapContent(); return *this; }
+    /** @brief 应用组件的样式值；不转移业务状态所有权。 */
     MarkdownBuilder& style(const MarkdownStyle& value) { style_ = value; return *this; }
+    /** @brief 由主题 token 更新组件视觉与尺寸参数；之后仍可逐项覆盖。 */
     MarkdownBuilder& theme(const theme::ThemeColorTokens& tokens) { style_ = MarkdownStyle(tokens); return *this; }
+    /** @brief 指定绘制与命中层级，不参与尺寸计算。 */
     MarkdownBuilder& zIndex(int value) { zIndex_ = value; return *this; }
 
     // Document-local logical coordinates. This only limits construction; the caller
     // clips its scroll viewport. Omit this option for the original complete tree.
+    /** @brief 限定 Markdown 可见的纵向范围，并用 overscan 预构建邻近内容。 */
     MarkdownBuilder& viewport(float top, float height, float overscan = 32.0f) {
         viewportEnabled_ = std::isfinite(top) && std::isfinite(height) && std::isfinite(overscan);
         viewportTop_ = top;
@@ -896,6 +938,7 @@ class MarkdownBuilder : public ComponentLayout<MarkdownBuilder> {
         return *this;
     }
 
+    /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
         if (viewportEnabled_) {
             buildViewport();
@@ -1900,6 +1943,7 @@ private:
     int zIndex_ = 0;
 };
 
+/** @brief 设置 UTF-8 Markdown 源文档；布局和可见段落由组件构建。 */
 inline MarkdownBuilder markdown(core::dsl::Ui& ui, const std::string& id) {
     return MarkdownBuilder(ui, id);
 }

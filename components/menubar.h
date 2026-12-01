@@ -8,23 +8,36 @@ namespace components {
 
 /** @brief 顶层菜单，子项复用 ContextMenuItem，支持级联菜单、禁用项、分隔线和动作。 */
 struct MenuBarMenu {
+    /** @brief UTF-8 显示文本。 */
     std::string text;
+    /** @brief 按显示顺序排列的菜单项目。 */
     std::vector<ContextMenuItem> items;
 };
 
 /** @brief 客户区菜单栏；screen 使用 compose 的逻辑尺寸，默认放在窗口左上角。 */
 class MenuBarBuilder : public ComponentLayout<MenuBarBuilder> {
 public:
+    /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     MenuBarBuilder(core::dsl::Ui& ui, std::string id) : ui_(ui), id_(std::move(id)) {}
+    /** @brief 提供屏幕逻辑宽高，用于把浮层约束在窗口内。 */
     MenuBarBuilder& screen(float w, float h) { screenWidth_ = std::max(0.0f, w); screenHeight_ = std::max(0.0f, h); return *this; }
+    /** @brief 指定逻辑坐标；Stack 中覆盖自动对齐位置。 */
     MenuBarBuilder& position(float x, float y) { x_ = x; y_ = y; return *this; }
+    /** @brief 指定相对父容器的横向逻辑坐标；流式布局仍由父容器定位。 */
     MenuBarBuilder& x(float value) { x_ = value; return *this; }
+    /** @brief 指定相对父容器的纵向逻辑坐标；流式布局仍由父容器定位。 */
     MenuBarBuilder& y(float value) { y_ = value; return *this; }
+    /** @brief 指定固定逻辑高度，不自动裁剪超出的绘制内容。 */
     MenuBarBuilder& height(float value) { height_ = std::max(1.0f, value); return *this; }
+    /** @brief 指定下拉菜单面板的逻辑宽度。 */
     MenuBarBuilder& menuWidth(float value) { menuWidth_ = std::max(1.0f, value); return *this; }
+    /** @brief 提供顶层菜单及其级联菜单项。 */
     MenuBarBuilder& menus(std::vector<MenuBarMenu> value) { menus_ = std::move(value); return *this; }
+    /** @brief 由主题 token 更新组件视觉与尺寸参数；之后仍可逐项覆盖。 */
     MenuBarBuilder& theme(const theme::ThemeColorTokens& value) { tokens_ = value; return *this; }
+    /** @brief 绑定菜单或选项被选择的回调。 */
     MenuBarBuilder& onSelect(std::function<void(int, const std::vector<int>&)> value) { onSelect_ = std::move(value); return *this; }
+    /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
         auto& state = ui_.state<State>(id_ + ".menuState");
         if (state.open >= static_cast<int>(menus_.size())) state.open = -1;
@@ -92,6 +105,7 @@ private:
     float x_ = 0, y_ = 0, screenWidth_ = 800, screenHeight_ = 600, height_ = 0, menuWidth_ = 220;
 };
 
+/** @brief 创建客户区菜单栏构建器；id 在页面作用域内需唯一且跨帧稳定。 */
 inline MenuBarBuilder menuBar(core::dsl::Ui& ui, const std::string& id) { return MenuBarBuilder(ui, id); }
 
 } // namespace components

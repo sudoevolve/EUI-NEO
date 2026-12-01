@@ -13,9 +13,12 @@
 
 namespace components {
 
+/** @brief 柱状图的颜色、尺寸及效果参数；使用 style 应用到组件。 */
 struct BarChartStyle {
+    /** @brief 初始化组件样式；传入主题时从对应 token 推导视觉参数。 */
     BarChartStyle() : BarChartStyle(theme::dark()) {}
 
+    /** @brief 初始化组件样式；传入主题时从对应 token 推导视觉参数。 */
     explicit BarChartStyle(const theme::ThemeColorTokens& tokens) {
         background = tokens.surface;
         title = tokens.text;
@@ -36,18 +39,29 @@ struct BarChartStyle {
         };
     }
 
+    /** @brief 背景填充色。 */
     core::Color background;
+    /** @brief 标题颜色，RGBA 分量使用 0..1。 */
     core::Color title;
+    /** @brief 标签颜色，RGBA 分量使用 0..1。 */
     core::Color label;
+    /** @brief 图表网格线颜色。 */
     core::Color grid;
+    /** @brief 数据提示框背景色。 */
     core::Color tooltipBackground;
+    /** @brief 数据提示框文字色。 */
     core::Color tooltipText;
+    /** @brief 边框样式或颜色。 */
     core::Color border;
+    /** @brief 外阴影参数。 */
     core::Shadow shadow;
+    /** @brief 数据项按顺序使用的调色板。 */
     std::vector<core::Color> palette;
+    /** @brief 圆角逻辑半径。 */
     float radius = 18.0f;
 };
 
+/** @brief 柱状图声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
 class BarChartBuilder : public ComponentLayout<BarChartBuilder> {
     struct TooltipItem {
         std::string sourceId;
@@ -57,22 +71,32 @@ class BarChartBuilder : public ComponentLayout<BarChartBuilder> {
     };
 
 public:
+    /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     BarChartBuilder(core::dsl::Ui& ui, std::string id)
         : ui_(ui), id_(std::move(id)) {}
 
+    /** @brief 指定宽高；UI 几何尺寸使用逻辑单位。 */
     BarChartBuilder& size(float width, float height) { width_ = width; height_ = height; return *this; }
+    /** @brief 设置窗口或组件标题文本。 */
     BarChartBuilder& title(const std::string& value) { title_ = value; return *this; }
+    /** @brief 提供图表数据值；顺序与标签一致。 */
     BarChartBuilder& values(std::vector<float> value) { values_ = std::move(value); return *this; }
+    /** @brief 设置与数据项对应的显示标签。 */
     BarChartBuilder& labels(std::vector<std::string> value) { labels_ = std::move(value); return *this; }
+    /** @brief 设置数据项配色或控件状态色。 */
     BarChartBuilder& colors(std::vector<core::Color> value) { style_.palette = std::move(value); return *this; }
+    /** @brief 应用组件的样式值；不转移业务状态所有权。 */
     BarChartBuilder& style(const BarChartStyle& value) { style_ = value; return *this; }
+    /** @brief 由主题 token 更新组件视觉与尺寸参数；之后仍可逐项覆盖。 */
     BarChartBuilder& theme(const theme::ThemeColorTokens& tokens) {
         style_ = BarChartStyle(tokens);
         tokens_ = tokens;
         return *this;
     }
+    /** @brief 配置状态变化的过渡；duration 使用秒。 */
     BarChartBuilder& transition(const core::Transition& value) { transition_ = value; return *this; }
 
+    /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
         if (values_.empty()) {
             values_ = {0.92f, 0.36f, 0.68f, 0.52f};
@@ -208,6 +232,7 @@ private:
     float height_ = 236.0f;
 };
 
+/** @brief 创建柱状图构建器；id 在页面作用域内需唯一且跨帧稳定。 */
 inline BarChartBuilder barChart(core::dsl::Ui& ui, const std::string& id) {
     return BarChartBuilder(ui, id);
 }

@@ -26,10 +26,14 @@
 
 namespace core::dsl {
 
+/** @copydoc core::AnimProperty */
 using AnimProperty = core::AnimProperty;
+/** @copydoc core::Ease */
 using Ease = core::Ease;
+/** @copydoc core::Transition */
 using Transition = core::Transition;
 
+/** @brief 把 Unicode codepoint 编码为 UTF-8 字符串。 */
 inline std::string utf8(unsigned int codepoint) {
     std::string result;
     if (codepoint <= 0x7F) {
@@ -50,202 +54,366 @@ inline std::string utf8(unsigned int codepoint) {
     return result;
 }
 
+/** @brief DSL 节点的布局或绘制种类。 */
 enum class ElementKind {
-    Row,
-    Column,
-    Stack,
-    Flow,
-    Rect,
-    Polygon,
-    Text,
-    Image,
-    Svg,
-    Shadertoy
+    Row /**< 子节点横向排列。 */,
+    Column /**< 子节点纵向排列。 */,
+    Stack /**< 子节点叠放。 */,
+    Flow /**< 子节点流式排列并换行。 */,
+    Rect /**< 矩形图元。 */,
+    Polygon /**< 多边形或折线图元。 */,
+    Text /**< 文本图元。 */,
+    Image /**< 图片来源。 */,
+    Svg /**< SVG 图元。 */,
+    Shadertoy /**< Shadertoy pass graph 图元。 */
 };
 
+/** @brief 指针按布局框、变换后区域命中或忽略本节点。 */
 enum class HitTestMode {
-    Layout,
-    Transformed,
-    None
+    Layout /**< 使用未变换的布局矩形命中。 */,
+    Transformed /**< 按视觉变换区域命中。 */,
+    None /**< 该节点自身不参与命中。 */
 };
 
+/** @brief 隐藏时销毁或保留实例状态的策略。 */
 enum class LoaderMode {
-    DestroyOnHide,
-    KeepAlive
+    DestroyOnHide /**< 隐藏时释放 loader 作用域状态。 */,
+    KeepAlive /**< 隐藏时保留作用域状态。 */
 };
 
+/** @brief 当前可用 UI 区域逻辑宽高，已消除显示 DPI 与 UI 缩放影响。 */
 struct Screen {
+    /** @brief 逻辑宽度。 */
     float width = 0.0f;
+    /** @brief 逻辑高度。 */
     float height = 0.0f;
 };
 
+/** @brief 指针捕获期间的局部增量与累计位移，使用逻辑单位。 */
 struct DragEvent {
+    /** @brief 横向坐标，单位遵循所属类型。 */
     double x = 0.0;
+    /** @brief 纵向坐标，单位遵循所属类型。 */
     double y = 0.0;
+    /** @brief 本事件横向位移。 */
     double deltaX = 0.0;
+    /** @brief 本事件纵向位移。 */
     double deltaY = 0.0;
+    /** @brief 从本次拖动起点累计的横向逻辑位移。 */
     double totalX = 0.0;
+    /** @brief 从本次拖动起点累计的纵向逻辑位移。 */
     double totalY = 0.0;
+    /** @brief 引发事件或拥有捕获的鼠标按钮。 */
     PointerButton button = PointerButton::None;
+    /** @brief 当前按下的按钮集合。 */
     PointerButtons buttons;
+    /** @brief 事件发生时的键盘修饰状态。 */
     KeyModifiers modifiers;
 };
 
+/** @brief DSL 元素声明；保存布局、视觉、事件和子树，通常由 Ui 与 Builder 管理。 */
 struct Element {
+    /** @brief 当前数据的类型标记。 */
     ElementKind kind = ElementKind::Stack;
+    /** @brief 作用域内稳定的标识，不应随帧改变。 */
     std::string id;
 
+    /** @brief 是否显式设置横向定位。 */
     bool hasX = false;
+    /** @brief 是否显式设置纵向定位。 */
     bool hasY = false;
+    /** @brief 相对父布局的逻辑横坐标。 */
     float x = 0.0f;
+    /** @brief 相对父布局的逻辑纵坐标。 */
     float y = 0.0f;
+    /** @brief 宽度尺寸模式与固定逻辑值。 */
     SizeValue width = SizeValue::wrapContent();
+    /** @brief 高度尺寸模式与固定逻辑值。 */
     SizeValue height = SizeValue::wrapContent();
+    /** @brief 参与父布局计算的四边逻辑外边距。 */
     EdgeInsets margin;
+    /** @brief 左上右下的逻辑内边距。 */
     EdgeInsets padding;
+    /** @brief Row/Column 相邻子项的逻辑间距。 */
     float spacing = 0.0f;
+    /** @brief Flow 行间逻辑距离。 */
     float lineSpacing = 0.0f;
+    /** @brief 主轴对齐方式。 */
     Align mainAlign = Align::START;
+    /** @brief 交叉轴对齐方式。 */
     Align crossAlign = Align::START;
+    /** @brief 最近一次布局的逻辑区域。 */
     LayoutRect frame;
+    /** @brief 绘制和命中层级。 */
     int zIndex = 0;
+    /** @brief 是否按布局框裁剪自身和子树。 */
     bool clip = false;
+    /** @brief 布局最小宽度。 */
     float minLayoutWidth = 0.0f;
+    /** @brief 布局最小高度。 */
     float minLayoutHeight = 0.0f;
+    /** @brief 布局最大宽度；0 表示不限制。 */
     float maxLayoutWidth = 0.0f;
+    /** @brief 布局最大高度；0 表示不限制。 */
     float maxLayoutHeight = 0.0f;
+    /** @brief 主轴剩余空间扩张权重。 */
     float flexGrow = 0.0f;
+    /** @brief 主轴空间不足时的收缩权重。 */
     float flexShrink = 0.0f;
+    /** @brief 是否从父容器流式测量中排除。 */
     bool ignoreLayout = false;
 
+    /** @brief RGBA 绘制颜色。 */
     Color color = {1.0f, 1.0f, 1.0f, 1.0f};
+    /** @brief 线性渐变填充配置。 */
     Gradient gradient;
+    /** @brief 边框样式或颜色。 */
     Border border;
+    /** @brief 外阴影参数。 */
     Shadow shadow;
+    /** @brief 不改变布局占位的视觉变换。 */
     Transform transform;
+    /** @brief 圆角逻辑半径。 */
     float radius = 0.0f;
+    /** @brief 阴影或背景模糊半径。 */
     float blur = 0.0f;
+    /** @brief 不透明度，0 为透明、1 为不透明。 */
     float opacity = 1.0f;
+    /** @brief 多边形或折线的局部点列。 */
     std::vector<Vec2> polygonPoints;
+    /** @brief 折线逻辑描边宽度；0 使用填充。 */
     float strokeWidth = 0.0f;
 
+    /** @brief UTF-8 显示文本。 */
     std::string text;
+    /** @brief 字体族或字体文件；不可用时按字体栈回退。 */
     std::string fontFamily;
+    /** @brief 逻辑字号，由渲染阶段应用 DPI 与 UI 缩放。 */
     float fontSize = 16.0f;
+    /** @brief 字体粗细请求，通常 400 正常、700 粗体。 */
     int fontWeight = 400;
+    /** @brief UTF-8 显示文本颜色。 */
     Color textColor = {1.0f, 1.0f, 1.0f, 1.0f};
+    /** @brief 文本排版逻辑宽度；0 不显式限制。 */
     float maxWidth = 0.0f;
+    /** @brief 是否按可用排版宽度换行。 */
     bool wrap = false;
+    /** @brief 文本水平对齐方式。 */
     HorizontalAlign horizontalAlign = HorizontalAlign::Left;
+    /** @brief 文本垂直对齐方式。 */
     VerticalAlign verticalAlign = VerticalAlign::Top;
+    /** @brief 逻辑行高；0 使用字号推导的默认值。 */
     float lineHeight = 0.0f;
+    /** @brief 超出文本区域时的显示、裁剪或省略策略。 */
     core::overflow overflow = core::overflow::Visible;
+    /** @brief 最大显示行数；0 不限行，不自动开启 wrap。 */
     int maxLines = 0;
 
+    /** @brief 图片文件或 URL 来源。 */
     std::string imageSource;
+    /** @brief 共享拥有的动态帧通道。 */
     std::shared_ptr<core::render::ImageStream> imageStream;
+    /** @brief 保持外部 GPU 图像有效的共享引用。 */
     std::shared_ptr<const core::render::GpuImage> gpuImage;
+    /** @brief 同一 GPU 图像内容变化版本。 */
     std::uint64_t gpuImageRevision = 0;
+    /** @brief SVG 源文档。 */
     std::string svgSource;
+    /** @brief 是否纵向翻转图像。 */
     bool imageFlipVertically = false;
+    /** @brief 图像铺放与纵横比策略。 */
     ImageFit imageFit = ImageFit::Cover;
+    /** @brief 是否指定了独立 cover 裁剪窗口。 */
     bool imageHasCoverViewport = false;
+    /** @brief cover 裁剪窗口逻辑尺寸。 */
     Vec2 imageCoverViewportSize;
+    /** @brief cover 裁剪窗口相对图像区域的逻辑偏移。 */
     Vec2 imageCoverViewportOffset;
 
+    /** @brief Shadertoy pass graph 配置。 */
     core::render::ShaderToyGraph shaderToyGraph;
+    /** @brief Shadertoy 离屏分辨率倍率。 */
     float shaderToyResolutionScale = 1.0f;
+    /** @brief Shadertoy 时间倍率。 */
     float shaderToyTimeScale = 1.0f;
+    /** @brief 是否暂停 Shadertoy 时间推进。 */
     bool shaderToyPaused = false;
+    /** @brief 变化时重置反馈状态的键。 */
     std::uint64_t shaderToyResetKey = 0;
+    /** @brief Shadertoy 校验和编译错误回调。 */
     std::function<void(const core::render::ShaderToyError&)> onShaderToyError;
 
+    /** @brief 是否参与指针交互命中。 */
     bool interactive = false;
+    /** @brief 是否可接受键盘焦点。 */
     bool focusable = false;
+    /** @brief 是否参与 Tab 焦点顺序。 */
     bool tabStop = true;
+    /** @brief 是否形成子树焦点作用域。 */
     bool focusScope = false;
+    /** @brief 是否从语义快照隐藏。 */
     bool accessibleHidden = false;
+    /** @brief 语义角色配置。 */
     AccessibleRole accessibleRole = AccessibleRole::None;
+    /** @brief 语义名称，不应依赖视觉装饰理解。 */
     std::string accessibleName;
+    /** @brief 语义值；密码输入不暴露原文。 */
     std::string accessibleValue;
+    /** @brief 语义勾选状态。 */
     bool accessibleChecked = false;
+    /** @brief 语义选择状态。 */
     bool accessibleSelected = false;
+    /** @brief 语义展开状态。 */
     bool accessibleExpanded = false;
+    /** @brief 同组焦点导航标记。 */
     std::string focusGroup;
+    /** @brief 聚焦后是否接受默认激活动作。 */
     bool activateOnFocus = true;
+    /** @brief 绑定作用域的关闭请求回调。 */
     std::function<void()> onDismiss;
+    /** @brief 按下时是否保留已有键盘焦点。 */
     bool preserveFocusOnPress = false;
+    /** @brief 禁用状态标记。 */
     bool disabled = false;
+    /** @brief 可触发本节点交互的按钮集合。 */
     PointerButtons acceptedButtons = PointerButton::Left;
+    /** @brief 开始拖动前的最小逻辑距离。 */
     float dragThreshold = 2.0f;
+    /** @brief 布局或视觉变换命中策略。 */
     HitTestMode hitTestMode = HitTestMode::Layout;
+    /** @brief 是否显式提供了 IME 定位区域。 */
     bool hasImeRect = false;
+    /** @brief 相对节点的 IME 逻辑定位矩形。 */
     Rect imeRect;
+    /** @brief 指针命中该交互节点时请求的光标形状。 */
     CursorShape cursor = CursorShape::Arrow;
+    /** @brief 悬停状态填充颜色。 */
     Color hoverColor = {1.0f, 1.0f, 1.0f, 1.0f};
+    /** @brief 按下状态填充颜色。 */
     Color pressedColor = {1.0f, 1.0f, 1.0f, 1.0f};
+    /** @brief 是否提供正常、悬停和按下颜色。 */
     bool hasStateColors = false;
+    /** @brief 是否对状态颜色进行平滑过渡。 */
     bool smoothStateColors = true;
+    /** @brief 绑定点击回调；回调被保存，在 Runtime 派发时调用。 */
     std::function<void()> onClick;
+    /** @brief 绑定被接受的指针按下回调。 */
     std::function<void(const PointerEvent&, const Rect&)> onPress;
+    /** @brief 绑定捕获指针释放回调。 */
     std::function<void(const PointerEvent&, const Rect&)> onRelease;
+    /** @brief 绑定指针移动回调；bool 返回值用于报告是否处理。 */
     std::function<bool(const PointerEvent&, const Rect&)> onMove;
+    /** @brief 绑定上下文菜单请求；事件中包含指针位置与按钮。 */
     std::function<void(const PointerEvent&, const Rect&)> onContextMenu;
+    /** @brief 指针悬停状态改变通知。 */
     std::function<void(bool)> onHoverChanged;
+    /** @brief 绑定键盘焦点获得或失去的通知。 */
     std::function<void(bool)> onFocusChanged;
+    /** @brief 绑定键盘逻辑键回调；文字与 IME 输入走独立接口。 */
     std::function<bool(const KeyEvent&)> onKeyEvent;
+    /** @brief 绑定文字、粘贴与 IME 输入回调，不用于处理逻辑键。 */
     std::function<void(const TextInputEvent&)> onTextInput;
+    /** @brief 绑定滚轮或触摸滚动回调。 */
     std::function<void(const ScrollEvent&)> onScroll;
+    /** @brief 绑定多指平移、缩放和旋转手势回调。 */
     std::function<void(const GestureEvent&)> onGesture;
+    /** @brief 绑定 Runtime 滚动偏移变化通知。 */
     std::function<void(float)> onScrollOffsetChanged;
+    /** @brief 绑定拖动回调；捕获按钮与增量由事件携带。 */
     std::function<void(const DragEvent&)> onDrag;
+    /** @brief 绑定定时触发回调；间隔使用秒。 */
     std::function<void()> onTimer;
+    /** @brief 注册每帧更新回调；参数为本帧秒数，启用时会持续请求更新。 */
     std::function<void(float)> onFrame;
+    /** @brief 定时回调间隔秒数。 */
     float timerSeconds = 0.0f;
+    /** @brief 提供 hover 和按压状态的交互来源 id。 */
     std::string visualStateSourceId;
+    /** @brief 提供悬停状态的交互节点 id。 */
     std::string hoverOpacitySourceId;
+    /** @brief 指针变换的交互来源 id。 */
     std::string pointerRuntimeSourceId;
+    /** @brief 组件所属的稳定滚动状态 id。 */
     std::string scrollStateId;
+    /** @brief 驱动内容平移的滚动状态 id。 */
     std::string scrollContentSourceId;
+    /** @brief 接收拖动输入的滚动状态 id。 */
     std::string scrollDragSourceId;
+    /** @brief 驱动滚动条滑块位置的状态 id。 */
     std::string scrollThumbSourceId;
+    /** @brief Runtime 滚动变化时是否重新组合子内容。 */
     bool composeOnScrollOffsetChange = false;
+    /** @brief Runtime 滑块状态 id。 */
     std::string sliderStateId;
+    /** @brief 接收指针输入的 Runtime 滑块 id。 */
     std::string sliderInputSourceId;
+    /** @brief 驱动填充长度的 Runtime 滑块 id。 */
     std::string sliderFillSourceId;
+    /** @brief 驱动旋钮位置的 Runtime 滑块 id。 */
     std::string sliderKnobSourceId;
+    /** @brief 按压状态视觉缩放系数。 */
     float pressedScale = 1.0f;
+    /** @brief 非悬停时目标不透明度。 */
     float hoverHiddenOpacity = 0.0f;
+    /** @brief 悬停时目标不透明度。 */
     float hoverVisibleOpacity = 1.0f;
+    /** @brief 指针驱动变换的强度。 */
     float pointerRuntimeAmount = 0.0f;
+    /** @brief 指针驱动的最大 X 轴旋转弧度。 */
     float pointerRuntimeMaxRotateX = 0.0f;
+    /** @brief 指针驱动的最大 Y 轴旋转弧度。 */
     float pointerRuntimeMaxRotateY = 0.0f;
+    /** @brief 指针进入时的视觉缩放。 */
     float pointerRuntimeHoverScale = 1.0f;
+    /** @brief 是否由指针驱动平移。 */
     Vec2 pointerRuntimeTranslate = {0.0f, 0.0f};
+    /** @brief 当前纵向逻辑滚动偏移。 */
     float scrollOffset = 0.0f;
+    /** @brief 允许的最大纵向逻辑滚动偏移。 */
     float scrollMaxOffset = 0.0f;
+    /** @brief 滚动一步对应的逻辑距离。 */
     float scrollStep = 48.0f;
+    /** @brief 拖动映射可移动逻辑距离。 */
     float scrollDragTravel = 0.0f;
+    /** @brief 滚动条滑块可移动逻辑距离。 */
     float scrollThumbTravel = 0.0f;
+    /** @brief 归一化滑块当前值，0..1。 */
     float sliderValue = 0.0f;
+    /** @brief 归一化滑块步长，0 为连续值。 */
     float sliderStep = 0.0f;
+    /** @brief 滑块轨道逻辑宽度。 */
     float sliderWidth = 0.0f;
+    /** @brief 滑块旋钮逻辑尺寸。 */
     float sliderKnobSize = 0.0f;
+    /** @brief Runtime 归一化滑块值改变回调。 */
     std::function<void(float)> onSliderValueChanged;
+    /** @brief 属性变化的动画过渡配置。 */
     Transition transition;
+    /** @brief 是否显式启用布局框过渡。 */
     bool explicitFrameAnimation = false;
+    /** @brief 内容变化比较键；正文变化时必须同步改变。 */
     std::string dirtyKey;
 
+    /** @brief 拥有的子节点或子菜单项目。 */
     std::vector<std::unique_ptr<Element>> children;
+    /** @brief 按绘制层级排序的借用子节点列表。 */
     std::vector<const Element*> orderedChildren;
+    /** @brief 子树有效的最高绘制层级。 */
     int subtreeMaxZIndex = 0;
+    /** @brief 是否隔离子树 z 层级。 */
     bool stackingContext = false;
+    /** @brief 绑定节点区域之外的按下通知，用于关闭弹层。 */
     std::function<void()> onOutsidePress;
+    /** @brief 子树是否需要 Runtime 更新。 */
     bool subtreeNeedsUpdate = true;
+    /** @brief 子树是否依赖外部视觉状态。 */
     bool subtreeHasDependentVisuals = false;
+    /** @brief 子树是否含背景模糊。 */
     bool subtreeHasBackdropBlur = false;
+    /** @brief 子树是否含有阻止独立保留层合并的特征。 */
     bool subtreeBlocksRetainedLayer = true;
 
+    /** @brief 把 DSL 元素类别映射为布局容器类型。 */
     LayoutType layoutType() const {
         if (kind == ElementKind::Row) {
             return LayoutType::Row;
@@ -263,8 +431,10 @@ struct Element {
 class Ui;
 class LoaderBuilder;
 
+/** @brief 按稳定作用域键和类型保存组件实例状态；释放作用域会销毁对应对象。 */
 class StateStore {
 public:
+    /** @brief 按作用域键与 T 类型取得状态；首次访问默认构造并由 StateStore 拥有。 */
     template <typename T>
     T& get(const std::string& key) {
         const std::string typedKey = key + "#" + stateTypeKey<T>();
@@ -278,6 +448,7 @@ public:
         return static_cast<StateEntry<T>*>(it->second.get())->value;
     }
 
+    /** @brief 销毁给定作用域前缀下保存的状态与子作用域。 */
     void releasePrefix(const std::string& prefix) {
         if (prefix.empty()) {
             return;
@@ -296,6 +467,7 @@ public:
         }
     }
 
+    /** @brief 移除当前容器或状态存储的全部内容。 */
     void clear() {
         entries_.clear();
     }
@@ -319,6 +491,7 @@ private:
     std::unordered_map<std::string, std::unique_ptr<StateEntryBase>> entries_;
 };
 
+/** @brief DSL 通用属性构建器；借用 Ui 与元素，不拥有二者，返回派生构建器以支持链式调用。 */
 template <typename Derived>
 class BuilderBase {
 public:
@@ -327,18 +500,21 @@ public:
         element_->stackingContext = value;
         return self();
     }
+    /** @brief 指定相对父容器的横向逻辑坐标；流式布局仍由父容器定位。 */
     Derived& x(float value) {
         element_->hasX = true;
         element_->x = value;
         return self();
     }
 
+    /** @brief 指定相对父容器的纵向逻辑坐标；流式布局仍由父容器定位。 */
     Derived& y(float value) {
         element_->hasY = true;
         element_->y = value;
         return self();
     }
 
+    /** @brief 指定逻辑坐标；Stack 中覆盖自动对齐位置。 */
     Derived& position(float xValue, float yValue) {
         element_->hasX = true;
         element_->hasY = true;
@@ -347,55 +523,65 @@ public:
         return self();
     }
 
+    /** @brief 指定固定逻辑宽度，不自动裁剪超出的绘制内容。 */
     Derived& width(float value) {
         element_->width = SizeValue::fixed(value);
         return self();
     }
 
+    /** @brief 指定宽度尺寸策略：固定、包裹内容或填充父布局。 */
     Derived& width(SizeValue value) {
         element_->width = value;
         return self();
     }
 
+    /** @brief 指定固定逻辑高度，不自动裁剪超出的绘制内容。 */
     Derived& height(float value) {
         element_->height = SizeValue::fixed(value);
         return self();
     }
 
+    /** @brief 指定高度尺寸策略：固定、包裹内容或填充父布局。 */
     Derived& height(SizeValue value) {
         element_->height = value;
         return self();
     }
 
+    /** @brief 指定宽高；UI 几何尺寸使用逻辑单位。 */
     Derived& size(float widthValue, float heightValue) {
         element_->width = SizeValue::fixed(widthValue);
         element_->height = SizeValue::fixed(heightValue);
         return self();
     }
 
+    /** @brief 指定宽高；UI 几何尺寸使用逻辑单位。 */
     Derived& size(SizeValue widthValue, SizeValue heightValue) {
         element_->width = widthValue;
         element_->height = heightValue;
         return self();
     }
 
+    /** @brief 宽高都使用父布局分配的可用空间。 */
     Derived& fill() {
         element_->width = SizeValue::fill();
         element_->height = SizeValue::fill();
         return self();
     }
 
+    /** @brief 宽高按内容测量，不自动裁剪超出区域的绘制。 */
     Derived& wrapContent() {
         element_->width = SizeValue::wrapContent();
         element_->height = SizeValue::wrapContent();
         return self();
     }
 
+    /** @brief 设置外边距；四边使用同一逻辑距离。 */
     Derived& margin(float value) {
         element_->margin = EdgeInsets::all(std::max(0.0f, value));
         return self();
     }
 
+    /** @brief 设置外边距；参数依次为水平、垂直距离。 */
     Derived& margin(float horizontal, float vertical) {
         element_->margin = {
             std::max(0.0f, horizontal),
@@ -406,6 +592,7 @@ public:
         return self();
     }
 
+    /** @brief 设置外边距；参数依次为左、上、右、下距离。 */
     Derived& margin(float left, float top, float right, float bottom) {
         element_->margin = {
             std::max(0.0f, left),
@@ -416,21 +603,25 @@ public:
         return self();
     }
 
+    /** @brief 指定同一布局行或列中相邻内容的逻辑间距。 */
     Derived& gap(float value) {
         element_->spacing = std::max(0.0f, value);
         return self();
     }
 
+    /** @brief 指定 Flow 相邻行的逻辑间距。 */
     Derived& lineGap(float value) {
         element_->lineSpacing = std::max(0.0f, value);
         return self();
     }
 
+    /** @brief 设置内边距；四边使用同一逻辑距离。 */
     Derived& padding(float value) {
         element_->padding = EdgeInsets::all(std::max(0.0f, value));
         return self();
     }
 
+    /** @brief 设置内边距；参数依次为水平、垂直距离。 */
     Derived& padding(float horizontal, float vertical) {
         element_->padding = {
             std::max(0.0f, horizontal),
@@ -441,6 +632,7 @@ public:
         return self();
     }
 
+    /** @brief 设置内边距；参数依次为左、上、右、下距离。 */
     Derived& padding(float left, float top, float right, float bottom) {
         element_->padding = {
             std::max(0.0f, left),
@@ -451,90 +643,107 @@ public:
         return self();
     }
 
+    /** @brief 设置主轴对齐；Row 为横向，Column 为纵向。 */
     Derived& justifyContent(Align value) {
         element_->mainAlign = value;
         return self();
     }
 
+    /** @brief 设置交叉轴对齐；Row 为纵向，Column 为横向。 */
     Derived& alignItems(Align value) {
         element_->crossAlign = value;
         return self();
     }
 
+    /** @brief 同时指定主轴与交叉轴对齐，不改变子项尺寸。 */
     Derived& align(Align main, Align cross) {
         element_->mainAlign = main;
         element_->crossAlign = cross;
         return self();
     }
 
+    /** @brief 设置布局最小逻辑宽度。 */
     Derived& minWidth(float value) {
         element_->minLayoutWidth = std::max(0.0f, value);
         return self();
     }
 
+    /** @brief 设置布局最小逻辑高度。 */
     Derived& minHeight(float value) {
         element_->minLayoutHeight = std::max(0.0f, value);
         return self();
     }
 
+    /** @brief 限制布局的最小宽高；数值使用逻辑单位。 */
     Derived& minSize(float widthValue, float heightValue) {
         element_->minLayoutWidth = std::max(0.0f, widthValue);
         element_->minLayoutHeight = std::max(0.0f, heightValue);
         return self();
     }
 
+    /** @brief 限制布局最大逻辑宽度；非正值表示不限制。 */
     Derived& maxWidth(float value) {
         element_->maxLayoutWidth = std::max(0.0f, value);
         return self();
     }
 
+    /** @brief 设置布局最大逻辑高度；非正值表示不设置上限。 */
     Derived& maxHeight(float value) {
         element_->maxLayoutHeight = std::max(0.0f, value);
         return self();
     }
 
+    /** @brief 限制布局的最大宽高；0 表示对应方向不设置上限。 */
     Derived& maxSize(float widthValue, float heightValue) {
         element_->maxLayoutWidth = std::max(0.0f, widthValue);
         element_->maxLayoutHeight = std::max(0.0f, heightValue);
         return self();
     }
 
+    /** @brief 按权重分配父 Row/Column 主轴上的剩余空间。 */
     Derived& flexGrow(float value = 1.0f) {
         element_->flexGrow = std::max(0.0f, value);
         return self();
     }
 
+    /** @brief 按权重收缩父布局主轴空间；0 不参与收缩。 */
     Derived& flexShrink(float value = 1.0f) {
         element_->flexShrink = std::max(0.0f, value);
         return self();
     }
 
+    /** @brief 同时设置主轴空间的扩张与收缩权重。 */
     Derived& flex(float grow, float shrink = 1.0f) {
         element_->flexGrow = std::max(0.0f, grow);
         element_->flexShrink = std::max(0.0f, shrink);
         return self();
     }
 
+    /** @brief 脱离父容器的流式测量；适合叠放背景和弹层。 */
     Derived& ignoreLayout(bool value = true) {
         element_->ignoreLayout = value;
         return self();
     }
 
+    /** @brief 指定绘制与命中层级，不参与尺寸计算。 */
     Derived& zIndex(int value) {
         element_->zIndex = value;
         return self();
     }
 
+    /** @brief 按自身布局框裁剪自身及子树的绘制和命中区域。 */
     Derived& clip(bool value = true) {
         element_->clip = value;
         return self();
     }
 
+    /** @brief 设置按压时的视觉缩放系数，1 不缩放。 */
     Derived& pressedScale(float value) {
         element_->pressedScale = std::clamp(value, 0.80f, 1.0f);
         return self();
     }
 
+    /** @brief 开启本节点的指针交互命中。 */
     Derived& interactive(bool value = true) {
         element_->interactive = value;
         if (value) {
@@ -546,6 +755,7 @@ public:
     // Participate in hit testing without implying an action or hand cursor.
     // Use for transparent modal/popup surfaces that intentionally block input
     // from reaching the content behind them.
+    /** @brief 使节点拦截指针命中，避免事件穿透到下层。 */
     Derived& blockPointer(bool value = true) {
         element_->interactive = value;
         if (value) {
@@ -554,12 +764,14 @@ public:
         return self();
     }
 
+    /** @brief 允许节点获得键盘焦点。 */
     Derived& focusable(bool value = true) {
         element_->focusable = value;
         element_->interactive = value || element_->interactive;
         return self();
     }
 
+    /** @brief 按下该交互节点时保留已有键盘焦点。 */
     Derived& preserveFocusOnPress(bool value = true) {
         element_->preserveFocusOnPress = value;
         return self();
@@ -572,22 +784,30 @@ public:
         element_->accessibleValue = std::move(value);
         return self();
     }
+    /** @brief 设置语义快照中的勾选状态。 */
     Derived& accessibleChecked(bool value) { element_->accessibleChecked = value; return self(); }
+    /** @brief 设置语义快照中的选择状态。 */
     Derived& accessibleSelected(bool value) { element_->accessibleSelected = value; return self(); }
+    /** @brief 设置面向辅助技术的控件名称，避免仅依赖图标或占位符。 */
     Derived& accessibleName(std::string value) { element_->accessibleName = std::move(value); return self(); }
+    /** @brief 设置语义快照中的展开状态。 */
     Derived& accessibleExpanded(bool value) { element_->accessibleExpanded = value; return self(); }
+    /** @brief 从语义快照中隐藏本节点。 */
     Derived& accessibleHidden(bool value = true) { element_->accessibleHidden = value; return self(); }
     /** @brief 排除 Tab 停靠，不影响鼠标交互。 */
     Derived& tabStop(bool value) { element_->tabStop = value; return self(); }
+    /** @brief 标记同组焦点导航节点，名称在页面内保持稳定。 */
     Derived& focusGroup(const std::string& id);
     /** @brief 方向键切换 focusGroup 成员时是否激活；菜单应关闭，单选组选项保持开启。 */
     Derived& activateOnFocus(bool value) { element_->activateOnFocus = value; return self(); }
     /** @brief 活动 scope 约束键盘焦点；关闭后恢复之前的焦点。 */
     Derived& focusScope(bool value = true) { element_->focusScope = value; return self(); }
+    /** @brief 绑定作用域的关闭请求回调。 */
     Derived& onDismiss(std::function<void()> callback) { element_->onDismiss = std::move(callback); return self(); }
     /** @brief 点击目标位于整个子树之外时调用；不吞掉目标控件的正常点击。 */
     Derived& onOutsidePress(std::function<void()> callback) { element_->onOutsidePress = std::move(callback); return self(); }
 
+    /** @brief 指定 IME 候选框定位区域；使用节点局部逻辑坐标。 */
     Derived& imeRect(float xValue, float yValue, float widthValue, float heightValue) {
         element_->hasImeRect = true;
         element_->imeRect = {
@@ -599,107 +819,128 @@ public:
         return self();
     }
 
+    /** @brief 设置禁用状态，阻止该控件的正常用户操作。 */
     Derived& disabled(bool value = true) {
         element_->disabled = value;
         return self();
     }
 
+    /** @brief 指定指针悬停在交互节点上时的光标形状。 */
     Derived& cursor(CursorShape value) {
         element_->cursor = value;
         return self();
     }
 
+    /** @brief 选择布局框命中、视觉变换命中或不命中。 */
     Derived& hitTestMode(HitTestMode value) {
         element_->hitTestMode = value;
         return self();
     }
 
+    /** @brief 按视觉变换后的区域命中；默认命中仍使用布局框。 */
     Derived& transformedHitTest(bool value = true) {
         element_->hitTestMode = value ? HitTestMode::Transformed : HitTestMode::Layout;
         return self();
     }
 
+    /** @brief 设置不透明度；0 为透明，1 为完全不透明。 */
     Derived& opacity(float value) {
         element_->opacity = std::clamp(value, 0.0f, 1.0f);
         return self();
     }
 
+    /** @brief 设置视觉平移，不改变父布局分配的空间。 */
     Derived& translate(float xValue, float yValue) {
         element_->transform.translate = {xValue, yValue};
         return self();
     }
 
+    /** @brief 设置三维视觉平移，不改变布局尺寸。 */
     Derived& translate3d(float xValue, float yValue, float zValue) {
         element_->transform.translate = {xValue, yValue};
         element_->transform.translateZ = zValue;
         return self();
     }
 
+    /** @brief 设置横向视觉平移，不重新排列兄弟节点。 */
     Derived& translateX(float value) {
         element_->transform.translate.x = value;
         return self();
     }
 
+    /** @brief 设置纵向视觉平移，不重新排列兄弟节点。 */
     Derived& translateY(float value) {
         element_->transform.translate.y = value;
         return self();
     }
 
+    /** @brief 设置深度方向视觉平移；配合透视变换使用。 */
     Derived& translateZ(float value) {
         element_->transform.translateZ = value;
         return self();
     }
 
+    /** @brief 设置缩放系数；1 表示原尺寸。 */
     Derived& scale(float value) {
         element_->transform.scale = {value, value};
         return self();
     }
 
+    /** @brief 设置缩放系数；1 表示原尺寸。 */
     Derived& scale(float xValue, float yValue) {
         element_->transform.scale = {xValue, yValue};
         return self();
     }
 
+    /** @brief 设置平面视觉旋转，角度使用弧度。 */
     Derived& rotate(float radians) {
         element_->transform.rotate = radians;
         return self();
     }
 
+    /** @brief 设置绕 X 轴的视觉旋转，使用弧度。 */
     Derived& rotateX(float radians) {
         element_->transform.rotateX = radians;
         return self();
     }
 
+    /** @brief 设置绕 Y 轴的视觉旋转，使用弧度。 */
     Derived& rotateY(float radians) {
         element_->transform.rotateY = radians;
         return self();
     }
 
+    /** @brief 设置绕 Z 轴的视觉旋转，使用弧度。 */
     Derived& rotateZ(float radians) {
         element_->transform.rotate = radians;
         return self();
     }
 
+    /** @brief 设置透视距离，配合三维视觉变换使用。 */
     Derived& perspective(float value) {
         element_->transform.perspective = std::max(0.0f, value);
         return self();
     }
 
+    /** @brief 设置变换原点相对布局框的比例坐标。 */
     Derived& transformOrigin(float xValue, float yValue) {
         element_->transform.origin = {xValue, yValue};
         return self();
     }
 
+    /** @brief 控制 hover 与 press 状态颜色是否平滑过渡。 */
     Derived& smoothStates(bool value = true) {
         element_->smoothStateColors = value;
         return self();
     }
 
+    /** @brief 关闭状态颜色平滑，在状态变化时立即切换。 */
     Derived& instantStates() {
         element_->smoothStateColors = false;
         return self();
     }
 
+    /** @brief 绑定点击回调；回调被保存，在 Runtime 派发时调用。 */
     Derived& onClick(std::function<void()> callback) {
         element_->interactive = true;
         element_->cursor = CursorShape::Hand;
@@ -711,6 +952,7 @@ public:
         return self();
     }
 
+    /** @brief 绑定被接受的指针按下回调。 */
     Derived& onPress(std::function<void(const PointerEvent&, const Rect&)> callback) {
         element_->interactive = true;
         element_->cursor = CursorShape::Hand;
@@ -718,6 +960,7 @@ public:
         return self();
     }
 
+    /** @brief 绑定捕获指针释放回调。 */
     Derived& onRelease(std::function<void(const PointerEvent&, const Rect&)> callback) {
         element_->interactive = true;
         element_->cursor = CursorShape::Hand;
@@ -725,6 +968,7 @@ public:
         return self();
     }
 
+    /** @brief 绑定指针移动回调；bool 返回值用于报告是否处理。 */
     Derived& onMove(std::function<bool(const PointerEvent&, const Rect&)> callback) {
         element_->interactive = true;
         element_->cursor = CursorShape::Hand;
@@ -732,6 +976,7 @@ public:
         return self();
     }
 
+    /** @brief 绑定指针移动通知，回调执行后按已处理事件上报。 */
     template <typename Callback,
               typename = std::enable_if_t<!std::is_convertible_v<Callback, std::function<bool(const PointerEvent&, const Rect&)>>>>
     Derived& onMove(Callback callback) {
@@ -744,6 +989,7 @@ public:
         return self();
     }
 
+    /** @brief 绑定上下文菜单请求；事件中包含指针位置与按钮。 */
     Derived& onContextMenu(std::function<void(const PointerEvent&, const Rect&)> callback) {
         element_->interactive = true;
         element_->cursor = CursorShape::Hand;
@@ -751,12 +997,14 @@ public:
         return self();
     }
 
+    /** @brief 绑定悬停状态变化回调，参数表示是否进入。 */
     Derived& onHover(std::function<void(bool)> callback) {
         element_->interactive = true;
         element_->onHoverChanged = std::move(callback);
         return self();
     }
 
+    /** @brief 绑定键盘焦点获得或失去的通知。 */
     Derived& onFocusChanged(std::function<void(bool)> callback) {
         element_->focusable = true;
         element_->interactive = true;
@@ -764,17 +1012,20 @@ public:
         return self();
     }
 
+    /** @brief 指定允许触发交互的鼠标按钮集合；默认接受左键。 */
     Derived& acceptedButtons(PointerButtons buttons) {
         element_->interactive = true;
         element_->acceptedButtons = buttons;
         return self();
     }
 
+    /** @brief 指定识别拖动前的最小逻辑距离。 */
     Derived& dragThreshold(float value) {
         element_->dragThreshold = std::max(0.0f, value);
         return self();
     }
 
+    /** @brief 绑定键盘逻辑键回调；文字与 IME 输入走独立接口。 */
     Derived& onKeyEvent(std::function<bool(const KeyEvent&)> callback) {
         element_->focusable = true;
         element_->interactive = true;
@@ -782,6 +1033,7 @@ public:
         return self();
     }
 
+    /** @brief 绑定文字、粘贴与 IME 输入回调，不用于处理逻辑键。 */
     Derived& onTextInput(std::function<void(const TextInputEvent&)> callback) {
         element_->focusable = true;
         element_->interactive = true;
@@ -789,83 +1041,106 @@ public:
         return self();
     }
 
+    /** @brief 绑定滚轮或触摸滚动回调。 */
     Derived& onScroll(std::function<void(const ScrollEvent&)> callback) {
         element_->interactive = true;
         element_->onScroll = std::move(callback);
         return self();
     }
 
+    /** @brief 绑定多指平移、缩放和旋转手势回调。 */
     Derived& onGesture(std::function<void(const GestureEvent&)> callback) {
         element_->interactive = true;
         element_->onGesture = std::move(callback);
         return self();
     }
 
+    /** @brief 绑定 Runtime 滚动偏移变化通知。 */
     Derived& onScrollOffsetChanged(std::function<void(float)> callback) {
         element_->interactive = true;
         element_->onScrollOffsetChanged = std::move(callback);
         return self();
     }
 
+    /** @brief 指定滚动位置变化是否请求重新组合子内容。 */
     Derived& composeOnScrollOffsetChange(bool value = true) {
         element_->composeOnScrollOffsetChange = value;
         return self();
     }
 
+    /** @brief 绑定拖动回调；捕获按钮与增量由事件携带。 */
     Derived& onDrag(std::function<void(const DragEvent&)> callback) {
         element_->interactive = true;
         element_->onDrag = std::move(callback);
         return self();
     }
 
+    /** @brief 绑定定时触发回调；间隔使用秒。 */
     Derived& onTimer(float seconds, std::function<void()> callback) {
         element_->timerSeconds = std::max(0.0f, seconds);
         element_->onTimer = std::move(callback);
         return self();
     }
 
+    /** @brief 注册每帧更新回调；参数为本帧秒数，启用时会持续请求更新。 */
     Derived& onFrame(std::function<void(float)> callback) {
         element_->onFrame = std::move(callback);
         return self();
     }
 
+    /** @brief 借用指定交互节点的状态驱动视觉反馈，避免重复建立交互区域。 */
     Derived& visualStateFrom(const std::string& id, float pressedScaleValue = 0.965f);
+    /** @brief 根据指定节点的 hover 状态驱动透明度。 */
     Derived& hoverOpacityFrom(const std::string& id, float hiddenOpacity = 0.0f, float visibleOpacity = 1.0f);
+    /** @brief 让 Runtime 根据指针状态更新视觉变换，避免每次移动重新 compose。 */
     Derived& runtimePointerTransformFrom(const std::string& id,
                                          float maxRotateXRadians = 0.0f,
                                          float maxRotateYRadians = 0.0f,
                                          float hoverScale = 1.0f,
                                          float maxTranslateX = 0.0f,
                                          float maxTranslateY = 0.0f);
+    /** @brief 让 Runtime 从指定指针区域计算倾斜反馈。 */
     Derived& runtimePointerTiltFrom(const std::string& id, float maxTiltRadians, float hoverScale = 1.0f);
+    /** @brief 声明 Runtime 管理的滚动偏移、上限与步长。 */
     Derived& scrollState(const std::string& id, float offset, float maxOffset, float step = 48.0f);
+    /** @brief 让内容位置跟随指定 Runtime 滚动状态。 */
     Derived& scrollContentFrom(const std::string& id);
+    /** @brief 将指针拖动映射为指定滚动状态的偏移。 */
     Derived& scrollDragFrom(const std::string& id, float travel);
+    /** @brief 让滚动条滑块位置跟随指定 Runtime 状态；travel 为可移动逻辑距离。 */
     Derived& scrollThumbFrom(const std::string& id, float travel);
+    /** @brief 声明 Runtime 滑块状态；value 与回调值使用 0..1。 */
     Derived& sliderState(const std::string& id,
                          float value,
                          float width,
                          float knobSize,
                          std::function<void(float)> callback = {}, float step = 0.0f);
+    /** @brief 将当前区域的指针位置映射为指定 Runtime 滑块值。 */
     Derived& sliderInputFrom(const std::string& id);
+    /** @brief 让填充长度跟随指定 Runtime 滑块值。 */
     Derived& sliderFillFrom(const std::string& id);
+    /** @brief 让旋钮位置跟随指定 Runtime 滑块值。 */
     Derived& sliderKnobFrom(const std::string& id);
 
+    /** @brief 配置状态变化的过渡；duration 使用秒。 */
     Derived& transition(const Transition& value) {
         element_->transition = value;
         return self();
     }
 
+    /** @brief 配置状态变化的过渡；duration 使用秒。 */
     Derived& transition(float durationSeconds, Ease ease = Ease::OutCubic) {
         element_->transition = Transition::make(durationSeconds, ease);
         return self();
     }
 
+    /** @brief 指定内容变化键；键不变时允许复用内容缓存，正文改变必须更新键。 */
     Derived& dirtyKey(std::string value) {
         element_->dirtyKey = std::move(value);
         return self();
     }
 
+    /** @brief 选择参与过渡的属性位集合。 */
     Derived& animate(AnimProperty property) {
         element_->transition.enabled = true;
         element_->transition.properties = property;
@@ -875,9 +1150,11 @@ public:
         return self();
     }
 
+    /** @brief 注册子内容组合函数；捕获的引用须在函数执行时仍有效。 */
     template <typename Fn>
     Derived& content(Fn&& compose);
 
+    /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {}
 
 protected:
@@ -891,142 +1168,170 @@ protected:
     Element* element_ = nullptr;
 };
 
+/** @brief 形状视觉属性构建器；与具体图元共享填充、边框和变换配置。 */
 template <typename Derived>
 class ShapeBuilderBase : public BuilderBase<Derived> {
 public:
     using BuilderBase<Derived>::BuilderBase;
 
+    /** @brief 指定当前图元颜色；分量使用 0..1 的 RGBA。 */
     Derived& color(const Color& value) {
         this->element_->color = value;
         return this->self();
     }
 
+    /** @brief 指定渐变颜色与方向。 */
     Derived& gradient(const Gradient& value) {
         this->element_->gradient = value;
         return this->self();
     }
 
+    /** @brief 指定渐变颜色与方向。 */
     Derived& gradient(const Color& start, const Color& end, GradientDirection direction = GradientDirection::Vertical) {
         this->element_->gradient = {true, start, end, direction};
         return this->self();
     }
 
+    /** @brief 设置圆角的逻辑半径。 */
     Derived& radius(float value) {
         this->element_->radius = std::max(0.0f, value);
         return this->self();
     }
 
+    /** @brief 设置边框宽度与颜色；宽度使用逻辑单位。 */
     Derived& border(float widthValue, const Color& colorValue) {
         this->element_->border = {std::max(0.0f, widthValue), colorValue};
         return this->self();
     }
 
+    /** @brief 设置边框宽度与颜色；宽度使用逻辑单位。 */
     Derived& border(const Border& value) {
         this->element_->border = value;
         return this->self();
     }
 
+    /** @brief 设置外阴影；模糊、偏移与扩张均使用逻辑单位。 */
     Derived& shadow(float blur, float offsetY, const Color& colorValue) {
         this->element_->shadow = {true, {0.0f, offsetY}, std::max(0.0f, blur), 0.0f, colorValue, false};
         return this->self();
     }
 
+    /** @brief 设置外阴影；模糊、偏移与扩张均使用逻辑单位。 */
     Derived& shadow(float blur, float offsetX, float offsetY, const Color& colorValue) {
         this->element_->shadow = {true, {offsetX, offsetY}, std::max(0.0f, blur), 0.0f, colorValue, false};
         return this->self();
     }
 
+    /** @brief 设置向形状内部绘制的阴影。 */
     Derived& insetShadow(float blur, float offsetY, const Color& colorValue) {
         this->element_->shadow = {true, {0.0f, offsetY}, std::max(0.0f, blur), 0.0f, colorValue, true};
         return this->self();
     }
 
+    /** @brief 设置向形状内部绘制的阴影。 */
     Derived& insetShadow(float blur, float offsetX, float offsetY, const Color& colorValue) {
         this->element_->shadow = {true, {offsetX, offsetY}, std::max(0.0f, blur), 0.0f, colorValue, true};
         return this->self();
     }
 
+    /** @brief 设置外阴影；模糊、偏移与扩张均使用逻辑单位。 */
     Derived& shadow(const Shadow& value) {
         this->element_->shadow = value;
         return this->self();
     }
 
+    /** @brief 设置模糊半径；使用逻辑单位。 */
     Derived& blur(float value) {
         this->element_->blur = std::max(0.0f, value);
         return this->self();
     }
 
+    /** @brief 设置不透明度；0 为透明，1 为完全不透明。 */
     Derived& opacity(float value) {
         this->element_->opacity = std::clamp(value, 0.0f, 1.0f);
         return this->self();
     }
 
+    /** @brief 设置视觉平移，不改变父布局分配的空间。 */
     Derived& translate(float xValue, float yValue) {
         this->element_->transform.translate = {xValue, yValue};
         return this->self();
     }
 
+    /** @brief 设置三维视觉平移，不改变布局尺寸。 */
     Derived& translate3d(float xValue, float yValue, float zValue) {
         this->element_->transform.translate = {xValue, yValue};
         this->element_->transform.translateZ = zValue;
         return this->self();
     }
 
+    /** @brief 设置横向视觉平移，不重新排列兄弟节点。 */
     Derived& translateX(float value) {
         this->element_->transform.translate.x = value;
         return this->self();
     }
 
+    /** @brief 设置纵向视觉平移，不重新排列兄弟节点。 */
     Derived& translateY(float value) {
         this->element_->transform.translate.y = value;
         return this->self();
     }
 
+    /** @brief 设置深度方向视觉平移；配合透视变换使用。 */
     Derived& translateZ(float value) {
         this->element_->transform.translateZ = value;
         return this->self();
     }
 
+    /** @brief 设置缩放系数；1 表示原尺寸。 */
     Derived& scale(float value) {
         this->element_->transform.scale = {value, value};
         return this->self();
     }
 
+    /** @brief 设置缩放系数；1 表示原尺寸。 */
     Derived& scale(float xValue, float yValue) {
         this->element_->transform.scale = {xValue, yValue};
         return this->self();
     }
 
+    /** @brief 设置平面视觉旋转，角度使用弧度。 */
     Derived& rotate(float radians) {
         this->element_->transform.rotate = radians;
         return this->self();
     }
 
+    /** @brief 设置绕 X 轴的视觉旋转，使用弧度。 */
     Derived& rotateX(float radians) {
         this->element_->transform.rotateX = radians;
         return this->self();
     }
 
+    /** @brief 设置绕 Y 轴的视觉旋转，使用弧度。 */
     Derived& rotateY(float radians) {
         this->element_->transform.rotateY = radians;
         return this->self();
     }
 
+    /** @brief 设置绕 Z 轴的视觉旋转，使用弧度。 */
     Derived& rotateZ(float radians) {
         this->element_->transform.rotate = radians;
         return this->self();
     }
 
+    /** @brief 设置透视距离，配合三维视觉变换使用。 */
     Derived& perspective(float value) {
         this->element_->transform.perspective = std::max(0.0f, value);
         return this->self();
     }
 
+    /** @brief 设置变换原点相对布局框的比例坐标。 */
     Derived& transformOrigin(float xValue, float yValue) {
         this->element_->transform.origin = {xValue, yValue};
         return this->self();
     }
 
+    /** @brief 开启本节点的指针交互命中。 */
     Derived& interactive(bool value = true) {
         this->element_->interactive = value;
         if (value) {
@@ -1035,18 +1340,21 @@ public:
         return this->self();
     }
 
+    /** @brief 设置悬停状态的填充颜色。 */
     Derived& hoverColor(const Color& value) {
         this->element_->hoverColor = value;
         this->element_->hasStateColors = true;
         return this->self();
     }
 
+    /** @brief 设置按下状态的填充颜色。 */
     Derived& pressedColor(const Color& value) {
         this->element_->pressedColor = value;
         this->element_->hasStateColors = true;
         return this->self();
     }
 
+    /** @brief 设置正常、悬停与按下三种状态的填充颜色。 */
     Derived& states(const Color& normal, const Color& hover, const Color& pressed) {
         this->element_->color = normal;
         this->element_->hoverColor = hover;
@@ -1057,6 +1365,7 @@ public:
         return this->self();
     }
 
+    /** @brief 绑定点击回调；回调被保存，在 Runtime 派发时调用。 */
     Derived& onClick(std::function<void()> callback) {
         this->element_->interactive = true;
         this->element_->cursor = CursorShape::Hand;
@@ -1068,6 +1377,7 @@ public:
         return this->self();
     }
 
+    /** @brief 绑定指针移动回调；bool 返回值用于报告是否处理。 */
     Derived& onMove(std::function<bool(const PointerEvent&, const Rect&)> callback) {
         this->element_->interactive = true;
         this->element_->cursor = CursorShape::Hand;
@@ -1075,6 +1385,7 @@ public:
         return this->self();
     }
 
+    /** @brief 绑定指针移动通知，回调执行后按已处理事件上报。 */
     template <typename Callback,
               typename = std::enable_if_t<!std::is_convertible_v<Callback, std::function<bool(const PointerEvent&, const Rect&)>>>>
     Derived& onMove(Callback callback) {
@@ -1087,6 +1398,7 @@ public:
         return this->self();
     }
 
+    /** @brief 绑定上下文菜单请求；事件中包含指针位置与按钮。 */
     Derived& onContextMenu(std::function<void(const PointerEvent&, const Rect&)> callback) {
         this->element_->interactive = true;
         this->element_->cursor = CursorShape::Hand;
@@ -1096,38 +1408,48 @@ public:
 
 };
 
+/** @brief Row、Column、Stack 与 Flow 的布局属性构建器。 */
 class LayoutBuilder : public BuilderBase<LayoutBuilder> {
 public:
+    /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     LayoutBuilder(Ui& ui, Element* element) : BuilderBase<LayoutBuilder>(ui, element) {}
 };
 
+/** @brief 控制子内容是否组合，以及隐藏时保留还是销毁作用域状态。 */
 class LoaderBuilder {
 public:
+    /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     LoaderBuilder(Ui& ui, std::string id);
 
+    /** @brief 控制是否组合子内容；隐藏时状态保留或销毁由 mode 决定。 */
     LoaderBuilder& active(bool value = true) {
         active_ = value;
         return *this;
     }
 
+    /** @brief 选择当前对象的运行或显示模式。 */
     LoaderBuilder& mode(LoaderMode value) {
         mode_ = value;
         return *this;
     }
 
+    /** @brief 隐藏时不组合子内容，并释放该 loader 作用域的实例状态。 */
     LoaderBuilder& destroyOnHide() {
         mode_ = LoaderMode::DestroyOnHide;
         return *this;
     }
 
+    /** @brief 隐藏时跳过子内容组合，但保留 loader 实例状态以供再次显示。 */
     LoaderBuilder& keepAlive() {
         mode_ = LoaderMode::KeepAlive;
         return *this;
     }
 
+    /** @brief 注册子内容组合函数；捕获的引用须在函数执行时仍有效。 */
     template <typename Fn>
     LoaderBuilder& content(Fn&& compose);
 
+    /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {}
 
 private:
@@ -1137,60 +1459,75 @@ private:
     LoaderMode mode_ = LoaderMode::DestroyOnHide;
 };
 
+/** @brief 矩形图元构建器，支持渐变、边框、阴影与圆角。 */
 class RectBuilder : public ShapeBuilderBase<RectBuilder> {
 public:
+    /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     RectBuilder(Ui& ui, Element* element) : ShapeBuilderBase<RectBuilder>(ui, element) {}
 };
 
+/** @brief 声明 Shadertoy pass graph 的绘制区域和播放控制。 */
 class ShadertoyBuilder : public ShapeBuilderBase<ShadertoyBuilder> {
 public:
+    /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     ShadertoyBuilder(Ui& ui, Element* element) : ShapeBuilderBase<ShadertoyBuilder>(ui, element) {}
 
+    /** @brief 设置 Shadertoy pass graph；渲染时校验并创建对应资源。 */
     ShadertoyBuilder& graph(core::render::ShaderToyGraph value) {
         element_->shaderToyGraph = std::move(value);
         return *this;
     }
 
+    /** @brief 设置 Shadertoy 离屏分辨率相对布局尺寸的缩放。 */
     ShadertoyBuilder& resolutionScale(float value) {
         element_->shaderToyResolutionScale = std::clamp(value, 0.125f, 4.0f);
         return *this;
     }
 
+    /** @brief 设置 Shadertoy 时间推进倍率。 */
     ShadertoyBuilder& timeScale(float value) {
         element_->shaderToyTimeScale = std::max(0.0f, value);
         return *this;
     }
 
+    /** @brief 暂停 Shadertoy 时间推进，不丢弃当前图像。 */
     ShadertoyBuilder& paused(bool value = true) {
         element_->shaderToyPaused = value;
         return *this;
     }
 
+    /** @brief 更新 Shadertoy 重置键；值变化时重新初始化累计状态。 */
     ShadertoyBuilder& resetKey(std::uint64_t value) {
         element_->shaderToyResetKey = value;
         return *this;
     }
 
+    /** @brief 接收 Shadertoy 校验、编译及资源错误。 */
     ShadertoyBuilder& onCompileError(std::function<void(const core::render::ShaderToyError&)> callback) {
         element_->onShaderToyError = std::move(callback);
         return *this;
     }
 };
 
+/** @brief 多边形与折线图元构建器；点坐标位于图元局部空间。 */
 class PolygonBuilder : public ShapeBuilderBase<PolygonBuilder> {
 public:
+    /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     PolygonBuilder(Ui& ui, Element* element) : ShapeBuilderBase<PolygonBuilder>(ui, element) {}
 
+    /** @brief 替换图元的局部点列；不移动图元的布局位置。 */
     PolygonBuilder& points(std::vector<Vec2> value) {
         element_->polygonPoints = std::move(value);
         return *this;
     }
 
+    /** @brief 在图元局部点列末尾添加一个点。 */
     PolygonBuilder& point(float x, float y) {
         element_->polygonPoints.push_back({x, y});
         return *this;
     }
 
+    /** @brief 清空当前图元的局部点列。 */
     PolygonBuilder& clearPoints() {
         element_->polygonPoints.clear();
         return *this;
@@ -1199,45 +1536,55 @@ public:
     PolygonBuilder& strokeWidth(float value) { element_->strokeWidth = std::max(0.0f, value); return *this; }
 };
 
+/** @brief 文本图元构建器；排版宽度、换行、行数限制与溢出策略独立设置。 */
 class TextBuilder : public BuilderBase<TextBuilder> {
 public:
+    /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     TextBuilder(Ui& ui, Element* element) : BuilderBase<TextBuilder>(ui, element) {}
 
+    /** @brief 设置 UTF-8 显示文本；超出布局框时按文本 overflow 策略处理。 */
     TextBuilder& text(const std::string& value) {
         element_->text = value;
         return *this;
     }
 
+    /** @brief 设置字体族或字体文件；无法加载时按字体栈回退。 */
     TextBuilder& fontFamily(const std::string& value) {
         element_->fontFamily = value;
         return *this;
     }
 
+    /** @brief 设置逻辑字号；最终渲染由 Runtime 应用 DPI 与 UI 缩放。 */
     TextBuilder& fontSize(float value) {
         element_->fontSize = std::max(1.0f, value);
         return *this;
     }
 
+    /** @brief 设置字体粗细请求，常用 400 为正常、700 为粗体。 */
     TextBuilder& fontWeight(int value) {
         element_->fontWeight = value;
         return *this;
     }
 
+    /** @brief 指定当前图元颜色；分量使用 0..1 的 RGBA。 */
     TextBuilder& color(const Color& value) {
         element_->textColor = value;
         return *this;
     }
 
+    /** @brief 设置不透明度；0 为透明，1 为完全不透明。 */
     TextBuilder& opacity(float value) {
         element_->opacity = std::clamp(value, 0.0f, 1.0f);
         return *this;
     }
 
+    /** @brief 限制文本排版宽度；换行需启用 wrap，裁剪由 overflow 控制。 */
     TextBuilder& maxWidth(float value) {
         element_->maxWidth = std::max(0.0f, value);
         return *this;
     }
 
+    /** @brief 允许按排版宽度换行；关闭时仍保留原文中的显式换行。 */
     TextBuilder& wrap(bool value = true) {
         element_->wrap = value;
         return *this;
@@ -1255,27 +1602,32 @@ public:
         return *this;
     }
 
+    /** @brief 设置文字相对布局框的水平对齐，不改变布局宽度。 */
     TextBuilder& horizontalAlign(HorizontalAlign value) {
         element_->horizontalAlign = value;
         return *this;
     }
 
+    /** @brief 设置文字相对布局框的垂直对齐，不改变布局高度。 */
     TextBuilder& verticalAlign(VerticalAlign value) {
         element_->verticalAlign = value;
         return *this;
     }
 
+    /** @brief 指定每行逻辑高度；0 使用字号推导的默认行高。 */
     TextBuilder& lineHeight(float value) {
         element_->lineHeight = std::max(0.0f, value);
         return *this;
     }
 
+    /** @brief 用 Unicode 码点设置图标，并使用已配置的图标字体。 */
     TextBuilder& icon(unsigned int codepoint) {
         element_->text = utf8(codepoint);
         element_->fontFamily = "Icon";
         return *this;
     }
 
+    /** @brief 用 UTF-8 字符串设置图标字形，并使用已配置的图标字体。 */
     TextBuilder& icon(const std::string& value) {
         element_->text = value;
         element_->fontFamily = "Icon";
@@ -1284,10 +1636,13 @@ public:
 
 };
 
+/** @brief 图片图元构建器；可选择普通来源、动态像素流或外部 GPU 图像。 */
 class ImageBuilder : public BuilderBase<ImageBuilder> {
 public:
+    /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     ImageBuilder(Ui& ui, Element* element) : BuilderBase<ImageBuilder>(ui, element) {}
 
+    /** @brief 指定图片或 SVG 来源；支持情况由图元类型决定。 */
     ImageBuilder& source(const std::string& value) {
         // 继承的链式 setter 返回 ImageBuilder&，源语义必须由元素类型决定。
         if (element_->kind == ElementKind::Svg) {
@@ -1302,6 +1657,7 @@ public:
         return *this;
     }
 
+    /** @brief 绑定共享图像流；覆盖普通文件来源。 */
     ImageBuilder& stream(const std::shared_ptr<core::render::ImageStream>& value) {
         element_->gpuImage.reset();
         element_->imageStream = value;
@@ -1321,52 +1677,63 @@ public:
         return *this;
     }
 
+    /** @brief 使用 Bing 每日图片接口生成远程图片来源。 */
     ImageBuilder& bingDaily(int idx = 0, const std::string& mkt = "zh-CN") {
         return source("bing://daily?idx=" + std::to_string(std::max(0, idx)) + "&mkt=" + mkt);
     }
 
+    /** @brief 设置与图像像素相乘的 RGBA 调色值。 */
     ImageBuilder& tint(const Color& value) {
         element_->color = value;
         return *this;
     }
 
+    /** @brief 设置圆角的逻辑半径。 */
     ImageBuilder& radius(float value) {
         element_->radius = std::max(0.0f, value);
         return *this;
     }
 
+    /** @brief 设置不透明度；0 为透明，1 为完全不透明。 */
     ImageBuilder& opacity(float value) {
         element_->opacity = std::clamp(value, 0.0f, 1.0f);
         return *this;
     }
 
+    /** @brief 设置模糊半径；使用逻辑单位。 */
     ImageBuilder& blur(float value) {
         element_->blur = std::max(0.0f, value);
         return *this;
     }
 
+    /** @brief 切换图像纹理的纵向翻转。 */
     ImageBuilder& flipVertically(bool value = true) {
         element_->imageFlipVertically = value;
         return *this;
     }
 
+    /** @brief 选择图像在布局框内的缩放与裁剪策略。 */
     ImageBuilder& fit(ImageFit value) {
         element_->imageFit = value;
         return *this;
     }
 
+    /** @brief 保持图片纵横比铺满区域，超出部分裁剪。 */
     ImageBuilder& cover() {
         return fit(ImageFit::Cover);
     }
 
+    /** @brief 保持图片纵横比完整显示，剩余空间留空。 */
     ImageBuilder& contain() {
         return fit(ImageFit::Contain);
     }
 
+    /** @brief 把图像拉伸到布局宽高，不保持纵横比。 */
     ImageBuilder& stretch() {
         return fit(ImageFit::Stretch);
     }
 
+    /** @brief 指定 cover 裁剪所使用的逻辑视口尺寸与偏移。 */
     ImageBuilder& coverViewport(float canvasWidth, float canvasHeight, float offsetX = 0.0f, float offsetY = 0.0f) {
         element_->imageHasCoverViewport = true;
         element_->imageCoverViewportSize = {std::max(0.0f, canvasWidth), std::max(0.0f, canvasHeight)};
@@ -1374,77 +1741,93 @@ public:
         return *this;
     }
 
+    /** @brief 设置视觉平移，不改变父布局分配的空间。 */
     ImageBuilder& translate(float xValue, float yValue) {
         element_->transform.translate = {xValue, yValue};
         return *this;
     }
 
+    /** @brief 设置三维视觉平移，不改变布局尺寸。 */
     ImageBuilder& translate3d(float xValue, float yValue, float zValue) {
         element_->transform.translate = {xValue, yValue};
         element_->transform.translateZ = zValue;
         return *this;
     }
 
+    /** @brief 设置横向视觉平移，不重新排列兄弟节点。 */
     ImageBuilder& translateX(float value) {
         element_->transform.translate.x = value;
         return *this;
     }
 
+    /** @brief 设置纵向视觉平移，不重新排列兄弟节点。 */
     ImageBuilder& translateY(float value) {
         element_->transform.translate.y = value;
         return *this;
     }
 
+    /** @brief 设置深度方向视觉平移；配合透视变换使用。 */
     ImageBuilder& translateZ(float value) {
         element_->transform.translateZ = value;
         return *this;
     }
 
+    /** @brief 设置缩放系数；1 表示原尺寸。 */
     ImageBuilder& scale(float value) {
         element_->transform.scale = {value, value};
         return *this;
     }
 
+    /** @brief 设置缩放系数；1 表示原尺寸。 */
     ImageBuilder& scale(float xValue, float yValue) {
         element_->transform.scale = {xValue, yValue};
         return *this;
     }
 
+    /** @brief 设置平面视觉旋转，角度使用弧度。 */
     ImageBuilder& rotate(float radians) {
         element_->transform.rotate = radians;
         return *this;
     }
 
+    /** @brief 设置绕 X 轴的视觉旋转，使用弧度。 */
     ImageBuilder& rotateX(float radians) {
         element_->transform.rotateX = radians;
         return *this;
     }
 
+    /** @brief 设置绕 Y 轴的视觉旋转，使用弧度。 */
     ImageBuilder& rotateY(float radians) {
         element_->transform.rotateY = radians;
         return *this;
     }
 
+    /** @brief 设置绕 Z 轴的视觉旋转，使用弧度。 */
     ImageBuilder& rotateZ(float radians) {
         element_->transform.rotate = radians;
         return *this;
     }
 
+    /** @brief 设置透视距离，配合三维视觉变换使用。 */
     ImageBuilder& perspective(float value) {
         element_->transform.perspective = std::max(0.0f, value);
         return *this;
     }
 
+    /** @brief 设置变换原点相对布局框的比例坐标。 */
     ImageBuilder& transformOrigin(float xValue, float yValue) {
         element_->transform.origin = {xValue, yValue};
         return *this;
     }
 };
 
+/** @brief SVG 图元构建器；解析后的图像复用图片布局与交互属性。 */
 class SvgBuilder : public ImageBuilder {
 public:
+    /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     SvgBuilder(Ui& ui, Element* element) : ImageBuilder(ui, element) {}
 
+    /** @brief 指定图片或 SVG 来源；支持情况由图元类型决定。 */
     SvgBuilder& source(std::string value) {
         ImageBuilder::source(value);
         return *this;
@@ -1452,8 +1835,10 @@ public:
 
 };
 
+/** @brief 每个 Runtime 的声明式界面构建上下文；begin/end 组织一次组合，稳定 id 用于跨帧状态复用。 */
 class Ui {
 public:
+    /** @brief 开始一次指定页面的 UI 声明；同一页面的 id 在帧间保持稳定。 */
     void begin(const std::string& pageId = "") {
         pageId_ = pageId;
         roots_.clear();
@@ -1467,6 +1852,7 @@ public:
         generatedId_ = 0;
     }
 
+    /** @brief 结束本次 UI 声明并完成作用域收尾。 */
     void end() {
         stack_.clear();
         if (!generatedFocusRingOwner_.empty()) {
@@ -1539,50 +1925,62 @@ public:
         return result;
     }
 
+    /** @brief 创建横向布局构建器；id 在页面作用域内唯一且稳定。 */
     LayoutBuilder row(const std::string& id = "") {
         return LayoutBuilder(*this, addElement(ElementKind::Row, id));
     }
 
+    /** @brief 创建纵向布局构建器；id 在页面作用域内唯一且稳定。 */
     LayoutBuilder column(const std::string& id = "") {
         return LayoutBuilder(*this, addElement(ElementKind::Column, id));
     }
 
+    /** @brief 创建放不下时自动换行的流式布局构建器。 */
     LayoutBuilder flow(const std::string& id = "") {
         return LayoutBuilder(*this, addElement(ElementKind::Flow, id));
     }
 
+    /** @brief 创建叠放布局构建器，支持显式定位和对齐。 */
     LayoutBuilder stack(const std::string& id = "") {
         return LayoutBuilder(*this, addElement(ElementKind::Stack, id));
     }
 
+    /** @brief 创建具有独立状态作用域的条件组合容器。 */
     LoaderBuilder loader(const std::string& id) {
         return LoaderBuilder(*this, id);
     }
 
+    /** @brief 创建矩形图元构建器，不自动获得交互能力。 */
     RectBuilder rect(const std::string& id) {
         return RectBuilder(*this, addElement(ElementKind::Rect, id));
     }
 
+    /** @brief 创建 Shadertoy 绘制图元构建器。 */
     ShadertoyBuilder shadertoy(const std::string& id) {
         return ShadertoyBuilder(*this, addElement(ElementKind::Shadertoy, id));
     }
 
+    /** @brief 创建多边形或折线图元构建器。 */
     PolygonBuilder polygon(const std::string& id) {
         return PolygonBuilder(*this, addElement(ElementKind::Polygon, id));
     }
 
+    /** @brief 创建文本图元构建器；id 需在作用域内唯一且跨帧稳定。 */
     TextBuilder text(const std::string& id) {
         return TextBuilder(*this, addElement(ElementKind::Text, id));
     }
 
+    /** @brief 创建图片图元构建器；id 需在作用域内唯一且跨帧稳定。 */
     ImageBuilder image(const std::string& id) {
         return ImageBuilder(*this, addElement(ElementKind::Image, id));
     }
 
+    /** @brief 创建 SVG 图元构建器，来源由 source 指定。 */
     SvgBuilder svg(const std::string& id) {
         return SvgBuilder(*this, addElement(ElementKind::Svg, id));
     }
 
+    /** @brief 按给定逻辑宽高完成测量与定位，更新元素的 frame。 */
     void layout(float width, float height) {
         for (const auto& root : roots_) {
             std::vector<std::pair<Element*, Node*>> links;
@@ -1596,45 +1994,55 @@ public:
         rebuildOrderedElements();
     }
 
+    /** @brief 按给定逻辑宽高完成测量与定位，更新元素的 frame。 */
     void layout(const Screen& screen) {
         layout(screen.width, screen.height);
     }
 
+    /** @brief 按完整或当前作用域 id 查找元素；找不到返回 nullptr，指针不跨重组保存。 */
     Element* find(const std::string& id) {
         const auto it = index_.find(resolveId(id));
         return it == index_.end() ? nullptr : it->second;
     }
 
+    /** @brief 按完整或当前作用域 id 查找元素；找不到返回 nullptr，指针不跨重组保存。 */
     const Element* find(const std::string& id) const {
         const auto it = index_.find(resolveId(id));
         return it == index_.end() ? nullptr : it->second;
     }
 
+    /** @brief 借用本次声明的根节点集合，所有权保留在 Ui。 */
     const std::vector<std::unique_ptr<Element>>& roots() const {
         return roots_;
     }
 
+    /** @brief 借用按绘制层级排序的根节点列表；重组或重新布局后可能失效。 */
     const std::vector<const Element*>& orderedRoots() const {
         return orderedRoots_;
     }
 
+    /** @brief 查询当前 UI 树是否存在依赖其他节点的视觉状态。 */
     bool hasDependentVisuals() const {
         return hasDependentVisuals_;
     }
 
+    /** @brief 查询当前 UI 树是否包含背景模糊依赖。 */
     bool hasBackdropBlur() const {
         return hasBackdropBlur_;
     }
 
+    /** @brief 查询指定节点当前是否拥有键盘焦点。 */
     bool isFocused(const std::string& id) const {
         return !focusedId_.empty() && focusedId_ == resolveId(id);
     }
 
+    /** @brief 取得页面和 loader 作用域内按 id 保存的 T 状态；T 必须可默认构造。 */
     template <typename T>
     T& state(const std::string& id) {
         return stateStore_.get<T>(resolveId(id));
     }
 
+    /** @brief 按作用域前缀销毁实例状态；之前取得的引用随之失效。 */
     void releaseStateScope(const std::string& id) {
         const std::string scope = resolveId(id);
         stateStore_.releasePrefix(scope);
@@ -1644,6 +2052,7 @@ public:
     /** @brief 在下次 compose 后请求焦点；目标必须可见、可聚焦且位于活动焦点范围内。 */
     void requestFocus(const std::string& id) { focusRequest_ = resolveId(id); }
 
+    /** @brief 销毁当前 Ui 持有的全部实例状态。 */
     void clearState() {
         stateStore_.clear();
         releasedStateScopes_.clear();

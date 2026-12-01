@@ -8,82 +8,111 @@
 
 namespace core {
 
+/** @brief 布局主轴或交叉轴对齐策略。 */
 enum class Align {
-    START,
-    CENTER,
-    END
+    START /**< 靠近主轴或交叉轴起点。 */,
+    CENTER /**< 在可用轴向空间内居中。 */,
+    END /**< 靠近主轴或交叉轴终点。 */
 };
 
+/** @brief 子节点的排列与叠放策略。 */
 enum class LayoutType {
-    Row,
-    Column,
-    Stack,
-    Flow
+    Row /**< 子节点横向排列。 */,
+    Column /**< 子节点纵向排列。 */,
+    Stack /**< 子节点叠放。 */,
+    Flow /**< 子节点流式排列并换行。 */
 };
 
+/** @brief 固定尺寸、内容包裹与父布局填充策略。 */
 enum class SizeMode {
-    Fixed,
-    WrapContent,
-    Fill
+    Fixed /**< 使用指定固定尺寸。 */,
+    WrapContent /**< 由内容测量尺寸。 */,
+    Fill /**< 使用父布局分配的剩余空间。 */
 };
 
+/** @brief 尺寸模式与数值；固定值、包裹内容和填充由父布局统一解释。 */
 struct SizeValue {
+    /** @brief 固定尺寸、按内容测量或填充父布局的尺寸策略。 */
     SizeMode mode = SizeMode::Fixed;
+    /** @brief Fixed 模式的逻辑尺寸；其他模式不使用此值。 */
     float value = 0.0f;
 
+    /** @brief 构造固定逻辑尺寸。 */
     static SizeValue fixed(float value) {
         return {SizeMode::Fixed, value};
     }
 
+    /** @brief 构造按内容测量单个尺寸的策略。 */
     static SizeValue wrapContent() {
         return {SizeMode::WrapContent, 0.0f};
     }
 
+    /** @brief 构造填充父布局分配空间的尺寸策略。 */
     static SizeValue fill() {
         return {SizeMode::Fill, 0.0f};
     }
 };
 
+/** @brief 四边逻辑距离；字段顺序为左、上、右、下。 */
 struct EdgeInsets {
+    /** @brief 左侧逻辑距离。 */
     float left = 0.0f;
+    /** @brief 上侧逻辑距离。 */
     float top = 0.0f;
+    /** @brief 右侧逻辑距离。 */
     float right = 0.0f;
+    /** @brief 下侧逻辑距离。 */
     float bottom = 0.0f;
 
+    /** @brief 用同一逻辑距离填充四边。 */
     static EdgeInsets all(float value) {
         return {value, value, value, value};
     }
 };
 
+/** @brief 布局结果矩形，使用左上原点的逻辑坐标。 */
 struct LayoutRect {
+    /** @brief 相对父布局的逻辑横坐标。 */
     float x = 0.0f;
+    /** @brief 相对父布局的逻辑纵坐标。 */
     float y = 0.0f;
+    /** @brief 逻辑宽度。 */
     float width = 0.0f;
+    /** @brief 逻辑高度。 */
     float height = 0.0f;
 };
 
+/** @brief 无渲染依赖的布局节点，拥有子节点；先 measure 再 layout 得到最终逻辑坐标。 */
 class Node {
 public:
+    /** @brief 无渲染依赖的布局节点，拥有子节点；先 measure 再 layout 得到最终逻辑坐标。 */
     explicit Node(LayoutType type = LayoutType::Stack)
         : type_(type) {}
 
+    /** @brief 把子布局节点交由父节点拥有，返回借用指针。 */
     Node* addChild(std::unique_ptr<Node> child) {
         children_.push_back(std::move(child));
         return children_.back().get();
     }
 
+    /** @brief 把子布局节点交由父节点拥有，返回借用指针。 */
     Node* addChild(LayoutType type = LayoutType::Stack) {
         children_.push_back(std::make_unique<Node>(type));
         return children_.back().get();
     }
 
+    /** @brief 指定节点的 Row、Column、Stack 或 Flow 布局类型。 */
     void setType(LayoutType type) { type_ = type; }
+    /** @brief 指定宽度；数值使用逻辑单位，SizeValue 可选择固定、包裹或填充。 */
     void setWidth(SizeValue width) { width_ = width; }
+    /** @brief 指定高度；数值使用逻辑单位，SizeValue 可选择固定、包裹或填充。 */
     void setHeight(SizeValue height) { height_ = height; }
+    /** @brief 同时指定固定逻辑宽高。 */
     void setFixedSize(float width, float height) {
         width_ = SizeValue::fixed(width);
         height_ = SizeValue::fixed(height);
     }
+    /** @brief 设置叶节点内容的固有逻辑尺寸。 */
     void setIntrinsicSize(float width, float height) {
         intrinsicWidth_ = std::max(0.0f, width);
         intrinsicHeight_ = std::max(0.0f, height);
@@ -92,19 +121,33 @@ public:
     void setMeasureFunction(std::function<LayoutRect(float, float)> measure) {
         measureFunction_ = std::move(measure);
     }
+    /** @brief 设置参与父布局计算的外边距，顺序为左、上、右、下。 */
     void setMargin(const EdgeInsets& margin) { margin_ = margin; }
+    /** @brief 设置容器内容内边距，顺序为左、上、右、下。 */
     void setPadding(const EdgeInsets& padding) { padding_ = padding; }
+    /** @brief 设置主轴上相邻子项的逻辑间距。 */
     void setSpacing(float spacing) { spacing_ = spacing; }
+    /** @brief 设置 Flow 布局的逻辑行间距。 */
     void setLineSpacing(float spacing) { lineSpacing_ = spacing; }
+    /** @brief 设置主轴对齐；Row 横向，Column 纵向。 */
     void setMainAlign(Align align) { mainAlign_ = align; }
+    /** @brief 设置交叉轴对齐；Row 纵向，Column 横向。 */
     void setCrossAlign(Align align) { crossAlign_ = align; }
+    /** @brief 设置布局最小逻辑宽度。 */
     void setMinWidth(float value) { minWidth_ = std::max(0.0f, value); }
+    /** @brief 设置布局最小逻辑高度。 */
     void setMinHeight(float value) { minHeight_ = std::max(0.0f, value); }
+    /** @brief 设置布局最大逻辑宽度；非正值表示不限制。 */
     void setMaxWidth(float value) { maxWidth_ = value > 0.0f ? value : std::numeric_limits<float>::max(); }
+    /** @brief 设置布局最大逻辑高度；非正值表示不设上限。 */
     void setMaxHeight(float value) { maxHeight_ = value > 0.0f ? value : std::numeric_limits<float>::max(); }
+    /** @brief 按权重分配父 Row/Column 主轴上的剩余空间。 */
     void setFlexGrow(float value) { flexGrow_ = std::max(0.0f, value); }
+    /** @brief 按权重收缩父布局主轴空间；0 不参与收缩。 */
     void setFlexShrink(float value) { flexShrink_ = std::max(0.0f, value); }
+    /** @brief 脱离父容器的流式测量；适合叠放背景和弹层。 */
     void setIgnoreLayout(bool value) { ignoreLayout_ = value; }
+    /** @brief 设置相对父布局的逻辑位置；hasX、hasY 分别决定对应轴是否使用显式定位。 */
     void setPosition(float x, float y, bool hasX, bool hasY) {
         x_ = x;
         y_ = y;
@@ -112,23 +155,40 @@ public:
         hasY_ = hasY;
     }
 
+    /** @brief 查询当前对象类型。 */
     LayoutType type() const { return type_; }
+    /** @brief 读取宽度尺寸模式与固定值。 */
     const SizeValue& widthValue() const { return width_; }
+    /** @brief 读取高度尺寸模式与固定值。 */
     const SizeValue& heightValue() const { return height_; }
+    /** @brief 借用参与父布局计算的外边距，顺序为左、上、右、下。 */
     const EdgeInsets& margin() const { return margin_; }
+    /** @brief 借用容器内容内边距，顺序为左、上、右、下。 */
     const EdgeInsets& padding() const { return padding_; }
+    /** @brief 读取主轴相邻项间距。 */
     float spacing() const { return spacing_; }
+    /** @brief 读取 Flow 行间距。 */
     float lineSpacing() const { return lineSpacing_; }
+    /** @brief 读取主轴对齐。 */
     Align mainAlign() const { return mainAlign_; }
+    /** @brief 读取交叉轴对齐。 */
     Align crossAlign() const { return crossAlign_; }
+    /** @brief 取得最近一次 layout 生成的逻辑矩形。 */
     const LayoutRect& frame() const { return frame_; }
+    /** @brief 取得最近一次 measure 的逻辑宽度。 */
     float measuredWidth() const { return measuredWidth_; }
+    /** @brief 取得最近一次 measure 的逻辑高度。 */
     float measuredHeight() const { return measuredHeight_; }
+    /** @brief 读取分配主轴剩余空间的扩张权重。 */
     float flexGrow() const { return flexGrow_; }
+    /** @brief 读取主轴空间不足时的收缩权重；0 不参与收缩。 */
     float flexShrink() const { return flexShrink_; }
+    /** @brief 查询是否脱离父容器的流式测量与定位。 */
     bool ignoreLayout() const { return ignoreLayout_; }
+    /** @brief 借用拥有的子节点集合；不转移所有权。 */
     const std::vector<std::unique_ptr<Node>>& children() const { return children_; }
 
+    /** @brief 计算当前节点与子树的期望尺寸；随后调用 layout 定位。 */
     void measure(float availableWidth = 0.0f, float availableHeight = 0.0f) {
         measure(availableWidth, availableHeight, false, false);
     }
@@ -155,6 +215,7 @@ private:
     }
 
 public:
+    /** @brief 以给定逻辑横纵坐标定位已测量的节点和子树；尺寸来自最近一次 measure。 */
     void layout(float x, float y) {
         frame_ = {x, y, measuredWidth_, measuredHeight_};
 

@@ -8,15 +8,25 @@
 
 namespace eui {
 
+/** @copydoc core::ImageFit */
 using ImageFit = core::ImageFit;
+/** @copydoc core::render::ImagePixelFormat */
 using ImagePixelFormat = core::render::ImagePixelFormat;
+/** @copydoc core::render::ImageColorSpace */
 using ImageColorSpace = core::render::ImageColorSpace;
+/** @copydoc core::render::ImageColorRange */
 using ImageColorRange = core::render::ImageColorRange;
+/** @copydoc core::render::ImageFrame */
 using ImageFrame = core::render::ImageFrame;
+/** @copydoc core::render::ImageStream */
 using ImageStream = core::render::ImageStream;
+/** @copydoc core::render::GpuApi */
 using GpuApi = core::render::GpuApi;
+/** @copydoc core::render::GpuDeviceInfo */
 using GpuDeviceInfo = core::render::GpuDeviceInfo;
+/** @copydoc core::render::GpuImageDescriptor */
 using GpuImageDescriptor = core::render::GpuImageDescriptor;
+/** @copydoc core::render::GpuImage */
 using GpuImage = core::render::GpuImage;
 
 namespace image {
@@ -30,10 +40,15 @@ GpuDeviceInfo gpuDevice();
 std::shared_ptr<const GpuImage> importGpuImage(GpuImageDescriptor descriptor,
                                               std::shared_ptr<const void> lifetime);
 
+/** @brief 查询图片来源是否已经可用；不会同步等待下载。 */
 bool isSourceReady(const std::string& source);
+/** @brief 查询图片来源是否已失败。 */
 bool hasSourceFailed(const std::string& source);
+/** @brief 请求重试失败的图片来源；返回是否接受重试。 */
 bool retrySource(const std::string& source);
+/** @brief 消费远程图片完成标记，供 UI 决定是否更新。 */
 bool consumeRemoteImageReady();
+/** @brief 提取来源图片的主题色；未就绪时返回 fallback，可通过 pending 识别等待状态。 */
 Color themeColor(const std::string& source,
                  Color fallback,
                  bool flipVertically = false,

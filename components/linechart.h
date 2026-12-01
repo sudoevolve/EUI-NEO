@@ -17,9 +17,12 @@
 
 namespace components {
 
+/** @brief 折线图的颜色、尺寸及效果参数；使用 style 应用到组件。 */
 struct LineChartStyle {
+    /** @brief 初始化组件样式；传入主题时从对应 token 推导视觉参数。 */
     LineChartStyle() : LineChartStyle(theme::dark()) {}
 
+    /** @brief 初始化组件样式；传入主题时从对应 token 推导视觉参数。 */
     explicit LineChartStyle(const theme::ThemeColorTokens& tokens) {
         background = tokens.surface;
         title = tokens.text;
@@ -38,25 +41,39 @@ struct LineChartStyle {
         radius = tokens.metrics.radius.section;
     }
 
+    /** @brief 背景填充色。 */
     core::Color background;
+    /** @brief 标题颜色，RGBA 分量使用 0..1。 */
     core::Color title;
+    /** @brief 标签颜色，RGBA 分量使用 0..1。 */
     core::Color label;
+    /** @brief 图表网格线颜色。 */
     core::Color grid;
+    /** @brief 折线颜色。 */
     core::Color line;
+    /** @brief 数据点颜色。 */
     core::Color point;
+    /** @brief 数据点悬停色。 */
     core::Color pointHover;
+    /** @brief 数据点按下色。 */
     core::Color pointPressed;
+    /** @brief 数据提示框背景色。 */
     core::Color tooltipBackground;
+    /** @brief 数据提示框文字色。 */
     core::Color tooltipText;
+    /** @brief 边框样式或颜色。 */
     core::Color border;
+    /** @brief 外阴影参数。 */
     core::Shadow shadow;
+    /** @brief 圆角逻辑半径。 */
     float radius = 18.0f;
 };
 
+/** @brief 折线图的直线、曲线与阶梯连接方式。 */
 enum class LineStyle {
-    Linear,
-    Curve,
-    Step
+    Linear /**< 线性映射或线性插值。 */,
+    Curve /**< 平滑曲线连接。 */,
+    Step /**< 阶梯连接。 */
 };
 
 namespace linechart_detail {
@@ -105,6 +122,7 @@ struct Cache {
 };
 } // namespace linechart_detail
 
+/** @brief 折线图声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
 class LineChartBuilder : public ComponentLayout<LineChartBuilder> {
     struct TooltipItem {
         std::string sourceId;
@@ -114,30 +132,42 @@ class LineChartBuilder : public ComponentLayout<LineChartBuilder> {
     };
 
 public:
+    /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     LineChartBuilder(core::dsl::Ui& ui, std::string id)
         : ui_(ui), id_(std::move(id)) {}
 
+    /** @brief 指定宽高；UI 几何尺寸使用逻辑单位。 */
     LineChartBuilder& size(float width, float height) { width_ = width; height_ = height; return *this; }
+    /** @brief 设置窗口或组件标题文本。 */
     LineChartBuilder& title(const std::string& value) { title_ = value; return *this; }
+    /** @brief 提供图表数据值；顺序与标签一致。 */
     LineChartBuilder& values(std::vector<float> value) { values_ = std::move(value); return *this; }
     /** @brief 实时模式避免复制源数据；原地修改后递增 revision，compose 期间不得并发写入。 */
     LineChartBuilder& data(std::shared_ptr<const std::vector<float>> value, std::uint64_t revision = 0) {
         data_ = std::move(value); revision_ = revision; realtime_ = true; return *this;
     }
+    /** @brief 启用实时曲线显示路径，以绘图区预算处理数据。 */
     LineChartBuilder& realtime(bool value = true) { realtime_ = value; return *this; }
     /** @brief 等间距采样的可见半开区间 [first, last)。 */
     LineChartBuilder& visibleRange(std::size_t first, std::size_t last) { first_ = first; last_ = last; return *this; }
+    /** @brief 固定折线显示值域；用于避免实时数据变化时纵轴反复缩放。 */
     LineChartBuilder& range(float minimum, float maximum) { minimum_ = minimum; maximum_ = maximum; return *this; }
+    /** @brief 设置与数据项对应的显示标签。 */
     LineChartBuilder& labels(std::vector<std::string> value) { labels_ = std::move(value); return *this; }
+    /** @brief 应用组件的样式值；不转移业务状态所有权。 */
     LineChartBuilder& style(const LineChartStyle& value) { style_ = value; return *this; }
+    /** @brief 应用组件的样式值；不转移业务状态所有权。 */
     LineChartBuilder& style(LineStyle value) { lineStyle_ = value; return *this; }
+    /** @brief 由主题 token 更新组件视觉与尺寸参数；之后仍可逐项覆盖。 */
     LineChartBuilder& theme(const theme::ThemeColorTokens& tokens) {
         style_ = LineChartStyle(tokens);
         tokens_ = tokens;
         return *this;
     }
+    /** @brief 配置状态变化的过渡；duration 使用秒。 */
     LineChartBuilder& transition(const core::Transition& value) { transition_ = value; return *this; }
 
+    /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
         if (realtime_) { buildRealtime(); return; }
         if (values_.empty()) {
@@ -515,6 +545,7 @@ private:
     float height_ = 236.0f;
 };
 
+/** @brief 创建折线图构建器；id 在页面作用域内需唯一且跨帧稳定。 */
 inline LineChartBuilder lineChart(core::dsl::Ui& ui, const std::string& id) {
     return LineChartBuilder(ui, id);
 }

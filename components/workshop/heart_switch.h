@@ -13,12 +13,17 @@
 
 namespace components::workshop {
 
+/** @brief 心形开关的颜色、尺寸及效果参数；使用 style 应用到组件。 */
 struct HeartSwitchStyle {
+    /** @brief 心形图元颜色。 */
     core::Color heart{1.0f, 91.0f / 255.0f, 137.0f / 255.0f, 1.0f};
+    /** @brief 悬停状态填充色。 */
     core::Color hover{1.0f, 113.0f / 255.0f, 153.0f / 255.0f, 1.0f};
+    /** @brief 按下状态填充色。 */
     core::Color pressed{0.90f, 65.0f / 255.0f, 112.0f / 255.0f, 1.0f};
 };
 
+/** @brief 由主题生成心形开关的视觉样式。 */
 inline HeartSwitchStyle heartSwitchStyle(const theme::ThemeColorTokens& tokens) {
     HeartSwitchStyle style;
     if (tokens.dark) {
@@ -29,58 +34,70 @@ inline HeartSwitchStyle heartSwitchStyle(const theme::ThemeColorTokens& tokens) 
     return style;
 }
 
+/** @brief 心形开关声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
 class HeartSwitchBuilder {
 public:
+    /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     HeartSwitchBuilder(core::dsl::Ui& ui, std::string id)
         : ui_(ui), id_(std::move(id)) {}
 
+    /** @brief 指定宽高；UI 几何尺寸使用逻辑单位。 */
     HeartSwitchBuilder& size(float width, float height) {
         width_ = width;
         height_ = height;
         return *this;
     }
 
+    /** @brief 设置当前勾选状态；用户操作通过 onChange 请求新值。 */
     HeartSwitchBuilder& checked(bool value) {
         checked_ = value;
         return *this;
     }
 
+    /** @brief 读取 Signal 当前值并绑定变化写回；Signal 必须比控件回调活得更久。 */
     HeartSwitchBuilder& bind(eui::Signal<bool>& signal) {
         checked(signal.get());
         onChange([&signal](bool value) { signal.set(value); });
         return *this;
     }
 
+    /** @brief 应用组件的样式值；不转移业务状态所有权。 */
     HeartSwitchBuilder& style(const HeartSwitchStyle& value) {
         style_ = value;
         return *this;
     }
 
+    /** @brief 由主题 token 更新组件视觉与尺寸参数；之后仍可逐项覆盖。 */
     HeartSwitchBuilder& theme(const theme::ThemeColorTokens& tokens) {
         style_ = heartSwitchStyle(tokens);
         return *this;
     }
 
+    /** @brief 配置状态变化的过渡；duration 使用秒。 */
     HeartSwitchBuilder& transition(const core::Transition& value) {
         transition_ = value;
         return *this;
     }
 
+    /** @brief 配置状态变化的过渡；duration 使用秒。 */
     HeartSwitchBuilder& transition(float duration, core::Ease ease = core::Ease::OutCubic) {
         transition_ = core::Transition::make(duration, ease);
         return *this;
     }
 
+    /** @brief 设置禁用状态，阻止该控件的正常用户操作。 */
     HeartSwitchBuilder& disabled(bool value = true) {
         disabled_ = value;
         return *this;
     }
 
+    /** @brief 绑定控件业务值变化通知；受控用法需在回调中更新页面状态。 */
     HeartSwitchBuilder& onChange(std::function<void(bool)> callback) {
         onChange_ = std::move(callback);
         return *this;
     }
 
+    /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
         HeartSwitchState& state = ui_.state<HeartSwitchState>(id_);
         if (!state.initialized) {
@@ -260,6 +277,7 @@ private:
     float height_ = 50.0f;
 };
 
+/** @brief 创建心形开关构建器；id 在页面作用域内需唯一且跨帧稳定。 */
 inline HeartSwitchBuilder heartSwitch(core::dsl::Ui& ui, const std::string& id) {
     return HeartSwitchBuilder(ui, id);
 }
