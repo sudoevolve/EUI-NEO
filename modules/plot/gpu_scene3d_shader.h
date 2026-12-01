@@ -5,7 +5,7 @@ inline constexpr const char* sceneVertexShader = R"GLSL(#version 330 core
 void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.0-1.0,0,1);}
 )GLSL";
 inline constexpr const char* sceneFragmentShader = R"GLSL(#version 330 core
-uniform samplerBuffer nodes, primitives, transfer;
+uniform samplerBuffer nodes, primitives, transfer, colors;
 uniform sampler3D volume;
 uniform int nodeCount, primitiveCount, transferCount, hasVolume, perspective, clipVolume;
 uniform vec2 viewport;
@@ -42,9 +42,8 @@ vec4 colormap(float t,int map){
     if(map==0)return vec4(0.2,0.65,1,1);
     if(map==1)return vec4(t,t,t,1);
     float index=clamp(t,0.0,1.0)*255.0;int a=int(index),b=min(a+1,255);float f=index-float(a);
-    if(map==3)return vec4(mix(plasma[a],plasma[b],f),1);
-    if(map==4)return vec4(mix(turbo[a],turbo[b],f),1);
-    return vec4(mix(viridis[a],viridis[b],f),1);
+    int offset=(map==3?1:(map==4?2:0))*256;
+    return mix(texelFetch(colors,offset+a),texelFetch(colors,offset+b),f);
 }
 bool intersect(int p,vec3 ro,vec3 rd,float low,float high,float previous,int previousObject,
                out float t,out int object,out vec4 color){

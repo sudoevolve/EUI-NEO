@@ -158,6 +158,43 @@ void sizing() {
     require(!config.logicalWindowSizeValue, "native size must reset unit mode");
 }
 
+void knownScrollHeight() {
+    core::dsl::Ui ui;
+    int compositions = 0;
+    float availableWidth = 0;
+    const auto compose = [&](float height, float offset) {
+        ui.begin("scroll-height");
+        components::scrollView(ui, "scroll")
+            .size(320, 200)
+            .scrollbarWidth(8)
+            .scrollbarGap(12)
+            .contentHeight(height)
+            .offset(offset)
+            .composeOnScrollOffsetChange()
+            .content([&](auto& contentUi, float width, float) {
+                ++compositions;
+                availableWidth = width;
+                contentUi.rect("body")
+                    .size(width, 1000)
+                    .build();
+            })
+            .build();
+        ui.end();
+        ui.layout(320, 200);
+    };
+    compose(1000, 900);
+    require(compositions == 1 && near(availableWidth, 300), "known scroll height must skip measurement composition");
+    require(near(ui.find("scroll")->scrollMaxOffset, 800) && near(ui.find("scroll")->scrollOffset, 800),
+            "known height must set and clamp runtime bounds");
+    require(ui.find("scroll")->composeOnScrollOffsetChange, "viewport scrolling must request composition");
+    compose(100, 800);
+    require(compositions == 2 && near(availableWidth, 320) && !ui.find("scroll.scroll"),
+            "shrinking explicit content must remove scrollbar");
+    compose(std::numeric_limits<float>::quiet_NaN(), 0);
+    require(compositions > 3 && near(ui.find("scroll")->scrollMaxOffset, 800),
+            "invalid explicit height must restore automatic measurement");
+}
+
 void menu() {
     core::dsl::Ui ui;
     int called = 0;
@@ -181,4 +218,4 @@ void menu() {
 }
 }
 
-int main() { formAndPopup(); sliderRange(); componentLayout(); sizing(); menu(); return failures ? 1 : 0; }
+int main() { formAndPopup(); sliderRange(); componentLayout(); sizing(); knownScrollHeight(); menu(); return failures ? 1 : 0; }

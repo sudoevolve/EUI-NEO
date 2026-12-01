@@ -86,6 +86,26 @@ int main(int argc, char **argv) {
     }
     FT_Done_Face(face);
     FT_Done_FreeType(library);
+    const std::string roleSample = "Width cache 012345 WMWM";
+    const float expectedRole = core::TextPrimitive::measureTextWidth(roleSample, font, 20);
+    if (std::fabs(core::TextPrimitive::measureTextWidth(roleSample, "", 20) - expectedRole) > .01f) {
+        return 1;
+    }
+    const auto mono = core::TextPrimitive::measureTextWidth(roleSample, "monospace", 20);
+    const auto alternate = (root / "assets/YouSheBiaoTiHei-2.ttf").string();
+    core::TextPrimitive::setDefaultFontFiles(alternate, {});
+    if (std::fabs(core::TextPrimitive::measureTextWidth(roleSample, "", 20) -
+                  core::TextPrimitive::measureTextWidth(roleSample, alternate, 20)) > .01f) {
+        std::cerr << "font role resolution did not follow the new default font\n";
+        return 1;
+    }
+    core::TextPrimitive::setDefaultFontFiles({}, {});
+    core::TextPrimitive::setDefaultFontFiles(font, {});
+    if (std::fabs(core::TextPrimitive::measureTextWidth(roleSample, "", 20) - expectedRole) > .01f ||
+        std::fabs(core::TextPrimitive::measureTextWidth(roleSample, "monospace", 20) - mono) > .01f) {
+        std::cerr << "font role resolution changed after configuration reset\n";
+        return 1;
+    }
     if (!benchmark) {
         std::cout << checks << " FreeType oracle checks passed\n";
         return 0;

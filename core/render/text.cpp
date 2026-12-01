@@ -1228,6 +1228,7 @@ struct TextPrimitive::Impl {
 
     static unsigned int readCodepoint(const std::string& text, size_t& index);
     static std::string resolveFontPath(const std::string& fontFamily, int fontWeight);
+    static std::string resolveFontPathUncached(const std::string& fontFamily, int fontWeight);
 
     Vec2 position_;
     Vec2 visualScaleOrigin_;
@@ -1980,7 +1981,36 @@ std::string TextPrimitive::Impl::resolveFontPath(const std::string& fontFamily, 
     if (!fontFamily.empty() && fontFamily.find('.') != std::string::npos) {
         return resolveFontFilePath(fontFamily);
     }
+    struct Entry {
+        std::string path;
+        std::uint64_t tick;
+    };
+    static thread_local std::unordered_map<std::string, Entry> paths;
+    static thread_local std::uint64_t revision = 0, tick = 0;
+    const auto currentRevision = defaultFontConfigurationRevision();
+    if (revision != currentRevision) {
+        paths.clear();
+        revision = currentRevision;
+    }
+    const auto key = fontFamily + '\n' + std::to_string(fontWeight);
+    const auto found = paths.find(key);
+    if (found != paths.end()) {
+        found->second.tick = ++tick;
+        return found->second.path;
+    }
+    auto path = resolveFontPathUncached(fontFamily, fontWeight);
+    if (paths.size() >= 64) {
+        const auto oldest = std::min_element(paths.begin(), paths.end(), [](const auto& a, const auto& b) {
+            return a.second.tick < b.second.tick;
+        });
+        paths.erase(oldest);
+    }
+    // 字体角色按配置版本解析一次；逐字测量复用路径，避免反复访问文件系统。
+    paths.emplace(key, Entry{path, ++tick});
+    return path;
+}
 
+std::string TextPrimitive::Impl::resolveFontPathUncached(const std::string& fontFamily, int fontWeight) {
     if (fontFamily == "YouSheBiaoTiHei" || fontFamily == "YouShe") {
         return resolveFontFilePath("YouSheBiaoTiHei-2.ttf");
     }

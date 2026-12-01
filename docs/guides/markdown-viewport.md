@@ -26,10 +26,15 @@ are implementation details. Fixed component height and outer margins retain
 their existing meaning. Rendering colors come from the current style, so color
 transitions do not invalidate geometry.
 
-For `ScrollView`, keep its height measurement in complete mode and use the actual
-scroll root's offset for the real tree (see `tests/fixtures/markdown_viewer.cpp`).
-Request recomposition when scrolling changes the offset; moving a previously
-culled tree alone cannot reveal new content. Width, font configuration, source
+For `ScrollView`, enable `composeOnScrollOffsetChange()` and write its `onChange`
+offset back to the state passed to `viewport()`. Moving a previously culled tree
+alone cannot reveal new content. If the complete height is known, pass
+`contentHeight(MarkdownBuilder::estimateHeight(source, textWidth, style))` to skip
+measurement composition. Compute `textWidth` after subtracting scrollbar width
+and gap; update the height when source, width or metric style changes. The content
+callback then runs once, which also avoids rendering embedded GPU views during
+size measurement. With automatic height measurement, keep measurement in complete
+mode (see `tests/fixtures/markdown_viewer.cpp`). Width, font configuration, source
 replacement and metric style changes rebuild the layout automatically. Source
 comparison is exact, not a hash used as an identity.
 
@@ -37,6 +42,8 @@ A shared UI-thread-local LRU holds at most eight viewport plans with an 8 MiB
 accounted budget and a 4 MiB maximum entry. It retains parsed documents, inline
 geometry and table row offsets; accounting includes source keys and retained
 storage. Oversized plans remain usable for that build but are not retained.
+Height estimation and viewport construction share the same plan. Repeated blocks
+share inline geometry, counted once per plan rather than once per occurrence.
 Existing parser/inline caches keep their own bounds. No worker, timer, dependency,
 font resource or scheduling facility is added. `TextPrimitive::fontConfigurationRevision()`
 allows metric caches to notice a change to `setDefaultFontFiles()`; setting the

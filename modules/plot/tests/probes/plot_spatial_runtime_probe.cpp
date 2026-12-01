@@ -89,8 +89,25 @@ int main() {
             uploader.uploadRgba(frame.width, frame.height, frame.rgba);
             GpuSceneRenderer3D gpu;
             SceneRenderer3D reference(scene);
+            GLuint foreignTexture = 0, foreignSampler = 0;
+            glGenTextures(1, &foreignTexture);
+            glGenSamplers(1, &foreignSampler);
+            glActiveTexture(GL_TEXTURE4);
+            glBindTexture(GL_TEXTURE_BUFFER, foreignTexture);
+            glBindSampler(4, foreignSampler);
             require(gpu.render(reference, 1, camera, 64, 64), "GPU render fell back");
             GLint value = 0;
+            glGetIntegerv(GL_ACTIVE_TEXTURE, &value);
+            require(value == GL_TEXTURE4, "active texture unit leaked");
+            glGetIntegerv(GL_TEXTURE_BINDING_BUFFER, &value);
+            require(GLuint(value) == foreignTexture, "color lookup texture binding leaked");
+            glGetIntegerv(GL_SAMPLER_BINDING, &value);
+            require(GLuint(value) == foreignSampler, "color lookup sampler binding leaked");
+            glBindSampler(4, 0);
+            glBindTexture(GL_TEXTURE_BUFFER, 0);
+            glDeleteSamplers(1, &foreignSampler);
+            glDeleteTextures(1, &foreignTexture);
+            glActiveTexture(GL_TEXTURE0);
             GLint viewport[4]{};
             glGetIntegerv(GL_VIEWPORT, viewport);
             require(viewport[0] == 7 && viewport[3] == 130, "viewport leaked");
@@ -202,6 +219,12 @@ int main() {
                 std::vector<std::uint8_t> actual(expected.rgba.size());
                 glReadPixels(0, 0, 64, 64, GL_RGBA, GL_UNSIGNED_BYTE, actual.data());
                 require(actual == expected.rgba, "slice/isosurface/volume GPU pixels differ from reference");
+                if (kind == 2) {
+                    auto emptyScene = volumeScene;
+                    emptyScene.volume.reset();
+                    SceneRenderer3D emptyReference(emptyScene);
+                    require(gpu.render(emptyReference, 100, camera, 64, 64), "empty scene GPU fallback");
+                }
                 require(gpu.render(volumeReference, kind + 2, camera, 64, 64), "volume GPU fallback");
                 glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D,
                                        gpu.image()->descriptor().texture, 0);

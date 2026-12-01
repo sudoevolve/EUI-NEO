@@ -1,0 +1,308 @@
+{
+  "environment": {
+    "os": "Windows",
+    "configuration": "MSVC Release / GLFW / OpenGL",
+    "gpu": "Intel(R) Arc(TM) Graphics",
+    "driver": "32.0.101.8826",
+    "window": [
+      1600,
+      1000
+    ],
+    "units": "milliseconds"
+  },
+  "method": "One process per snapshot. compose includes tree build and layout; render includes Runtime update, UI rendering and glFinish, excludes present. Orbit uses camera.orbit(.03,.01), three successive frames. No document or scene simplification.",
+  "before": [
+    {
+      "stage": "overview",
+      "compose_ms": 54.7008,
+      "render_ms": 225.7
+    },
+    {
+      "stage": "markdown_cold",
+      "compose_ms": 7684.44,
+      "render_ms": 73.4455
+    },
+    {
+      "stage": "markdown_warm",
+      "compose_ms": 1086.05,
+      "render_ms": 3.3771
+    },
+    {
+      "stage": "markdown_middle",
+      "compose_ms": 1054.1,
+      "render_ms": 58.9492
+    },
+    {
+      "stage": "spatial_cold_0",
+      "compose_ms": 3781.59,
+      "render_ms": 458.728
+    },
+    {
+      "stage": "spatial_idle_0",
+      "compose_ms": 1.6367,
+      "render_ms": 2.0322
+    },
+    {
+      "stage": "spatial_orbit_0",
+      "compose_ms": 0.7248,
+      "render_ms": 279.515
+    },
+    {
+      "stage": "spatial_orbit_0",
+      "compose_ms": 1.4967,
+      "render_ms": 285.715
+    },
+    {
+      "stage": "spatial_orbit_0",
+      "compose_ms": 0.7362,
+      "render_ms": 288.828
+    },
+    {
+      "stage": "spatial_cold_1",
+      "compose_ms": 5.2583,
+      "render_ms": 308.152
+    },
+    {
+      "stage": "spatial_idle_1",
+      "compose_ms": 1.3348,
+      "render_ms": 9.7101
+    },
+    {
+      "stage": "spatial_orbit_1",
+      "compose_ms": 2.0591,
+      "render_ms": 307.373
+    },
+    {
+      "stage": "spatial_orbit_1",
+      "compose_ms": 2.132,
+      "render_ms": 308.911
+    },
+    {
+      "stage": "spatial_orbit_1",
+      "compose_ms": 1.7558,
+      "render_ms": 309.775
+    },
+    {
+      "stage": "spatial_cold_2",
+      "compose_ms": 5.6033,
+      "render_ms": 297.451
+    },
+    {
+      "stage": "spatial_idle_2",
+      "compose_ms": 1.1677,
+      "render_ms": 2.9193
+    },
+    {
+      "stage": "spatial_orbit_2",
+      "compose_ms": 1.5653,
+      "render_ms": 289.483
+    },
+    {
+      "stage": "spatial_orbit_2",
+      "compose_ms": 2.531,
+      "render_ms": 290.334
+    },
+    {
+      "stage": "spatial_orbit_2",
+      "compose_ms": 2.0832,
+      "render_ms": 298.115
+    },
+    {
+      "stage": "spatial_cold_3",
+      "compose_ms": 48.2272,
+      "render_ms": 300.925
+    },
+    {
+      "stage": "spatial_idle_3",
+      "compose_ms": 0.6738,
+      "render_ms": 2.136
+    },
+    {
+      "stage": "spatial_orbit_3",
+      "compose_ms": 1.5364,
+      "render_ms": 293.539
+    },
+    {
+      "stage": "spatial_orbit_3",
+      "compose_ms": 2.2067,
+      "render_ms": 289.437
+    },
+    {
+      "stage": "spatial_orbit_3",
+      "compose_ms": 1.0271,
+      "render_ms": 287.792
+    },
+    {
+      "stage": "spatial_cold_4",
+      "compose_ms": 25.625,
+      "render_ms": 156.392
+    },
+    {
+      "stage": "spatial_idle_4",
+      "compose_ms": 1.4301,
+      "render_ms": 2.5869
+    },
+    {
+      "stage": "spatial_orbit_4",
+      "compose_ms": 0.9193,
+      "render_ms": 153.411
+    },
+    {
+      "stage": "spatial_orbit_4",
+      "compose_ms": 2.4932,
+      "render_ms": 157.257
+    },
+    {
+      "stage": "spatial_orbit_4",
+      "compose_ms": 1.5142,
+      "render_ms": 155.602
+    }
+  ],
+  "after": [
+    {
+      "stage": "overview",
+      "compose_ms": 29.4916,
+      "render_ms": 37.3096
+    },
+    {
+      "stage": "markdown_cold",
+      "compose_ms": 39.3914,
+      "render_ms": 16.7592
+    },
+    {
+      "stage": "markdown_warm",
+      "compose_ms": 4.2849,
+      "render_ms": 5.3937
+    },
+    {
+      "stage": "markdown_middle",
+      "compose_ms": 13.2028,
+      "render_ms": 21.0816
+    },
+    {
+      "stage": "spatial_cold_0",
+      "compose_ms": 29.3903,
+      "render_ms": 16.3154
+    },
+    {
+      "stage": "spatial_idle_0",
+      "compose_ms": 1.4763,
+      "render_ms": 3.1074
+    },
+    {
+      "stage": "spatial_orbit_0",
+      "compose_ms": 0.9256,
+      "render_ms": 7.5435
+    },
+    {
+      "stage": "spatial_orbit_0",
+      "compose_ms": 1.897,
+      "render_ms": 9.4603
+    },
+    {
+      "stage": "spatial_orbit_0",
+      "compose_ms": 0.8495,
+      "render_ms": 8.2873
+    },
+    {
+      "stage": "spatial_cold_1",
+      "compose_ms": 3.3092,
+      "render_ms": 5.2721
+    },
+    {
+      "stage": "spatial_idle_1",
+      "compose_ms": 1.6652,
+      "render_ms": 4.7411
+    },
+    {
+      "stage": "spatial_orbit_1",
+      "compose_ms": 1.4869,
+      "render_ms": 4.6503
+    },
+    {
+      "stage": "spatial_orbit_1",
+      "compose_ms": 0.7877,
+      "render_ms": 5.018
+    },
+    {
+      "stage": "spatial_orbit_1",
+      "compose_ms": 1.6599,
+      "render_ms": 5.6461
+    },
+    {
+      "stage": "spatial_cold_2",
+      "compose_ms": 5.0642,
+      "render_ms": 9.2603
+    },
+    {
+      "stage": "spatial_idle_2",
+      "compose_ms": 0.6951,
+      "render_ms": 4.5276
+    },
+    {
+      "stage": "spatial_orbit_2",
+      "compose_ms": 0.8591,
+      "render_ms": 7.9697
+    },
+    {
+      "stage": "spatial_orbit_2",
+      "compose_ms": 0.9816,
+      "render_ms": 10.663
+    },
+    {
+      "stage": "spatial_orbit_2",
+      "compose_ms": 1.375,
+      "render_ms": 8.7245
+    },
+    {
+      "stage": "spatial_cold_3",
+      "compose_ms": 24.758,
+      "render_ms": 10.329
+    },
+    {
+      "stage": "spatial_idle_3",
+      "compose_ms": 0.7574,
+      "render_ms": 3.3416
+    },
+    {
+      "stage": "spatial_orbit_3",
+      "compose_ms": 1.323,
+      "render_ms": 9.9534
+    },
+    {
+      "stage": "spatial_orbit_3",
+      "compose_ms": 1.0849,
+      "render_ms": 11.8099
+    },
+    {
+      "stage": "spatial_orbit_3",
+      "compose_ms": 1.623,
+      "render_ms": 13.2919
+    },
+    {
+      "stage": "spatial_cold_4",
+      "compose_ms": 7.6289,
+      "render_ms": 6.233
+    },
+    {
+      "stage": "spatial_idle_4",
+      "compose_ms": 0.6581,
+      "render_ms": 3.003
+    },
+    {
+      "stage": "spatial_orbit_4",
+      "compose_ms": 1.1225,
+      "render_ms": 4.5843
+    },
+    {
+      "stage": "spatial_orbit_4",
+      "compose_ms": 0.7914,
+      "render_ms": 4.5964
+    },
+    {
+      "stage": "spatial_orbit_4",
+      "compose_ms": 1.0102,
+      "render_ms": 4.6114
+    }
+  ]
+}

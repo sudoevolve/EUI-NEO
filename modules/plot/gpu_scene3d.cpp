@@ -5,11 +5,8 @@
 
 #include <algorithm>
 #include <cmath>
-#include <iomanip>
 #include <limits>
-#include <locale>
 #include <map>
-#include <sstream>
 #include <stdexcept>
 
 #if defined(EUI_RENDER_BACKEND_OPENGL)
@@ -22,7 +19,7 @@ namespace {
 // compose runs between core renderer calls, so its cached GL state must remain valid.
 struct GlState {
     GLint program, vao, draw, read, active, buffer, unpack, pack, viewport[4];
-    GLint textures[4][3], samplers[4], stores[10];
+    GLint textures[5][3], samplers[5], stores[10];
     GLboolean mask[4], enabled[7];
     static constexpr GLenum caps[] = {
         GL_BLEND,        GL_DEPTH_TEST,       GL_CULL_FACE,         GL_SCISSOR_TEST,
@@ -46,7 +43,7 @@ struct GlState {
             enabled[i] = glIsEnabled(caps[i]);
         for (int i = 0; i < 10; ++i)
             glGetIntegerv(pixelStores[i], &stores[i]);
-        for (int i = 0; i < 4; ++i) {
+        for (int i = 0; i < 5; ++i) {
             glActiveTexture(GL_TEXTURE0 + i);
             glGetIntegerv(GL_TEXTURE_BINDING_2D, &textures[i][0]);
             glGetIntegerv(GL_TEXTURE_BINDING_3D, &textures[i][1]);
@@ -72,7 +69,7 @@ struct GlState {
         }
         for (int i = 0; i < 10; ++i)
             glPixelStorei(pixelStores[i], stores[i]);
-        for (int i = 0; i < 4; ++i) {
+        for (int i = 0; i < 5; ++i) {
             glActiveTexture(GL_TEXTURE0 + i);
             glBindTexture(GL_TEXTURE_2D, textures[i][0]);
             glBindTexture(GL_TEXTURE_3D, textures[i][1]);
@@ -118,25 +115,7 @@ std::shared_ptr<Program> program(std::uint64_t device) {
     auto p = std::make_shared<Program>();
     GLuint vs = compile(GL_VERTEX_SHADER, detail::sceneVertexShader), fs = 0;
     try {
-        // CPU 与 GPU 从同一份标准表生成，避免两条渲染路径的色彩定义漂移。
-        std::ostringstream tables;
-        tables.imbue(std::locale::classic());
-        tables << std::setprecision(std::numeric_limits<float>::max_digits10) << std::showpoint;
-        const auto append = [&](const char* name, const auto& colors) {
-            tables << "const vec3 " << name << "[256]=vec3[256](";
-            for (std::size_t i = 0; i < colors.size(); ++i) {
-                if (i)
-                    tables << ',';
-                tables << "vec3(" << colors[i][0] << ',' << colors[i][1] << ',' << colors[i][2] << ')';
-            }
-            tables << " );\n";
-        };
-        append("viridis", detail::viridis);
-        append("plasma", detail::plasma);
-        append("turbo", detail::turbo);
-        std::string fragment = detail::sceneFragmentShader;
-        fragment.insert(fragment.find('\n') + 1, tables.str());
-        fs = compile(GL_FRAGMENT_SHADER, fragment.c_str());
+        fs = compile(GL_FRAGMENT_SHADER, detail::sceneFragmentShader);
         p->value = glCreateProgram();
         glAttachShader(p->value, vs);
         glAttachShader(p->value, fs);
@@ -180,7 +159,7 @@ struct GpuSceneRenderer3D::Impl {
     bool prepared = false;
     detail::GpuSceneData data;
     std::shared_ptr<Program> shader;
-    GLuint vao = 0, framebuffer = 0, depth = 0, buffers[3]{}, textures[3]{}, volume = 0;
+    GLuint vao = 0, framebuffer = 0, depth = 0, buffers[4]{}, textures[4]{}, volume = 0;
     std::shared_ptr<VolumeData> volumeSource;
     double volumeOffset = 0, volumeScale = 1;
     ~Impl() {
@@ -194,9 +173,9 @@ struct GpuSceneRenderer3D::Impl {
         if (volume)
             glDeleteTextures(1, &volume);
         if (buffers[0])
-            glDeleteBuffers(3, buffers);
+            glDeleteBuffers(4, buffers);
         if (textures[0])
-            glDeleteTextures(3, textures);
+            glDeleteTextures(4, textures);
     }
 #endif
 };
@@ -238,9 +217,10 @@ bool GpuSceneRenderer3D::render(const SceneRenderer3D& source, std::uint64_t sce
     auto& d = s.data;
     if (!d.representable)
         return false;
-    const std::size_t geometryBytes = (d.nodes.size() + d.primitives.size()) * 16;
+    constexpr std::size_t colorTableBytes = 3 * 256 * 16;
+    const std::size_t geometryBytes = (d.nodes.size() + d.primitives.size()) * 16 + colorTableBytes;
     if (d.nodes.size() > std::size_t(maxBuffer) || d.primitives.size() > std::size_t(maxBuffer) ||
-        d.primitives.size() / 12 >= 16777216 || d.nodes.size() / 3 >= 16777216 ||
+        maxBuffer < 3 * 256 || d.primitives.size() / 12 >= 16777216 || d.nodes.size() / 3 >= 16777216 ||
         geometryBytes > s.budget.vertexBytes)
         return false;
     // After floating-origin conversion, refuse cameras whose float roundoff approaches a pixel.
@@ -277,20 +257,21 @@ bool GpuSceneRenderer3D::render(const SceneRenderer3D& source, std::uint64_t sce
     glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
     for (int i = 0; i < 6; ++i)
         glPixelStorei(GlState::pixelStores[i], i == 0 ? 1 : 0);
-    for (int i = 0; i < 4; ++i)
+    for (int i = 0; i < 5; ++i)
         glBindSampler(i, 0);
+    const bool initializeTables = !s.shader;
     if (!s.shader) {
         s.shader = program(device.identity);
         s.device = device.identity;
         glGenVertexArrays(1, &s.vao);
         glGenFramebuffers(1, &s.framebuffer);
         glGenTextures(1, &s.depth);
-        glGenBuffers(3, s.buffers);
-        glGenTextures(3, s.textures);
+        glGenBuffers(4, s.buffers);
+        glGenTextures(4, s.textures);
         glGenTextures(1, &s.volume);
     }
     auto upload = [&](int index, const std::vector<std::array<float, 4>>& data) {
-        glActiveTexture(GL_TEXTURE0 + index);
+        glActiveTexture(GL_TEXTURE0 + (index == 3 ? 4 : index));
         glBindBuffer(GL_TEXTURE_BUFFER, s.buffers[index]);
         const std::array<float, 4> zero{};
         glBufferData(GL_TEXTURE_BUFFER, std::max<std::size_t>(16, data.size() * 16),
@@ -298,14 +279,28 @@ bool GpuSceneRenderer3D::render(const SceneRenderer3D& source, std::uint64_t sce
         glBindTexture(GL_TEXTURE_BUFFER, s.textures[index]);
         glTexBuffer(GL_TEXTURE_BUFFER, GL_RGBA32F, s.buffers[index]);
     };
+    if (initializeTables) {
+        // 与 CPU 共用标准色表；纹理查询避免大常量数组动态索引产生逐像素局部存储。
+        std::vector<std::array<float, 4>> colors;
+        colors.reserve(3 * 256);
+        for (const auto* table : {&detail::viridis, &detail::plasma, &detail::turbo}) {
+            for (const auto& color : *table) {
+                colors.push_back({color[0], color[1], color[2], 1});
+            }
+        }
+        upload(3, colors);
+    }
     if (changed) {
         upload(0, d.nodes);
         upload(1, d.primitives);
         ++s.uploads;
-        if (!layer && s.volumeSource) {
-            glDeleteTextures(1, &s.volume);
-            glGenTextures(1, &s.volume);
-            s.volumeSource.reset();
+        if (!layer) {
+            if (s.volumeSource) {
+                glDeleteTextures(1, &s.volume);
+                glGenTextures(1, &s.volume);
+                s.volumeSource.reset();
+            }
+            // 即使体采样分支未执行，也保持 transfer sampler 完整，避免后续切换时继续采样空纹理。
             upload(2, {});
         }
     }
@@ -395,6 +390,9 @@ bool GpuSceneRenderer3D::render(const SceneRenderer3D& source, std::uint64_t sce
     }
     glActiveTexture(GL_TEXTURE3);
     glBindTexture(GL_TEXTURE_3D, s.volume);
+    glActiveTexture(GL_TEXTURE4);
+    glBindTexture(GL_TEXTURE_BUFFER, s.textures[3]);
+    integer("colors", 4);
     integer("nodes", 0);
     integer("primitives", 1);
     integer("transfer", 2);

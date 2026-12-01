@@ -1,4 +1,5 @@
 #include "components/markdown.h"
+#include "components/scrollview.h"
 #include "core/dsl_runtime.h"
 #include "core/render/render_backend.h"
 #include "core/window/window_backend.h"
@@ -58,6 +59,70 @@ int main() {
             glReadPixels(0, 0, 480, 300, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
             if (!sliced) original = std::move(pixels);
             else if (pixels != original) { std::cerr << "viewport pixels changed at " << top << " dpi " << dpi << '\n'; ++failures; }
+        }
+    }
+    float offset = 0;
+    core::dsl::Ui* current = nullptr;
+    const components::MarkdownStyle style;
+    const auto contentHeight = components::MarkdownBuilder::estimateHeight(source, 452, style);
+    auto composeScroll = [&](bool sliced) {
+        runtime.compose("scroll-pixels", 480, 300, [&](auto& ui, const auto&) {
+            current = &ui;
+            components::scrollView(ui, "scroll")
+                .position(8, 8)
+                .size(464, 284)
+                .scrollbarWidth(8)
+                .scrollbarGap(4)
+                .contentHeight(contentHeight)
+                .offset(offset)
+                .composeOnScrollOffsetChange()
+                .onChange([&](float value) {
+                    offset = value;
+                })
+                .content([&](auto& contentUi, float width, float height) {
+                    auto markdown = components::markdown(contentUi, "md")
+                        .width(width)
+                        .style(style)
+                        .markdown(source);
+                    if (sliced) {
+                        markdown.viewport(offset, height);
+                    }
+                    markdown.build();
+                })
+                .build();
+        });
+    };
+    composeScroll(true);
+    runtime.update(window, 0, 1, 1);
+    core::queuePointerMotion(window, 100, 100, {}, {});
+    core::queueScrollInput(window, 0, -25);
+    for (int i = 0; i < 12; ++i) {
+        runtime.update(window, .016f, 1, 1);
+        if (runtime.composeRequested()) {
+            composeScroll(true);
+        }
+    }
+    if (offset < 284 || !current->find("scroll")->composeOnScrollOffsetChange) {
+        std::cerr << "Markdown wheel did not advance beyond first viewport\n";
+        ++failures;
+    }
+    for (float top : {offset, contentHeight * .5f, contentHeight - 284}) {
+        offset = top;
+        std::vector<unsigned char> original;
+        for (bool sliced : {false, true}) {
+            composeScroll(sliced);
+            runtime.update(window, 0, 1, 1);
+            runtime.requestFullPaint();
+            runtime.render(480, 300, 1, {0, 0, 0, 1});
+            glFinish();
+            std::vector<unsigned char> pixels(480 * 300 * 4);
+            glReadPixels(0, 0, 480, 300, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
+            if (!sliced) {
+                original = std::move(pixels);
+            } else if (pixels != original) {
+                std::cerr << "scroll viewport pixels changed at " << top << '\n';
+                ++failures;
+            }
         }
     }
     runtime.shutdown(); backend.reset();

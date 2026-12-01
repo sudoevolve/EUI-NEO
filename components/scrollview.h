@@ -65,6 +65,16 @@ public:
     }
     /** @brief 指定滚动内容测量缓存键；内容尺寸变化时更新此键。 */
     ScrollViewBuilder& contentKey(std::string value) { contentKey_ = std::move(value); return *this; }
+    /** @brief 提供已知的完整内容逻辑高度，跳过测量组合；负值或非有限值恢复自动测量。 */
+    ScrollViewBuilder& contentHeight(float value) {
+        contentHeight_ = std::isfinite(value) && value >= 0 ? value : -1.0f;
+        return *this;
+    }
+    /** @brief 滚动时重新组合视口内容；用于 Markdown 视口裁剪等依赖当前 offset 的内容。 */
+    ScrollViewBuilder& composeOnScrollOffsetChange(bool value = true) {
+        composeOnScroll_ = value;
+        return *this;
+    }
     /** @brief 配置状态变化的过渡；duration 使用秒。 */
     ScrollViewBuilder& transition(const core::Transition& value) { transition_ = value; return *this; }
     /** @brief 配置状态变化的过渡；duration 使用秒。 */
@@ -87,19 +97,21 @@ public:
 
     /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
-        MeasureCache* cache = contentKey_.empty() ? nullptr : &ui_.state<MeasureCache>(id_ + ".measure");
-        const float initialContentHeight = contentKey_.empty()
-            ? measureContentHeight(width_, height_)
-            : cachedContentHeight(*cache, width_, height_);
+        MeasureCache* cache = contentHeight_ >= 0 || contentKey_.empty() ? nullptr : &ui_.state<MeasureCache>(id_ + ".measure");
+        const auto measure = [&](float width) {
+            if (contentHeight_ >= 0) {
+                return std::max(height_, contentHeight_);
+            }
+            return cache ? cachedContentHeight(*cache, width, height_) : measureContentHeight(width, height_);
+        };
+        const float initialContentHeight = measure(width_);
         const bool scrollable = initialContentHeight > height_;
         const float scrollbarWidth = scrollbarWidth_ >= 0.0f ? scrollbarWidth_ : metrics_.control.scrollbar;
         const float scrollbarGap = scrollbarGap_ >= 0.0f ? scrollbarGap_ : metrics_.spacing.section;
         const float scrollWidth = scrollable ? scrollbarWidth : 0.0f;
         const float scrollGap = scrollable ? scrollbarGap : 0.0f;
         const float contentWidth = std::max(0.0f, width_ - scrollWidth - scrollGap);
-        const float contentHeight = scrollable
-            ? (contentKey_.empty() ? measureContentHeight(contentWidth, height_) : cachedContentHeight(*cache, contentWidth, height_))
-            : initialContentHeight;
+        const float contentHeight = scrollable ? measure(contentWidth) : initialContentHeight;
         const float maxOffset = std::max(0.0f, contentHeight - height_);
         const float currentOffset = std::clamp(offset_, 0.0f, maxOffset);
         const std::function<void(float)> onChange = onChange_;
@@ -109,6 +121,7 @@ public:
             .size(width_, height_)
             .zIndex(zIndex_)
             .clip()
+            .composeOnScrollOffsetChange(composeOnScroll_)
             .scrollState(id_, currentOffset, maxOffset, scrollStep)
             .onScrollOffsetChanged(onChange);
         if (hasX_) {
@@ -220,6 +233,8 @@ private:
     float width_ = 320.0f;
     float height_ = 220.0f;
     float offset_ = 0.0f;
+    float contentHeight_ = -1.0f;
+    bool composeOnScroll_ = false;
     float gap_ = 0.0f;
     float step_ = 0.0f;
     float scrollbarWidth_ = -1.0f;
