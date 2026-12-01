@@ -69,7 +69,9 @@ void polygon(std::vector<Vertex>& output, std::vector<Point> points, Viewport v)
         points = std::move(clipped);
     }
     const auto add = [&](Point p) {
-        output.push_back({static_cast<float>(p.x - v.x), static_cast<float>(p.y - v.y)});
+        // 裁剪交点的浮点舍入可能越过边界一个 ULP，转换前收敛到已裁剪的矩形。
+        output.push_back({static_cast<float>(std::clamp(p.x - v.x, 0.0, v.width)),
+                          static_cast<float>(std::clamp(p.y - v.y, 0.0, v.height))});
     };
     for (std::size_t i = 1; i + 1 < points.size(); ++i) {
         add(points[0]);

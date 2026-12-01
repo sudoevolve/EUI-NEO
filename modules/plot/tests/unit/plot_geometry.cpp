@@ -54,10 +54,15 @@ int main() {
             series.upper = std::vector<double>(missing.size(), 0.5);
             const auto vertices = tessellate(series, axes, viewport);
             require(!vertices.empty() && vertices.size() % 3 == 0, "empty geometry");
-            for (const auto& p : vertices)
+            for (const auto& p : vertices) {
+                if (p.x < 0 || p.y < 0 || p.x > 100 || p.y > 100) {
+                    std::cerr << "graph=" << static_cast<int>(kind) << " vertex=" << std::hexfloat
+                              << p.x << "," << p.y << std::defaultfloat << '\n';
+                }
                 require(std::isfinite(p.x) && std::isfinite(p.y) && p.x >= 0 && p.y >= 0 && p.x <= 100 &&
                             p.y <= 100,
                         "clipping");
+            }
         }
         Series crossing;
         crossing.data = Data({-10, 20}, {0, 0});
