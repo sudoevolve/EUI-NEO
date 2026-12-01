@@ -194,6 +194,13 @@ int main() {
                 left |= p.x == 0;
                 right |= p.x == 100;
             }
+            if (!left || !right) {
+                std::cerr << "pan=" << shift << " vertices=" << std::hexfloat;
+                for (auto p : vertices) {
+                    std::cerr << " " << p.x << "," << p.y;
+                }
+                std::cerr << std::defaultfloat << '\n';
+            }
             require(left && right, "edge disappeared while panning");
         }
         std::cout << "plot_geometry: passed\n";

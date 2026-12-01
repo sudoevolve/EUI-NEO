@@ -58,8 +58,15 @@ void polygon(std::vector<Vertex>& output, std::vector<Point> points, Viewport v)
             const double currentDistance = distance(current);
             if ((currentDistance >= 0) != (previousDistance >= 0)) {
                 const double t = previousDistance / (previousDistance - currentDistance);
-                clipped.push_back(
-                    {previous.x + (current.x - previous.x) * t, previous.y + (current.y - previous.y) * t});
+                Point intersection{previous.x + (current.x - previous.x) * t,
+                                   previous.y + (current.y - previous.y) * t};
+                // 交点所在边是已知约束，直接使用边界值，避免 FMA/编译器舍入造成裂隙。
+                if (side < 2) {
+                    intersection.x = side == 0 ? v.x : v.x + v.width;
+                } else {
+                    intersection.y = side == 2 ? v.y : v.y + v.height;
+                }
+                clipped.push_back(intersection);
             }
             if (currentDistance >= 0)
                 clipped.push_back(current);
