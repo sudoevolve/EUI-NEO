@@ -39,7 +39,11 @@ def check_ready(repo, tag):
                     run['head_branch'] == branch and run['event'] == 'push']
         if not matching or max(matching, key=lambda run: run['id'])['conclusion'] != 'success':
             raise RuntimeError(f'{workflow} has not passed for {tag} ({sha})')
-    release = gh_api(f'{base}/releases/tags/{tag}')
+    # GitHub 的按 tag 查询接口不返回草稿；认证后的 release 列表包含草稿。
+    releases = gh_api(f'{base}/releases?per_page=100')
+    release = next((item for item in releases if item['tag_name'] == tag), None)
+    if release is None:
+        raise RuntimeError(f'Release draft not found: {tag}')
     expected = {f'EUI-NEO-{tag}-{platform}-{arch}-{kind}.{extension}'
                 for platform, arch, extension in [('windows', 'x64', 'zip'),
                                                   ('linux', 'x64', 'tar.gz'),

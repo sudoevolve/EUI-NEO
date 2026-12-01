@@ -40,12 +40,12 @@ class ScheduledReleaseTests(unittest.TestCase):
             branch = 'main' if 'ci.yml' in path else self.tag
             return {'workflow_runs': [{'id': 10, 'head_sha': 'commit', 'head_branch': branch,
                                       'event': 'push', 'conclusion': 'success'}]}
-        if '/releases/tags/' in path:
-            return {'id': 42, 'draft': True, 'assets': [
+        if '/releases?' in path:
+            return [{'id': 42, 'tag_name': self.tag, 'draft': True, 'assets': [
                 {'name': f'EUI-NEO-{self.tag}-{platform}-{arch}-{kind}.{ext}', 'size': 100, 'state': 'uploaded'}
                 for platform, arch, ext in [('windows', 'x64', 'zip'), ('linux', 'x64', 'tar.gz'),
                                             ('macos', 'arm64', 'tar.gz')]
-                for kind in ['runtime', 'sdk']]}
+                for kind in ['runtime', 'sdk']]}]
         return {}
 
     def test_timezone(self):
@@ -75,11 +75,11 @@ class ScheduledReleaseTests(unittest.TestCase):
         for empty in [False, True]:
             def api(path, *args):
                 data = self.api(path, *args)
-                if '/releases/tags/' in path:
+                if '/releases?' in path:
                     if empty:
-                        data['assets'][0]['size'] = 0
+                        data[0]['assets'][0]['size'] = 0
                     else:
-                        data['assets'].pop()
+                        data[0]['assets'].pop()
                 return data
             with self.subTest(empty=empty), patch.object(publisher, 'gh_api', side_effect=api):
                 with self.assertRaises(RuntimeError):
