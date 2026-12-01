@@ -97,11 +97,13 @@ public:
     void set(const std::vector<std::string>& keys) { selected_ = {keys.begin(), keys.end()}; }
     /** @brief 仅保留仍出现在给定业务 key 集合中的选择。 */
     void retain(const std::vector<std::string>& keys) {
-        const std::unordered_set<std::string> valid(keys.begin(), keys.end());
-        for (auto it = selected_.begin(); it != selected_.end();) {
-            if (!valid.count(*it)) it = selected_.erase(it); else ++it;
+        if (selected_.empty()) {
+            return;
         }
+        const std::unordered_set<std::string> valid(keys.begin(), keys.end());
+        retainKnownKeys(valid);
     }
+
     /** @brief 根据可见业务 key 列表执行普通、切换或范围选择，不使用复用槽位标识业务行。 */
     void select(const std::vector<std::string>& visible, std::size_t index,
                 DataTableSelectionMode mode, bool toggle = false, bool extend = false) {
@@ -120,6 +122,16 @@ public:
         }
     }
 private:
+    friend class DataTableBuilder;
+    void retainKnownKeys(const std::unordered_set<std::string>& valid) {
+        for (auto it = selected_.begin(); it != selected_.end();) {
+            if (!valid.count(*it)) {
+                it = selected_.erase(it);
+            } else {
+                ++it;
+            }
+        }
+    }
     std::unordered_set<std::string> selected_;
     std::string anchor_;
 };
@@ -142,6 +154,7 @@ struct State {
     float offset = 0, available = -1;
     DataTableSelection selection;
     std::vector<std::string> sourceKeys, visibleKeys;
+    std::unordered_set<std::string> validSourceKeys;
     core::KeyModifiers pressModifiers;
     std::string focusedKey;
     bool keyed = false;
@@ -314,17 +327,21 @@ public:
         state.refresh(data_, revision_, filter_, numeric_);
         if (sourceChanged) {
             state.sourceKeys.clear();
+            state.validSourceKeys.clear();
             if (selectionEnabled && data_) for (std::size_t i = 0; i < data_->size(); ++i) state.sourceKeys.push_back(rowKey_ ? rowKey_(i) : std::to_string(i));
             state.keyed = static_cast<bool>(rowKey_);
             state.selectionEnabled = selectionEnabled;
-            if (selectionEnabled) state.selection.retain(state.sourceKeys);
+            if (selectionEnabled) {
+                state.validSourceKeys.insert(state.sourceKeys.begin(), state.sourceKeys.end());
+                state.selection.retainKnownKeys(state.validSourceKeys);
+            }
         }
         if (orderChanged) {
             state.visibleKeys.clear();
             if (selectionEnabled) for (const auto row : state.order) state.visibleKeys.push_back(state.sourceKeys[row]);
         }
         if (controlledSelection_ && selectionEnabled) {
-            state.selection.set(selected_); state.selection.retain(state.sourceKeys);
+            state.selection.set(selected_); state.selection.retainKnownKeys(state.validSourceKeys);
         }
         if (selectionEnabled && selectionMode_ == DataTableSelectionMode::Single && state.selection.size() > 1) {
             state.selection.set({state.selection.keys().front()});

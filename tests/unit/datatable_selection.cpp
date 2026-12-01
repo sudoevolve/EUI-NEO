@@ -57,6 +57,13 @@ int main() {
     ++revision; compose();
     require(!ui.state<table_detail::State>("items.tableState").selection.contains("one"), "removed source row stays selected internally");
     require(selected.get().empty(), "deleted row key was not removed from controlled signal");
+    selected.set({"two", "removed"});
+    compose();
+    require(selected.get() == std::vector<std::string>{"two"}, "controlled selection accepted a key outside the current source");
+    auto& tableState = ui.state<table_detail::State>("items.tableState");
+    tableState.offset = 42;
+    compose();
+    require(selected.get() == std::vector<std::string>{"two"}, "scroll composition changed valid controlled selection");
 
     ui.begin("short-table");
     dataTable(ui, "short").size(300, 40).columns({"Name"})
