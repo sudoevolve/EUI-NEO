@@ -1,6 +1,6 @@
 # 桌面表单、菜单与数据选择
 
-完整示例见 [`examples/desktop_settings.cpp`](../../examples/desktop_settings.cpp)，构建目标为 `desktop_settings`。它演示菜单栏、表格多选和设置对话框，展示各控件如何共用表单行。
+本指南介绍菜单栏、表格多选和设置对话框，以及控件如何共用表单行。
 
 ## 尺寸与布局
 

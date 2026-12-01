@@ -115,7 +115,7 @@
 | `radio` | 单选项 | `selected`、`bind`、`text`、`onChange` | 页面持有选中项 | 本文、gallery |
 | `toggleSwitch` | 开关 | `checked`、`bind`、`text`、`onChange` | 页面持有 `checked` | 本文、gallery |
 | `progress` | 只读进度 | `value`、`theme`、`transition` | 页面持有 `value` | 本文、gallery |
-| `slider` | 连续或离散数值选择 | `value`、`bind`、`range`、`step`、`onChange` | 页面持有业务值 | 本文、gallery、desktop_settings |
+| `slider` | 连续或离散数值选择 | `value`、`bind`、`range`、`step`、`onChange` | 页面持有业务值 | 本文、gallery |
 | `input` | 文本输入 | `value`、`bind`、`placeholder`、`multiline`、`password`、`onChange` | 页面持有文本，组件交互态走 `ui.state` | 本文、gallery |
 | `segmented` | 分段选择 | `items`、`selected`、`bind`、`onChange` | 页面持有 index | 本文、gallery |
 | `stepper` | 数字步进 | `value`、`bind`、`step`、`min/max`、`base`、`onChange` | 页面持有数值 | 本文、gallery |
@@ -128,9 +128,9 @@
 | `datePicker` | 日期选择 | `open`、`date`、`screen`、`onChange`、`onOpenChange` | 页面持有 open/date，组件 draft 走 `ui.state` | 本文、gallery |
 | `timePicker` | 时间选择 | `open`、`time`、`minuteStep`、`screen`、`onChange`、`onOpenChange` | 页面持有 open/time，组件 draft 走 `ui.state` | 本文、gallery |
 | `colorPicker` | 颜色选择 | `open`、`value`、`colors`、`screen`、`onChange`、`onOpenChange` | 页面持有 open/value，组件 draft 走 `ui.state` | 本文、gallery |
-| `dataTable` | 类型化虚拟表格与行选择 | `columns`、`data`、`filter`、`sort`、`columnWidths`、`rowKey`、`selectionMode`、`bindSelection` | 页面持有数据；已启用的选择可内部保存或受控绑定 | 本文、data_tools_viewer、desktop_settings |
-| `form` | 表单行布局 | `width`、`labelWidth`、`controlHeight`、`row`、`fullRow`、`actions` | 控件业务值由页面持有 | [桌面指南](desktop-ui.md)、desktop_settings |
-| `menuBar` | 客户区菜单栏 | `screen`、`menus`、`height`、`onSelect` | 组件保存展开路径，页面执行菜单动作 | [桌面指南](desktop-ui.md)、desktop_settings |
+| `dataTable` | 类型化虚拟表格与行选择 | `columns`、`data`、`filter`、`sort`、`columnWidths`、`rowKey`、`selectionMode`、`bindSelection` | 页面持有数据；已启用的选择可内部保存或受控绑定 | 本文、data_tools_viewer |
+| `form` | 表单行布局 | `width`、`labelWidth`、`controlHeight`、`row`、`fullRow`、`actions` | 控件业务值由页面持有 | [桌面指南](desktop-ui.md) |
+| `menuBar` | 客户区菜单栏 | `screen`、`menus`、`height`、`onSelect` | 组件保存展开路径，页面执行菜单动作 | [桌面指南](desktop-ui.md) |
 | `dialog` | 模态确认 | `open`、`screen`、`title`、`message`、`onOpenChange`、回调 | 页面持有 open | 本文、gallery |
 | `sidebar` | 抽屉容器 | `open`、`size`、`drawerWidth`、`title`、`onOpenChange`、`content` | 页面持有 open，内部内容由页面声明 | 本文、gallery |
 | `toast` | 临时反馈 | `visible`、`screen`、`title`、`message`、`duration` | 页面持有 visible | 本文、gallery |
@@ -145,7 +145,7 @@
 | `card` | 主题卡片容器 | `size`、`padding`、`theme`、`style`、`content` | 无业务状态，内部只声明背景和内容 Stack | 本文、layout_regression_viewer |
 | `layoutDebugOverlay` | 布局边界调试覆盖层 | `width`、`height`、`inset`、`label` | 无业务状态，手动传入被观察区域尺寸 | 本文、layout_regression_viewer |
 | `text` | 主题文本包装 | `text`、`fontSize`、`theme`、`style` | 无业务状态 | 本文、demo |
-| `label` | 垂直居中的主题文本 | `text`、`size`、`fontSize`、`theme` | 无业务状态 | [桌面指南](desktop-ui.md)、desktop_settings |
+| `label` | 垂直居中的主题文本 | `text`、`size`、`fontSize`、`theme` | 无业务状态 | [桌面指南](desktop-ui.md) |
 | `image` | 主题图片包装 | `source`、`cover`、`contain`、`theme`、`style` | 资源缓存归 Runtime | 本文 |
 | `theme` | 主题 token 和视觉辅助 | `light/dark`、`pageVisuals`、`fieldVisuals` | 无业务状态 | 本文、gallery |
 | `workshop::neumorphicButton` | 拟态按钮 | `size`、`text`、`theme`、`transition`、`onClick` | 视觉按压态走 `ui.state`，页面处理业务回调 | 本文、gallery More |
