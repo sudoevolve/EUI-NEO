@@ -47,6 +47,56 @@ int main(int argc, char**) {
         core::dsl::polygonContains(stroke, 150, 0, 1, {0, 0, 300, 100})) return 8;
     const auto bounds = core::dsl::polygonVisualRect({0, 0, 300, 100}, 8);
     if (bounds.x != -6 || bounds.width != 312) return 9;
+    ui.begin("legacy-range");
+    lineChart(ui, "range")
+        .size(400, 300)
+        .values({-1, 0, 1})
+        .range(-1, 1)
+        .labels({"Negative", "Zero", "Positive"})
+        .build();
+    ui.end();
+    ui.layout(400, 300);
+    const auto pointY = [&](int index) {
+        const auto* point = ui.find("range.point." + std::to_string(index));
+        return point->frame.y + point->frame.height * .5f;
+    };
+    if (std::fabs(pointY(0) - 258) > .01f || std::fabs(pointY(1) - 164) > .01f ||
+        std::fabs(pointY(2) - 70) > .01f) {
+        std::cerr << "legacy lineChart ignored signed range\n";
+        return 10;
+    }
+    std::vector<float> dense(120, .5f);
+    std::vector<std::string> names;
+    for (int i = 0; i < 120; ++i) {
+        names.push_back("Sample " + std::to_string(i));
+    }
+    for (float width : {180.f, 500.f, 1000.f}) {
+        ui.begin("dense-labels");
+        lineChart(ui, "dense")
+            .size(width, 300)
+            .values(dense)
+            .labels(names)
+            .build();
+        ui.end();
+        ui.layout(width, 300);
+        float previousRight = -1;
+        int labelCount = 0;
+        for (int i = 0; i < 120; ++i) {
+            const auto* label = ui.find("dense.label." + std::to_string(i));
+            if (!label) {
+                continue;
+            }
+            if (label->frame.x < previousRight || label->frame.x + label->frame.width > width - 27) {
+                std::cerr << "lineChart axis labels overlap or escape bounds\n";
+                return 11;
+            }
+            previousRight = label->frame.x + label->frame.width;
+            ++labelCount;
+        }
+        if (!ui.find("dense.label.0") || (width >= 500 && !ui.find("dense.label.119")) || labelCount >= 40) {
+            return 12;
+        }
+    }
     // 仅显式传参时执行计时；常规 CTest 只验证行为与复杂度边界。
     if (argc > 1) {
         source->resize(5000);

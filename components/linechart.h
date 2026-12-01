@@ -153,7 +153,7 @@ public:
     /** @brief 固定折线显示值域；用于避免实时数据变化时纵轴反复缩放。 */
     LineChartBuilder& range(float minimum, float maximum) { minimum_ = minimum; maximum_ = maximum; return *this; }
     /** @brief 设置与数据项对应的显示标签。 */
-    LineChartBuilder& labels(std::vector<std::string> value) { labels_ = std::move(value); return *this; }
+    LineChartBuilder& labels(std::vector<std::string> value) { labels_ = std::move(value); hasLabels_ = true; return *this; }
     /** @brief 应用组件的样式值；不转移业务状态所有权。 */
     LineChartBuilder& style(const LineChartStyle& value) { style_ = value; return *this; }
     /** @brief 应用组件的样式值；不转移业务状态所有权。 */
@@ -283,14 +283,32 @@ public:
                         .animate(core::AnimProperty::Color)
                         .build();
 
-                    tooltips.push_back({pointId, dataLabel(index) + "  " + percent(valueAt(values_, index)), point.x, point.y});
+                    tooltips.push_back({pointId, dataLabel(index) + "  " + valueLabel(valueAt(values_, index)), point.x, point.y});
                 }
 
-                const float labelWidth = std::max(28.0f, std::min(42.0f, count > 1 ? stepX : plotWidth));
+                struct AxisLabel {
+                    int index;
+                    std::string text;
+                    float x, width;
+                };
+                std::vector<AxisLabel> labels;
                 for (int index = 0; index < count; ++index) {
                     const core::Vec2 point = displayPoints[static_cast<std::size_t>(index)];
-                    const float labelX = std::clamp(point.x - labelWidth * 0.5f, 0.0f, std::max(0.0f, width_ - labelWidth));
-                    label(id_ + ".label." + std::to_string(index), dataLabel(index), labelX, height_ - 34.0f, labelWidth);
+                    auto text = dataLabel(index);
+                    const float measured = core::TextPrimitive::measureTextWidth(text, {}, metrics.typography.label);
+                    const float labelWidth = std::min(plotWidth, std::max(28.0f, measured + 8));
+                    const float labelX = std::clamp(point.x - labelWidth * .5f, plotX, plotX + plotWidth - labelWidth);
+                    labels.push_back({index, std::move(text), labelX, labelWidth});
+                }
+                float previousRight = -std::numeric_limits<float>::infinity();
+                for (const auto& item : labels) {
+                    const bool endpoint = item.index == 0 || item.index == count - 1;
+                    if (item.x < previousRight + 8 ||
+                        (!endpoint && item.x + item.width + 8 > labels.back().x)) {
+                        continue;
+                    }
+                    label(id_ + ".label." + std::to_string(item.index), item.text, item.x, height_ - 34.0f, item.width);
+                    previousRight = item.x + item.width;
                 }
 
                 for (const TooltipItem& item : tooltips) {
@@ -397,13 +415,16 @@ private:
         anim.animating = moving;
     }
 
-    static core::Vec2 pointAt(const std::vector<float>& values,
+    core::Vec2 pointAt(const std::vector<float>& values,
                               int index,
                               float plotX,
                               float bottomY,
                               float plotHeight,
-                              float stepX) {
-        const float value = std::clamp(valueAt(values, index), 0.0f, 1.0f);
+                              float stepX) const {
+        const bool validRange = std::isfinite(minimum_) && std::isfinite(maximum_) && maximum_ > minimum_;
+        const double minimum = validRange ? minimum_ : 0;
+        const double maximum = validRange ? maximum_ : 1;
+        const float value = static_cast<float>(std::clamp((valueAt(values, index) - minimum) / (maximum - minimum), 0.0, 1.0));
         return {
             plotX + static_cast<float>(index) * stepX,
             bottomY - value * plotHeight
@@ -501,6 +522,8 @@ private:
             .y(y)
             .size(width, tokens_.metrics.control.indicator)
             .text(value)
+            .maxLines(1)
+            .overflow(core::overflow::Ellipsis)
             .fontSize(tokens_.metrics.typography.label)
             .lineHeight(tokens_.metrics.typography.label + tokens_.metrics.typography.lineGap)
             .color(style_.label)
@@ -509,7 +532,7 @@ private:
     }
 
     std::string dataLabel(int index) const {
-        if (index >= 0 && index < static_cast<int>(labels_.size())) {
+        if ((hasLabels_ || values_.size() == 6) && index >= 0 && index < static_cast<int>(labels_.size())) {
             return labels_[index];
         }
         return "P" + std::to_string(index + 1);
@@ -517,6 +540,22 @@ private:
 
     static std::string percent(float value) {
         return std::to_string(static_cast<int>(std::clamp(value, 0.0f, 1.0f) * 100.0f + 0.5f)) + "%";
+    }
+
+    std::string valueLabel(float value) const {
+        if (minimum_ == 0 && maximum_ == 1) {
+            return percent(value);
+        }
+        auto result = std::to_string(value);
+        if (result.find('.') != std::string::npos) {
+            while (result.back() == '0') {
+                result.pop_back();
+            }
+            if (result.back() == '.') {
+                result.pop_back();
+            }
+        }
+        return result;
     }
 
     TooltipStyle tooltipStyle() const {
@@ -536,6 +575,7 @@ private:
     std::size_t first_ = 0, last_ = std::numeric_limits<std::size_t>::max();
     float minimum_ = 0, maximum_ = 1;
     bool realtime_ = false;
+    bool hasLabels_ = false;
     std::vector<std::string> labels_ = {"Jan", "Feb", "Mar", "Apr", "May", "Jun"};
     LineChartStyle style_;
     theme::ThemeColorTokens tokens_ = theme::dark();

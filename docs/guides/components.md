@@ -1015,7 +1015,9 @@ components::lineChart(ui, "usage.line")
     .build();
 ```
 
-支持 `size`、`title`、`values`、`labels`、`style`、`theme`、`transition`。线型用 `.style(components::LineStyle::Linear / Curve / Step)` 设置；折线段会生成 capsule polygon，并走 polygon shader 边缘抗锯齿；点是单层交互圆，hover 时显示对应 label 和百分比。
+支持 `size`、`title`、`values`、`labels`、`range`、`style`、`theme`、`transition`。普通展示和实时模式均应用 `range(min, max)`，默认 `[0, 1]`。横轴根据文字实测宽度保留可容纳的标签，优先保留首尾；省略标签不减少数据点。未指定标签时，六点示例沿用 Jan–Jun，其他数量使用采样序号。
+
+线型用 `.style(components::LineStyle::Linear / Curve / Step)` 设置；折线段会生成 capsule polygon，并走 polygon shader 边缘抗锯齿；点是单层交互圆。默认值域的 Tooltip 显示百分比，自定义值域显示原始数值。
 
 ### barChart
 
