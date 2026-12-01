@@ -28,6 +28,9 @@ int starts = 0;
 int shutdowns = 0;
 int composes = 0;
 bool startBeforeFirstCompose = false;
+bool focusProbe = false;
+bool requestEditorFocus = false;
+bool focusedOverlay = false;
 
 bool require(bool condition, const char* message) {
     if (!condition)
@@ -49,6 +52,30 @@ void compose(eui::Ui& ui, const eui::Screen&) {
     ++composes;
     startBeforeFirstCompose = starts == 1;
     ui.text("lifecycle.probe").text("ready").build();
+    if (focusProbe) {
+        if (requestEditorFocus) {
+            ui.requestFocus("editor.hit");
+            requestEditorFocus = false;
+        }
+        components::input(ui, "editor")
+            .position(0, 100)
+            .size(200, 40)
+            .build();
+        ui.rect("focus.request")
+            .position(0, 40)
+            .size(200, 40)
+            .onClick([] {
+                requestEditorFocus = true;
+            })
+            .build();
+        focusedOverlay = ui.isFocused("editor.hit");
+        if (focusedOverlay) {
+            ui.rect("focus.overlay")
+                .position(0, 160)
+                .size(200, 40)
+                .build();
+        }
+    }
 }
 } // namespace app
 
@@ -83,6 +110,20 @@ int main() {
             if (!require(starts == 1 && composes == 0, "onStart did not run once before first compose") ||
                 !require(app::update(window, 0, 320, 240, 1, 1, false), "initial app update") ||
                 !require(composes == 1 && startBeforeFirstCompose, "first compose preceded onStart")) {
+                result = 1;
+            }
+            focusProbe = true;
+            app::update(window, 0, 320, 240, 1, 1, true);
+            core::queuePointerButton(window, 20, 60, core::PointerButton::Left, core::PointerAction::Press, {});
+            core::queuePointerButton(window, 20, 60, core::PointerButton::Left, core::PointerAction::Release, {});
+            app::update(window, .016f, 320, 240, 1, 1, false);
+            app::update(window, .016f, 320, 240, 1, 1, false);
+            if (!require(focusedOverlay, "focus-dependent overlay waited for another input event")) {
+                result = 1;
+            }
+            const auto stableComposes = composes;
+            app::update(window, .016f, 320, 240, 1, 1, false);
+            if (!require(composes == stableComposes, "focus-dependent composition did not settle")) {
                 result = 1;
             }
             app::shutdown();

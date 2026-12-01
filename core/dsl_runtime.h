@@ -286,6 +286,7 @@ private:
     bool paintRequested_ = true;
     bool animating_ = false;
     bool composeRequested_ = false;
+    bool focusComposePending_ = false;
     bool fullPaintRequested_ = true;
     bool wantsHandCursor_ = false;
     bool fullTreeUpdateRequested_ = true;

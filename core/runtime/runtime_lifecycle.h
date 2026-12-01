@@ -13,6 +13,7 @@ inline bool Runtime::initialize(core::window::Handle window) {
 
 template <typename ComposeFn>
 inline void Runtime::compose(const std::string& pageId, float logicalWidth, float logicalHeight, ComposeFn&& composeFn) {
+    focusComposePending_ = false;
     const std::vector<runtime::ElementSnapshot> previousStructure = elementStructure_;
     const Screen screen{logicalWidth, logicalHeight};
     ui_.begin(pageId);
@@ -30,6 +31,8 @@ inline void Runtime::compose(const std::string& pageId, float logicalWidth, floa
         if (std::find(order.begin(), order.end(), request) != order.end()) setFocusedId(request);
     }
     if (focusedId_ != composedFocus) {
+        // 焦点依赖的内容在本次 compose 中仍看到旧焦点；保留下一轮组合请求，直到实际执行。
+        focusComposePending_ = true;
         ui_.end();
         ui_.layout(screen);
     }
@@ -103,7 +106,7 @@ inline bool Runtime::update(core::window::Handle window, float deltaSeconds, flo
         scrollEvent = {};
     }
     animating_ = false;
-    composeRequested_ = false;
+    composeRequested_ = focusComposePending_;
     wantsHandCursor_ = false;
     if (pruneInstancesRequested_) {
         instances_.markInstancesUnseen();
@@ -179,7 +182,7 @@ inline bool Runtime::update(core::window::Handle window, float deltaSeconds, flo
 }
 
 inline bool Runtime::isAnimating() const {
-    return animating_;
+    return animating_ || focusComposePending_;
 }
 
 inline bool Runtime::composeRequested() const {
@@ -313,6 +316,7 @@ inline void Runtime::render(int windowWidth, int windowHeight, float dpiScale) {
 
 inline void Runtime::shutdown(bool releaseCachedImageTextures) {
     focusScopes_.clear();
+    focusComposePending_ = false;
     focusVisible_ = false;
     ui_.setFocusVisible(false);
     releaseGraphicsResources(releaseCachedImageTextures);
