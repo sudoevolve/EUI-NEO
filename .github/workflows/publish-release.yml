@@ -1,0 +1,28 @@
+name: publish scheduled release
+
+on:
+  schedule:
+    # Start an hour early and wait on the runner; the second trigger is a fallback.
+    # 2026-12-02 02:04 Asia/Shanghai = 2026-12-01 18:04 UTC.
+    - cron: "4 17,18 1 12 *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: scheduled-release-publisher
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 85
+    steps:
+      - uses: actions/checkout@v5
+      - name: wait for release time and publish verified draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: python scripts/publish_release.py --wait

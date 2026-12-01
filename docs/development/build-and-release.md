@@ -422,6 +422,13 @@ chore(deps): trim bundled third-party sources
 ## Release 约定
 
 - 推送 `v*` tag 会触发 `.github/workflows/release.yml`。
+- 构建开始前创建草稿，三平台附件上传完成后统一公开；发布构建包含 plot 模块。
+- 定时发布由 `.github/release-plan.json` 记录 tag 和带时区时间。命中的 tag 只构建、上传草稿，
+  `publish-release.yml` 提前启动并等待目标时间，再检查同一提交的 main CI、tag 构建和六个完整附件。
+  检查未通过时保留草稿。GitHub 定时触发可能延迟，提前一小时启动可减少影响，流程保证不提前公开。
+- 调整定时计划时同步修改 `publish-release.yml` 的 UTC cron；`workflow_dispatch` 可手动启动等待任务，
+  仅接受目标时间前 75 分钟到后 6 小时的窗口。`python scripts/publish_release.py --check`
+  配合 `GH_REPO` 可只检查就绪状态，不发布。
 - macOS 单独重打包可运行 `gh workflow run release.yml --ref main -f tag=vX.Y.Z`；手动入口只构建指定标签的 macOS 包，保留 Windows/Linux 附件。macOS 构建并发为 2，Windows/Linux 为 4。
 - CI 构建 Windows、Linux、macOS 运行包和 SDK 包。
 - 运行包读取 CMake 生成的 `eui-runtime-apps.txt`，仅打包本次启用的核心示例、应用和模块示例。模块示例须调用 `eui_neo_configure_bundled_app()`，无需在 release.yml 重复维护目标名单。

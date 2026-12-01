@@ -31,6 +31,9 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      - name: release scheduling tests
+        run: python3 -B -m unittest discover -s scripts/tests -v
+
       - name: install dependencies
         run: |
           sudo apt-get update
@@ -58,6 +61,7 @@ jobs:
           -DEUI_BUILD_USER_APPS=OFF
           -DEUI_BUILD_TEST_FIXTURES=ON
           -DEUI_ENABLE_INSTALL=ON
+          -DEUI_ENABLE_PLOT=ON
           -DEUI_WINDOW_BACKEND=${{ matrix.window }}
           -DEUI_RENDER_BACKEND=${{ matrix.render }}
           -DGLFW_BUILD_WAYLAND=OFF

@@ -7,6 +7,7 @@
 .DS_Store
 /docs/releases/*
 !/docs/releases/v0.6.6.md
+!/docs/releases/v0.6.7.md
 /tmp/
 /temp/
 /.github/skills/
