@@ -664,6 +664,7 @@ if(EUI_BUILD_USER_APPS)
         target_include_directories(${app_name} PRIVATE "${app_dir}")
         eui_neo_configure_named_app(${app_name})
         eui_neo_copy_app_assets(${app_name} "${app_dir}/assets")
+        include("${app_dir}/cmake/Configure.cmake" OPTIONAL)
     endforeach()
 endif()
 

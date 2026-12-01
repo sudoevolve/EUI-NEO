@@ -67,6 +67,8 @@ cmake --build build-vk --target gallery --parallel
 - `eui_neo_configure_app(target)`：加入所选后端 app main、链接 `eui::neo`、配置平台可执行文件选项并复制 `assets/`。
 - `eui_neo_copy_assets(target)`：只复制 EUI-NEO 自带运行资源。
 
+多页面应用可在自己的 `cmake/Configure.cmake` 中补充模块链接或资源生成步骤；顶层发现并创建应用 target 后加载该脚本，`app_name` 和 `app_dir` 指向当前应用。
+
 安装包方式额外导出 `EuiNeoConfig.cmake` 和 `EuiNeoTargets.cmake`。安装后外部项目使用：
 
 ```cmake

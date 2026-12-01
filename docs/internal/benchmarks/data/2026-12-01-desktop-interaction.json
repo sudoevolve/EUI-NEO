@@ -1,0 +1,122 @@
+{
+  "environment": "Windows / Intel Arc Graphics / GLFW OpenGL / MSVC Release / 1600x1000",
+  "method": "Actual Evolution app composition and layout, followed by Runtime update/render/glFinish; six table offsets advance by 84 logical units, controlled selection contains sensor-record-1. Diagnostic samples, not percentile measurements.",
+  "before": [
+    {
+      "stage": "table_cold",
+      "compose_ms": 178.767,
+      "render_ms": 162.184
+    },
+    {
+      "stage": "table_warm",
+      "compose_ms": 52.3892,
+      "render_ms": 2.2548
+    },
+    {
+      "stage": "table_scroll",
+      "compose_ms": 61.3137,
+      "render_ms": 4.6968
+    },
+    {
+      "stage": "table_scroll",
+      "compose_ms": 60.94,
+      "render_ms": 3.5892
+    },
+    {
+      "stage": "table_scroll",
+      "compose_ms": 62.3512,
+      "render_ms": 4.5036
+    },
+    {
+      "stage": "table_scroll",
+      "compose_ms": 61.9219,
+      "render_ms": 4.3281
+    },
+    {
+      "stage": "table_scroll",
+      "compose_ms": 50.0509,
+      "render_ms": 3.2874
+    },
+    {
+      "stage": "table_scroll",
+      "compose_ms": 52.1897,
+      "render_ms": 3.5176
+    },
+    {
+      "stage": "input_cold",
+      "compose_ms": 29.4797,
+      "render_ms": 14.3397
+    },
+    {
+      "stage": "keyboard_request",
+      "compose_ms": 1.3395,
+      "render_ms": 2.6507
+    },
+    {
+      "stage": "keyboard_followup",
+      "compose_ms": 2.8991,
+      "render_ms": 5.3088
+    }
+  ],
+  "after": [
+    {
+      "stage": "table_cold",
+      "compose_ms": 119.804,
+      "render_ms": 27.0026
+    },
+    {
+      "stage": "table_warm",
+      "compose_ms": 0.8258,
+      "render_ms": 1.5269
+    },
+    {
+      "stage": "table_scroll",
+      "compose_ms": 0.9174,
+      "render_ms": 3.4981
+    },
+    {
+      "stage": "table_scroll",
+      "compose_ms": 0.6649,
+      "render_ms": 3.8436
+    },
+    {
+      "stage": "table_scroll",
+      "compose_ms": 1.0647,
+      "render_ms": 3.2863
+    },
+    {
+      "stage": "table_scroll",
+      "compose_ms": 1.2942,
+      "render_ms": 3.2287
+    },
+    {
+      "stage": "table_scroll",
+      "compose_ms": 1.7429,
+      "render_ms": 4.0503
+    },
+    {
+      "stage": "table_scroll",
+      "compose_ms": 2.1225,
+      "render_ms": 5.2946
+    },
+    {
+      "stage": "input_cold",
+      "compose_ms": 40.0741,
+      "render_ms": 14.3913
+    },
+    {
+      "stage": "keyboard_request",
+      "compose_ms": 0.6481,
+      "render_ms": 2.1317
+    },
+    {
+      "stage": "keyboard_followup",
+      "compose_ms": 3.0582,
+      "render_ms": 5.3712
+    }
+  ],
+  "keyboard_application_runner": {
+    "visible_without_additional_input": true,
+    "update_ms": 5.5955
+  }
+}
