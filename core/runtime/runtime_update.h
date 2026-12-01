@@ -776,7 +776,7 @@ inline void Runtime::updateRect(
 
     const bool interactive = element.interactive && !element.disabled;
     const bool stateColorsVisible = element.hasStateColors &&
-        (!closeEnough(element.color, element.hoverColor) || !closeEnough(element.color, element.pressedColor));
+        (!closeEnough(element.color, interactionHoverColor(element)) || !closeEnough(element.color, interactionPressedColor(element)));
     const float hoverSpeed = element.smoothStateColors ? 12.0f : 0.0f;
     const float pressSpeed = element.smoothStateColors ? 20.0f : 0.0f;
     const bool hoverChanged = instance.hoverBlend.update(interactive && stateColorsVisible && instance.interaction.hover ? 1.0f : 0.0f,
@@ -787,8 +787,8 @@ inline void Runtime::updateRect(
                                                          deltaSeconds);
     const float hover = instance.hoverBlend.value();
     const float press = instance.pressBlend.value();
-    const Color hoverColor = stateColorsVisible ? mixColor(element.color, element.hoverColor, hover) : element.color;
-    const Color currentColor = stateColorsVisible ? mixColor(hoverColor, element.pressedColor, press) : element.color;
+    const Color hoverColor = stateColorsVisible ? mixColor(element.color, interactionHoverColor(element), hover) : element.color;
+    const Color currentColor = stateColorsVisible ? mixColor(hoverColor, interactionPressedColor(element), press) : element.color;
     const bool gradientChanged = !sameGradient(instance.gradient, element.gradient);
     if (gradientChanged) {
         instance.gradient = element.gradient;
@@ -846,7 +846,7 @@ inline void Runtime::updatePolygon(
 
     const bool interactive = element.interactive && !element.disabled;
     const bool stateColorsVisible = element.hasStateColors &&
-        (!closeEnough(element.color, element.hoverColor) || !closeEnough(element.color, element.pressedColor));
+        (!closeEnough(element.color, interactionHoverColor(element)) || !closeEnough(element.color, interactionPressedColor(element)));
     const float hoverSpeed = element.smoothStateColors ? 12.0f : 0.0f;
     const float pressSpeed = element.smoothStateColors ? 20.0f : 0.0f;
     const bool hoverChanged = instance.hoverBlend.update(interactive && stateColorsVisible && instance.interaction.hover ? 1.0f : 0.0f,
@@ -857,8 +857,8 @@ inline void Runtime::updatePolygon(
                                                          deltaSeconds);
     const float hover = instance.hoverBlend.value();
     const float press = instance.pressBlend.value();
-    const Color hoverColor = stateColorsVisible ? mixColor(element.color, element.hoverColor, hover) : element.color;
-    const Color currentColor = stateColorsVisible ? mixColor(hoverColor, element.pressedColor, press) : element.color;
+    const Color hoverColor = stateColorsVisible ? mixColor(element.color, interactionHoverColor(element), hover) : element.color;
+    const Color currentColor = stateColorsVisible ? mixColor(hoverColor, interactionPressedColor(element), press) : element.color;
     const bool pointsChanged = !samePoints(instance.points, element.polygonPoints);
     const bool strokeChanged = instance.strokeWidth != element.strokeWidth;
     instance.strokeWidth = element.strokeWidth;

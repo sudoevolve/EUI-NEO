@@ -293,6 +293,10 @@ struct Element {
     Color pressedColor = {1.0f, 1.0f, 1.0f, 1.0f};
     /** @brief 是否提供正常、悬停和按下颜色。 */
     bool hasStateColors = false;
+    /** @brief 未显式提供悬停色时，随普通填充色更新。 */
+    bool inheritHoverColor = false;
+    /** @brief 未显式提供按下色时，沿用悬停色或普通填充色。 */
+    bool inheritPressedColor = false;
     /** @brief 是否对状态颜色进行平滑过渡。 */
     bool smoothStateColors = true;
     /** @brief 绑定点击回调；回调被保存，在 Runtime 派发时调用。 */
@@ -1342,14 +1346,22 @@ public:
 
     /** @brief 设置悬停状态的填充颜色。 */
     Derived& hoverColor(const Color& value) {
+        if (!this->element_->hasStateColors) {
+            this->element_->inheritPressedColor = true;
+        }
         this->element_->hoverColor = value;
+        this->element_->inheritHoverColor = false;
         this->element_->hasStateColors = true;
         return this->self();
     }
 
     /** @brief 设置按下状态的填充颜色。 */
     Derived& pressedColor(const Color& value) {
+        if (!this->element_->hasStateColors) {
+            this->element_->inheritHoverColor = true;
+        }
         this->element_->pressedColor = value;
+        this->element_->inheritPressedColor = false;
         this->element_->hasStateColors = true;
         return this->self();
     }
@@ -1359,6 +1371,8 @@ public:
         this->element_->color = normal;
         this->element_->hoverColor = hover;
         this->element_->pressedColor = pressed;
+        this->element_->inheritHoverColor = false;
+        this->element_->inheritPressedColor = false;
         this->element_->hasStateColors = true;
         this->element_->interactive = true;
         this->element_->cursor = CursorShape::Hand;

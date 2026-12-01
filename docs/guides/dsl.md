@@ -324,6 +324,8 @@ Rect 支持：
 
 `.states(normal, hover, pressed)` 是 Rect 专用的 hover / pressed 视觉状态，会开启交互并由 Runtime 维护 blend。
 
+单独设置 `.hoverColor(...)` 时，未指定的按下色沿用悬停色；单独设置 `.pressedColor(...)` 时，未指定的悬停色沿用普通填充色。回退颜色随最终 `.color(...)` 更新，与调用顺序无关。需要三态分别配色时使用 `.states(...)`。
+
 `.shadow(...)` 绘制圆角外阴影，会扩大元素的 visual dirty rect。`.insetShadow(...)` 绘制裁剪在圆角内部的内阴影，不扩大 visual rect，适合拟态按压、内凹面板、输入框内侧暗边等效果。两者都是单阴影字段；需要多重阴影时，叠多个透明 `rect` 图层，每层使用稳定 id。
 
 ## Text DSL
