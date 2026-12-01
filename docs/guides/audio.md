@@ -55,7 +55,7 @@ const float t = static_cast<float>(player.positionSeconds());
 const float intro = smoothStep(0.0f, 0.6f, t);
 ```
 
-如果需要卡点，先分析配乐并把拍点时间映射到动画 cue。`apps/promo` 示例从开始按钮启动音频，所有分镜时间都读取播放器游标。
+如果需要卡点，先分析配乐并把拍点时间映射到动画 cue；动画时间以播放器游标为准。
 
 ## 错误处理与释放
 

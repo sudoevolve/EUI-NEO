@@ -622,17 +622,6 @@ function(eui_neo_configure_named_app target_name)
                 SOURCE "assets/shaders/shadertoy/demo.frag"
                 OUTPUT "${gallery_shadertoy_spirv}")
         endif()
-    elseif(target_name STREQUAL "promo")
-        set(promo_shadertoy_spirv
-            "${EUI_APP_RUNTIME_DIR}/${EUI_SHADERTOY_RUNTIME_ASSET_DIR}/promo_demo.frag.spv")
-        target_compile_definitions(${target_name} PRIVATE
-            EUI_SHADERTOY_DEMO_SOURCE="${EUI_SHADERTOY_RUNTIME_ASSET_DIR}/demo.frag"
-            EUI_SHADERTOY_DEMO_SPIRV="${EUI_SHADERTOY_RUNTIME_ASSET_DIR}/promo_demo.frag.spv")
-        if(EUI_RESOLVED_RENDER_BACKEND STREQUAL "vulkan")
-            eui_compile_shadertoy(${target_name}
-                SOURCE "assets/shaders/shadertoy/demo.frag"
-                OUTPUT "${promo_shadertoy_spirv}")
-        endif()
     elseif(target_name STREQUAL "vcd_viewer")
         target_link_libraries(${target_name} PRIVATE ZLIB::ZLIB)
     endif()
