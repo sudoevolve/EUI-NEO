@@ -6,6 +6,7 @@
 /build-check
 .DS_Store
 /docs/releases/*
+!/docs/releases/v0.6.6.md
 /tmp/
 /temp/
 /.github/skills/

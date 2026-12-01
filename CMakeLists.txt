@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.14)
-project(EUI-NEO VERSION 0.6.5)
+project(EUI-NEO VERSION 0.6.6)
 
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
