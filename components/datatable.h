@@ -331,6 +331,7 @@ public:
                     header.build();
                     ui_.text(prefix + ".label").x(x + 8).size(std::max(0.0f, widths[column] - 16), headerHeight)
                         .text(columns_[column] + (state.sort == static_cast<int>(column) ? (state.descending ? " v" : " ^") : ""))
+                        .maxLines(1).overflow(core::overflow::Ellipsis)
                         .fontSize(metrics_.typography.label).color(style_.text).verticalAlign(core::VerticalAlign::Center).build();
                     x += widths[column];
                     if (resizable_ && column + 1 < count) {
@@ -429,6 +430,7 @@ public:
                             const auto& value = table_detail::State::cell(*source, row, static_cast<int>(col));
                             ui.text(slot + ".cell." + std::to_string(col)).x(x + 8).size(std::max(0.0f, widths[col] - 16), h)
                                 .text(value).accessible(core::AccessibleRole::Cell, value).fontSize(metrics.typography.label)
+                                .maxLines(1).overflow(core::overflow::Ellipsis)
                                 .color(col ? style.mutedText : style.text).verticalAlign(core::VerticalAlign::Center).build();
                             x += widths[col];
                         }

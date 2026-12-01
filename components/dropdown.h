@@ -172,6 +172,7 @@ public:
                     .x(metrics_.spacing.content + metrics_.spacing.micro)
                     .size(std::max(0.0f, width_ - metrics_.spacing.overlay), height)
                     .text(label)
+                    .maxLines(1).overflow(core::overflow::Ellipsis)
                     .fontSize(metrics_.typography.body)
                     .lineHeight(metrics_.typography.body + metrics_.typography.lineGap)
                     .color(selected >= 0 ? style_.text : style_.mutedText)
@@ -252,6 +253,7 @@ public:
                                 .size(std::max(0.0f, width_ - popupPadding * 2.0f - metrics_.spacing.panel),
                                       itemHeight)
                                 .text(items_[index])
+                                .maxLines(1).overflow(core::overflow::Ellipsis)
                                 .fontSize(metrics_.typography.option)
                                 .lineHeight(metrics_.typography.option + metrics_.typography.lineGapTight)
                                 .verticalAlign(core::VerticalAlign::Center)

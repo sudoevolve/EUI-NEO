@@ -61,6 +61,10 @@ public:
     void setColor(const Color& color);
     void setMaxWidth(float maxWidth);
     void setWrap(bool wrap);
+    /** @brief 设置宽度溢出策略；宽度使用 setMaxWidth。 */
+    void setOverflow(core::overflow value);
+    /** @brief 最多显示 count 行；非正数表示不限行。 */
+    void setMaxLines(int count);
     void setHorizontalAlign(HorizontalAlign align);
     void setVerticalAlign(VerticalAlign align);
     void setLineHeight(float lineHeight);
@@ -72,6 +76,8 @@ public:
     const TextStyle& style() const;
     Vec2 position() const;
     Vec2 measuredSize();
+    /** @brief 是否因宽度或行数限制隐藏了内容；原始 style().text 保持完整。 */
+    bool isTruncated();
     static float measureTextWidth(const std::string& text,
                                   const std::string& fontFamily = {},
                                   float fontSize = 16.0f,

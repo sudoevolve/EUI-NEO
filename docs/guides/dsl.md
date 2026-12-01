@@ -328,6 +328,45 @@ Rect 支持：
 
 ## Text DSL
 
+`.size(width, height)` 设置布局框，默认允许文字溢出。用 `.overflow(eui::overflow::Ellipsis)` 显示尾部省略号：
+
+```cpp
+ui.text("summary")
+    .size(200.0f, 32.0f)
+    .text("这段文字的实际长度可能超过设置的宽度")
+    .fontSize(18.0f)
+    .wrap(false)
+    .maxLines(1)
+    .overflow(eui::overflow::Ellipsis)
+    .build();
+```
+
+| 设置 | 行为 |
+| --- | --- |
+| `.overflow(eui::overflow::Visible)` | 默认值，允许绘制超出布局框 |
+| `.overflow(eui::overflow::Clip)` | 裁剪到文本区域，边缘可能切到半个字 |
+| `.overflow(eui::overflow::Ellipsis)` | 在放不下的行尾添加 `…`，为省略号预留宽度 |
+| `.maxLines(n)` | 最多显示 n 行；0 表示不限行，不会自动开启换行 |
+| `.wrap()` | 按布局分配的可用宽度换行，并重新测量包裹高度 |
+
+两行摘要：
+
+```cpp
+ui.text("description")
+    .width(240.0f)
+    .text(description)
+    .wrap()
+    .maxLines(2)
+    .overflow(eui::overflow::Ellipsis)
+    .build();
+```
+
+省略与换行需要有限宽度，可以来自 `.width(...)`、`.size(...)`、父布局分配的 fill/flex 空间或 `.maxWidth(...)`。`.maxWidth(...)` 指定文本排版宽度；有布局宽度时，两者取较小值。Clip / Ellipsis 也受布局高度限制；高度不足一行或宽度小于省略号时，仍按区域硬裁剪。`.clip()` 是通用的自身及子树裁剪开关，可与文本 overflow 独立使用。
+
+截断只影响显示，原始字符串和语义文本保留完整。换行与省略不会拆开 UTF-8 编码、组合音标、变体选择符或常见 emoji ZWJ、肤色和旗帜序列；当前排版器不提供完整 Unicode 字素分段和双向文字塑形。底层 `TextPrimitive::isTruncated()` 可查询是否因宽度或行数限制隐藏了内容。
+
+运行 `text_overflow` 示例可拖动滑块比较三种模式与两行摘要；Gallery 的 Style 页也提供裁剪、省略和多行样例。
+
 ```cpp
 ui.text("title")
     .size(420.0f, 48.0f)
@@ -366,6 +405,8 @@ Text 支持：
 .transformOrigin(...)
 .maxWidth(...)
 .wrap(...)
+.overflow(...)
+.maxLines(...)
 .horizontalAlign(...)
 .verticalAlign(...)
 .lineHeight(...)

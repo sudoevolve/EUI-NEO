@@ -98,6 +98,7 @@ Keep `add_executable(...)` and `eui_neo_configure_app(...)` unchanged. Configure
 - Public namespace: `eui` for DSL and shared types; `components` for controls and themed surfaces; `app` for the application contract.
 - App contract: `app::dslAppConfig()` describes the window and `app::compose()` declaratively rebuilds the UI.
 - Primitive builders: `ui.rect`, `ui.text`, `ui.image`, `ui.svg`, `ui.polygon`, and `ui.shadertoy`.
+- Text overflow: `.overflow(eui::overflow::Visible|Clip|Ellipsis)`, `.maxLines(n)` (0 means unlimited), and `.wrap()`. Supply a width or constrained fill/flex space; wrapping remeasures height. The default remains visible overflow. Truncation preserves source text; see the DSL guide for Unicode limits and `examples/text_overflow.cpp` for a runnable comparison.
 - Layout builders: `ui.row`, `ui.column`, `ui.stack`, and `ui.flow`.
 - Page/runtime state: `ui.state<T>(stableId)` persists a value across composition. Business state may also live in a page/controller object.
 - Controlled values: pass the current value to a component and update owner state in `onChange`, or use `eui::Signal<T>` with the component's `bind(...)` method when supported.

@@ -18,6 +18,13 @@ enum class VerticalAlign {
     Bottom
 };
 
+/** @brief 文本超出排版宽度时的显示方式；Ellipsis 在末尾添加省略号。 */
+enum class overflow {
+    Visible,
+    Clip,
+    Ellipsis
+};
+
 struct TextStyle {
     std::string text;
     std::string fontFamily;
@@ -29,6 +36,8 @@ struct TextStyle {
     HorizontalAlign horizontalAlign = HorizontalAlign::Left;
     VerticalAlign verticalAlign = VerticalAlign::Top;
     float lineHeight = 0.0f;
+    core::overflow overflow = core::overflow::Visible;
+    int maxLines = 0; // 0 表示不限制行数。
 };
 
 } // namespace core

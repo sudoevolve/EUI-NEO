@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include <functional>
 #include <limits>
 #include <memory>
 #include <vector>
@@ -87,6 +88,10 @@ public:
         intrinsicWidth_ = std::max(0.0f, width);
         intrinsicHeight_ = std::max(0.0f, height);
     }
+    /** @brief 叶节点按父布局分配的内容区域测量；回调不得修改布局树。 */
+    void setMeasureFunction(std::function<LayoutRect(float, float)> measure) {
+        measureFunction_ = std::move(measure);
+    }
     void setMargin(const EdgeInsets& margin) { margin_ = margin; }
     void setPadding(const EdgeInsets& padding) { padding_ = padding; }
     void setSpacing(float spacing) { spacing_ = spacing; }
@@ -145,7 +150,7 @@ private:
 
         remeasureResolvedOverlayChildren();
         if (type_ == LayoutType::Stack) {
-            remeasureStackFillChildren();
+            remeasureStackFillChildren(!forceHeight);
         }
     }
 
@@ -252,6 +257,16 @@ private:
 
     LayoutRect measureContent(float availableWidth, float availableHeight) {
         if (children_.empty()) {
+            if (measureFunction_) {
+                const float minimum = std::max(0.0f, minWidth_ - padding_.left - padding_.right);
+                const float maximum = std::max(minimum, maxWidth_ - padding_.left - padding_.right);
+                if (availableWidth > 0.0f) {
+                    availableWidth = clampSize(availableWidth, minimum, maximum);
+                } else if (maxWidth_ < std::numeric_limits<float>::max()) {
+                    availableWidth = maximum;
+                }
+                return measureFunction_(availableWidth, availableHeight);
+            }
             return {
                 0.0f,
                 0.0f,
@@ -340,6 +355,7 @@ private:
         }
 
         float contentWidth = 0.0f;
+        contentHeight = 0.0f;
         bool hasLayoutChild = false;
         for (size_t i = 0; i < children_.size(); ++i) {
             if (children_[i]->ignoreLayout_) {
@@ -349,6 +365,7 @@ private:
                 contentWidth += spacing_;
             }
             contentWidth += outerWidth(*children_[i]);
+            contentHeight = std::max(contentHeight, outerHeight(*children_[i]));
             hasLayoutChild = true;
         }
         return {0.0f, 0.0f, contentWidth, contentHeight};
@@ -478,7 +495,7 @@ private:
         }
     }
 
-    void remeasureStackFillChildren() {
+    void remeasureStackFillChildren(bool wrapHeight) {
         if (children_.empty()) {
             return;
         }
@@ -498,6 +515,24 @@ private:
                            childAvailableHeight,
                            fillWidth,
                            fillHeight);
+        }
+        // fill 宽度确定后，文本换行可能改变包裹高度；背景等 fill 高度子项随后跟进。
+        if (wrapHeight && height_.mode == SizeMode::WrapContent) {
+            float contentHeight = 0.0f;
+            for (const auto& child : children_) {
+                if (!child->ignoreLayout_ && child->height_.mode != SizeMode::Fill) {
+                    contentHeight = std::max(contentHeight,
+                        (child->hasY_ ? std::max(0.0f, child->y_) : 0.0f) + outerHeight(*child));
+                }
+            }
+            measuredHeight_ = clampSize(contentHeight + padding_.top + padding_.bottom, minHeight_, maxHeight_);
+            for (const auto& child : children_) {
+                if (child->height_.mode == SizeMode::Fill) {
+                    child->measure(std::max(0.0f, availableWidth - child->margin_.left - child->margin_.right),
+                        std::max(0.0f, innerSpan(measuredHeight_, padding_.top, padding_.bottom) - child->margin_.top - child->margin_.bottom),
+                        child->width_.mode == SizeMode::Fill, true);
+                }
+            }
         }
     }
 
@@ -695,6 +730,7 @@ private:
     float measuredHeight_ = 0.0f;
     float intrinsicWidth_ = 0.0f;
     float intrinsicHeight_ = 0.0f;
+    std::function<LayoutRect(float, float)> measureFunction_;
     LayoutRect frame_;
     std::vector<std::unique_ptr<Node>> children_;
 };

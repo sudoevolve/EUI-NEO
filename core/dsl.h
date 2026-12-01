@@ -139,6 +139,8 @@ struct Element {
     HorizontalAlign horizontalAlign = HorizontalAlign::Left;
     VerticalAlign verticalAlign = VerticalAlign::Top;
     float lineHeight = 0.0f;
+    core::overflow overflow = core::overflow::Visible;
+    int maxLines = 0;
 
     std::string imageSource;
     std::shared_ptr<core::render::ImageStream> imageStream;
@@ -1241,6 +1243,18 @@ public:
         return *this;
     }
 
+    /** @brief 设置文本溢出策略；不改变原始字符串与通用 clip 设置。 */
+    TextBuilder& overflow(core::overflow value) {
+        element_->overflow = value;
+        return *this;
+    }
+
+    /** @brief 限制显示行数；0 表示不限行，换行仍由 wrap 控制。 */
+    TextBuilder& maxLines(int value) {
+        element_->maxLines = std::max(0, value);
+        return *this;
+    }
+
     TextBuilder& horizontalAlign(HorizontalAlign value) {
         element_->horizontalAlign = value;
         return *this;
@@ -1789,8 +1803,20 @@ private:
             style.maxWidth = element.maxWidth;
             style.wrap = element.wrap;
             style.lineHeight = element.lineHeight;
-            const Vec2 intrinsicSize = TextPrimitive::measureTextSize(style);
-            node->setIntrinsicSize(intrinsicSize.x, intrinsicSize.y);
+            style.overflow = element.overflow;
+            style.maxLines = element.maxLines;
+            node->setMeasureFunction([style = std::move(style)](float width, float) mutable {
+                if (style.wrap || style.overflow != core::overflow::Visible) {
+                    TextStyle constrained = style;
+                    if (width > 0.0f) {
+                        constrained.maxWidth = style.maxWidth > 0.0f ? std::min(width, style.maxWidth) : width;
+                    }
+                    const Vec2 size = TextPrimitive::measureTextSize(constrained);
+                    return LayoutRect{0.0f, 0.0f, size.x, size.y};
+                }
+                const Vec2 size = TextPrimitive::measureTextSize(style);
+                return LayoutRect{0.0f, 0.0f, size.x, size.y};
+            });
         }
 
         Node* raw = node.get();
@@ -1891,6 +1917,7 @@ private:
 
     static bool elementBlocksRetainedLayer(const Element& element) {
         return element.clip ||
+               (element.kind == ElementKind::Text && element.overflow != core::overflow::Visible) ||
                element.interactive ||
                element.focusable ||
                element.hasImeRect ||

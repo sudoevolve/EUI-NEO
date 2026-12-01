@@ -181,6 +181,7 @@ public:
                             ui_.text(id_ + ".text")
                                 .size(labelWidth, h)
                                 .text(text_)
+                                .maxLines(1).overflow(core::overflow::Ellipsis)
                                 .fontSize(font)
                                 .lineHeight(font)
                                 .color(textColor)

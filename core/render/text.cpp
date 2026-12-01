@@ -126,6 +126,8 @@ struct TextSizeCacheKey {
     float lineHeight = 0.0f;
     int fontWeight = 0;
     bool wrap = false;
+    core::overflow overflow = core::overflow::Visible;
+    int maxLines = 0;
 
     bool operator==(const TextSizeCacheKey& other) const {
         return text == other.text &&
@@ -134,7 +136,7 @@ struct TextSizeCacheKey {
                maxWidth == other.maxWidth &&
                lineHeight == other.lineHeight &&
                fontWeight == other.fontWeight &&
-               wrap == other.wrap;
+               wrap == other.wrap && overflow == other.overflow && maxLines == other.maxLines;
     }
 };
 
@@ -150,6 +152,8 @@ struct TextSizeCacheKeyHash {
         combine(std::hash<float>{}(key.lineHeight));
         combine(std::hash<int>{}(key.fontWeight));
         combine(std::hash<bool>{}(key.wrap));
+        combine(std::hash<int>{}(static_cast<int>(key.overflow)));
+        combine(std::hash<int>{}(key.maxLines));
         return value;
     }
 };
@@ -918,6 +922,113 @@ std::vector<TextPrimitive::ShapedGlyph> shapeTextWithFontStack(FontInfoHolder& h
     return shapeWithFallback(holder, text, fontSize);
 }
 
+bool isRegionalIndicator(unsigned int codepoint) {
+    return codepoint >= 0x1F1E6 && codepoint <= 0x1F1FF;
+}
+
+// 保留组合音标、变体选择符和常见 emoji 序列，避免在同一显示簇内换行或省略。
+size_t textClusterEnd(const std::vector<TextPrimitive::ShapedGlyph>& glyphs, size_t start) {
+    size_t end = start + 1;
+    while (end < glyphs.size()) {
+        const unsigned int cp = glyphs[end].codepoint;
+        const unsigned int previous = glyphs[end - 1].codepoint;
+        if (isCombiningMark(cp) || cp == 0x200D || previous == 0x200D ||
+            (cp >= 0xFE00 && cp <= 0xFE0F) || (cp >= 0xE0100 && cp <= 0xE01EF) ||
+            (cp >= 0x1F3FB && cp <= 0x1F3FF) || (cp >= 0xE0020 && cp <= 0xE007F) ||
+            (end == start + 1 && isRegionalIndicator(previous) && isRegionalIndicator(cp))) {
+            ++end;
+        } else {
+            break;
+        }
+    }
+    return end;
+}
+
+struct TextLineLayout {
+    std::vector<TextPrimitive::ShapedGlyph> glyphs;
+    float width = 0.0f;
+    bool truncated = false;
+};
+
+struct TextLayout {
+    std::vector<TextLineLayout> lines{1};
+    Vec2 size;
+    bool truncated = false;
+};
+
+template <typename Shape>
+TextLayout layoutText(const TextStyle& style, Shape&& shape) {
+    TextLayout result;
+    const float width = std::max(0.0f, style.maxWidth);
+    const auto nextLine = [&] {
+        if (style.maxLines > 0 && result.lines.size() >= static_cast<size_t>(style.maxLines)) {
+            result.lines.back().truncated = true;
+            return false;
+        }
+        result.lines.emplace_back();
+        return true;
+    };
+    bool stopped = false;
+    size_t paragraphStart = 0;
+    while (!stopped && paragraphStart <= style.text.size()) {
+        const size_t newline = style.text.find('\n', paragraphStart);
+        const size_t end = newline == std::string::npos ? style.text.size() : newline;
+        std::string paragraph = style.text.substr(paragraphStart, end - paragraphStart);
+        if (!paragraph.empty() && paragraph.back() == '\r') paragraph.pop_back();
+        const auto glyphs = shape(paragraph);
+        for (size_t start = 0; start < glyphs.size();) {
+            const size_t clusterEnd = textClusterEnd(glyphs, start);
+            float advance = 0.0f;
+            for (size_t i = start; i < clusterEnd; ++i) advance += glyphs[i].advance;
+            if (style.wrap && width > 0.0f && !result.lines.back().glyphs.empty() &&
+                result.lines.back().width + advance > width) {
+                if (!nextLine()) {
+                    stopped = true;
+                    break;
+                }
+            }
+            auto& line = result.lines.back();
+            line.glyphs.insert(line.glyphs.end(), glyphs.begin() + start, glyphs.begin() + clusterEnd);
+            line.width += advance;
+            start = clusterEnd;
+        }
+        if (stopped || newline == std::string::npos) break;
+        if (!nextLine()) break;
+        paragraphStart = newline + 1;
+    }
+    std::vector<TextPrimitive::ShapedGlyph> ellipsis;
+    for (auto& line : result.lines) {
+        const bool widthExceeded = width > 0.0f && line.width > width;
+        line.truncated = line.truncated || (widthExceeded && style.overflow != core::overflow::Visible);
+        result.truncated = result.truncated || line.truncated;
+        if (line.truncated && style.overflow == core::overflow::Ellipsis) {
+            if (ellipsis.empty()) ellipsis = shape("\xE2\x80\xA6");
+            float markerWidth = 0.0f;
+            for (const auto& glyph : ellipsis) markerWidth += glyph.advance;
+            // 从头扫描簇边界，只保留能与省略号一起容纳的完整前缀。
+            float prefixWidth = 0.0f;
+            size_t keep = 0;
+            while (keep < line.glyphs.size()) {
+                const size_t end = textClusterEnd(line.glyphs, keep);
+                float advance = 0.0f;
+                for (size_t i = keep; i < end; ++i) advance += line.glyphs[i].advance;
+                if (width > 0.0f && prefixWidth + advance + markerWidth > width) break;
+                prefixWidth += advance;
+                keep = end;
+            }
+            line.glyphs.resize(keep);
+            line.glyphs.insert(line.glyphs.end(), ellipsis.begin(), ellipsis.end());
+            line.width = prefixWidth + markerWidth;
+        }
+        const float visibleWidth = width > 0.0f && style.overflow != core::overflow::Visible
+            ? std::min(width, line.width) : line.width;
+        result.size.x = std::max(result.size.x, visibleWidth);
+    }
+    const float lineHeight = style.lineHeight > 0.0f ? style.lineHeight : style.fontSize * 1.2f;
+    result.size.y = static_cast<float>(result.lines.size()) * lineHeight;
+    return result;
+}
+
 TextPrimitive::TextMetrics makeTextMetrics(const std::string& text,
                                            const std::vector<TextPrimitive::ShapedGlyph>& shaped) {
     TextPrimitive::TextMetrics metrics;
@@ -1077,6 +1188,8 @@ struct TextPrimitive::Impl {
     void setColor(const Color& color);
     void setMaxWidth(float maxWidth);
     void setWrap(bool wrap);
+    void setOverflow(core::overflow value);
+    void setMaxLines(int count);
     void setHorizontalAlign(HorizontalAlign align);
     void setVerticalAlign(VerticalAlign align);
     void setLineHeight(float lineHeight);
@@ -1138,6 +1251,7 @@ struct TextPrimitive::Impl {
     bool layoutDirty_ = true;
     bool verticesDirty_ = true;
     bool fontDirty_ = true;
+    bool truncated_ = false;
 };
 
 bool TextPrimitive::Impl::initialize() {
@@ -1243,6 +1357,19 @@ void TextPrimitive::Impl::setWrap(bool wrap) {
         return;
     }
     style_.wrap = wrap;
+    invalidateLayout();
+}
+
+void TextPrimitive::Impl::setOverflow(core::overflow value) {
+    if (style_.overflow == value) return;
+    style_.overflow = value;
+    invalidateLayout();
+}
+
+void TextPrimitive::Impl::setMaxLines(int count) {
+    count = std::max(0, count);
+    if (style_.maxLines == count) return;
+    style_.maxLines = count;
     invalidateLayout();
 }
 
@@ -1391,10 +1518,12 @@ Vec2 TextPrimitive::Impl::measureTextSize(const TextStyle& style) {
         style.text,
         style.fontFamily,
         style.fontSize,
-        style.wrap ? style.maxWidth : 0.0f,
+        style.wrap || style.overflow != core::overflow::Visible ? style.maxWidth : 0.0f,
         style.lineHeight,
         style.fontWeight,
-        style.wrap
+        style.wrap,
+        style.overflow,
+        style.maxLines
     };
     const auto cached = cache.entries.find(cacheKey);
     if (cached != cache.entries.end()) {
@@ -1402,41 +1531,13 @@ Vec2 TextPrimitive::Impl::measureTextSize(const TextStyle& style) {
         return cached->second.size;
     }
 
-    const float lineHeight = style.lineHeight > 0.0f ? style.lineHeight : style.fontSize * 1.2f;
-    const float maxWidth = style.wrap && style.maxWidth > 0.0f ? style.maxWidth : 0.0f;
-    float measuredWidth = 0.0f;
-    int lineCount = 0;
-
-    size_t paragraphStart = 0;
-    while (paragraphStart <= style.text.size()) {
-        const size_t newline = style.text.find('\n', paragraphStart);
-        const size_t paragraphEnd = newline == std::string::npos ? style.text.size() : newline;
-        std::string paragraph = style.text.substr(paragraphStart, paragraphEnd - paragraphStart);
-        if (!paragraph.empty() && paragraph.back() == '\r') {
-            paragraph.pop_back();
-        }
-
-        const TextMetrics metrics = measureTextMetrics(paragraph, style.fontFamily, style.fontSize, style.fontWeight);
-        float lineWidth = 0.0f;
-        ++lineCount;
-        for (size_t index = 1; index < metrics.caretX.size(); ++index) {
-            const float advance = metrics.caretX[index] - metrics.caretX[index - 1];
-            if (maxWidth > 0.0f && lineWidth > 0.0f && lineWidth + advance > maxWidth) {
-                measuredWidth = std::max(measuredWidth, lineWidth);
-                lineWidth = 0.0f;
-                ++lineCount;
-            }
-            lineWidth += advance;
-        }
-        measuredWidth = std::max(measuredWidth, lineWidth);
-
-        if (newline == std::string::npos) {
-            break;
-        }
-        paragraphStart = newline + 1;
-    }
-
-    const Vec2 measuredSize{measuredWidth, static_cast<float>(lineCount) * lineHeight};
+    const std::string fontPath = resolveFontPath(style.fontFamily, style.fontWeight);
+    const auto holder = loadSharedFontStack(fontPath, style.fontSize);
+    if (!holder || holder->faces.empty()) return {};
+    const TextLayout layout = layoutText(style, [&](const std::string& text) {
+        return shapeTextWithFontStack(*holder, text, std::max(1.0f, style.fontSize));
+    });
+    const Vec2 measuredSize = layout.size;
     if (cache.entries.size() >= kTextSizeCacheCapacity) {
         const auto oldest = std::min_element(cache.entries.begin(), cache.entries.end(),
                                              [](const auto& left, const auto& right) {
@@ -1683,49 +1784,15 @@ void TextPrimitive::Impl::rebuildLayout() {
     }
 
     lines_.clear();
-    measuredSize_ = {};
-
-    Line currentLine;
-    float cursorX = 0.0f;
-    const float lineHeight = style_.lineHeight > 0.0f ? style_.lineHeight : style_.fontSize * 1.2f;
-    const float maxWidth = style_.maxWidth > 0.0f ? style_.maxWidth : 0.0f;
-
-    size_t paragraphStart = 0;
-    while (paragraphStart <= style_.text.size()) {
-        const size_t newline = style_.text.find('\n', paragraphStart);
-        const size_t paragraphEnd = newline == std::string::npos ? style_.text.size() : newline;
-        std::string paragraph = style_.text.substr(paragraphStart, paragraphEnd - paragraphStart);
-        if (!paragraph.empty() && paragraph.back() == '\r') {
-            paragraph.pop_back();
-        }
-
-        const std::vector<ShapedGlyph> shaped = shapeText(paragraph);
-        for (const ShapedGlyph& glyph : shaped) {
-            const float advance = glyph.advance;
-            if (style_.wrap && maxWidth > 0.0f && cursorX > 0.0f && cursorX + advance > maxWidth) {
-                measuredSize_.x = std::max(measuredSize_.x, currentLine.width);
-                lines_.push_back(currentLine);
-                currentLine = {};
-                cursorX = 0.0f;
-            }
-
-            appendShapedGlyphToLine(currentLine, glyph, cursorX);
-        }
-
-        if (newline == std::string::npos) {
-            break;
-        }
-
-        measuredSize_.x = std::max(measuredSize_.x, currentLine.width);
-        lines_.push_back(currentLine);
-        currentLine = {};
-        cursorX = 0.0f;
-        paragraphStart = newline + 1;
+    const TextLayout layout = layoutText(style_, [&](const std::string& text) { return shapeText(text); });
+    measuredSize_ = layout.size;
+    truncated_ = layout.truncated;
+    for (const auto& source : layout.lines) {
+        Line line;
+        float cursorX = 0.0f;
+        for (const auto& glyph : source.glyphs) appendShapedGlyphToLine(line, glyph, cursorX);
+        lines_.push_back(std::move(line));
     }
-
-    measuredSize_.x = std::max(measuredSize_.x, currentLine.width);
-    lines_.push_back(currentLine);
-    measuredSize_.y = lines_.empty() ? 0.0f : static_cast<float>(lines_.size()) * lineHeight;
     layoutDirty_ = false;
     invalidateVertices();
 }
@@ -1781,10 +1848,23 @@ void TextPrimitive::Impl::rebuildVertices() {
         const float lineY = position_.y + blockYOffset + static_cast<float>(lineIndex) * lineHeight;
         for (const LaidOutGlyph& laidOut : line.glyphs) {
             const Glyph& glyph = laidOut.glyph;
-            const float x0 = lineX + laidOut.x + glyph.xOffset;
+            float x0 = lineX + laidOut.x + glyph.xOffset;
             const float y0 = lineY + laidOut.y + glyph.yOffset;
-            const float x1 = x0 + glyph.width;
+            float x1 = x0 + glyph.width;
             const float y1 = y0 + glyph.height;
+            float u0 = glyph.u0;
+            float u1 = glyph.u1;
+            if (style_.overflow != core::overflow::Visible && style_.maxWidth > 0.0f) {
+                const float left = position_.x - (style_.horizontalAlign == HorizontalAlign::Center
+                    ? style_.maxWidth * 0.5f : style_.horizontalAlign == HorizontalAlign::Right ? style_.maxWidth : 0.0f);
+                const float clippedX0 = std::max(x0, left);
+                const float clippedX1 = std::min(x1, left + style_.maxWidth);
+                if (clippedX1 <= clippedX0 || glyph.width <= 0.0f) continue;
+                u0 = glyph.u0 + (glyph.u1 - glyph.u0) * ((clippedX0 - x0) / glyph.width);
+                u1 = glyph.u0 + (glyph.u1 - glyph.u0) * ((clippedX1 - x0) / glyph.width);
+                x0 = clippedX0;
+                x1 = clippedX1;
+            }
             const float colored = glyph.colored ? 1.0f : 0.0f;
             Vec2 p0{x0, y0};
             Vec2 p1{x1, y0};
@@ -1844,12 +1924,12 @@ void TextPrimitive::Impl::rebuildVertices() {
             }
 
             vertices_.insert(vertices_.end(), {
-                p0.x, p0.y, glyph.u0, glyph.v0, colored,
-                p1.x, p1.y, glyph.u1, glyph.v0, colored,
-                p2.x, p2.y, glyph.u1, glyph.v1, colored,
-                p0.x, p0.y, glyph.u0, glyph.v0, colored,
-                p2.x, p2.y, glyph.u1, glyph.v1, colored,
-                p3.x, p3.y, glyph.u0, glyph.v1, colored
+                p0.x, p0.y, u0, glyph.v0, colored,
+                p1.x, p1.y, u1, glyph.v0, colored,
+                p2.x, p2.y, u1, glyph.v1, colored,
+                p0.x, p0.y, u0, glyph.v0, colored,
+                p2.x, p2.y, u1, glyph.v1, colored,
+                p3.x, p3.y, u0, glyph.v1, colored
             });
         }
     }
@@ -1992,6 +2072,9 @@ void TextPrimitive::setFontWeight(int fontWeight) { impl_->setFontWeight(fontWei
 void TextPrimitive::setColor(const Color& color) { impl_->setColor(color); }
 void TextPrimitive::setMaxWidth(float maxWidth) { impl_->setMaxWidth(maxWidth); }
 void TextPrimitive::setWrap(bool wrap) { impl_->setWrap(wrap); }
+void TextPrimitive::setOverflow(core::overflow value) { impl_->setOverflow(value); }
+void TextPrimitive::setMaxLines(int count) { impl_->setMaxLines(count); }
+bool TextPrimitive::isTruncated() { impl_->measuredSize(); return impl_->truncated_; }
 void TextPrimitive::setHorizontalAlign(HorizontalAlign align) { impl_->setHorizontalAlign(align); }
 void TextPrimitive::setVerticalAlign(VerticalAlign align) { impl_->setVerticalAlign(align); }
 void TextPrimitive::setLineHeight(float lineHeight) { impl_->setLineHeight(lineHeight); }

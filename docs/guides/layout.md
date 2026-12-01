@@ -86,6 +86,8 @@ DSL 写法：
 .wrapContent()
 ```
 
+尺寸约束不会自动裁剪绘制内容。文本用 `.overflow(eui::overflow::Clip)` 裁剪、`Ellipsis` 显示省略号，或 `.wrap()` 换行；`.maxLines(n)` 限制行数。换行文本会按分配的宽度重算高度，后续兄弟节点按新高度排列；Stack 的 fill 宽度文本也会更新父容器的包裹高度。示例见 [Text DSL](dsl.md#text-dsl)。
+
 当前 `Fill` 已支持基础的剩余空间分配，并可结合显式 `flexGrow / flexShrink` 使用。Row / Column 在主轴分配空间时会先用自身 fixed / fill 结果约束 inner size，再把分配后的尺寸作为约束重新测量子项，因此 fixed、wrapContent 和 fill 子项都可以参与 grow / shrink，且不会按外层更大的 available size 越过父容器。Stack 会在自身最终尺寸确定后，把 fill 子项按自身 inner size 重新测量，适合用 `.fill()` 写普通叠放背景层。默认 `flexShrink` 为 0，避免固定尺寸控件在空间不足时被意外压扁。它仍是轻量实现，不等同于完整 CSS Flexbox。
 
 ## 位置

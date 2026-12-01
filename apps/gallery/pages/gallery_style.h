@@ -388,6 +388,15 @@ components::markdown(ui, "style.markdown")
                 textSample(ui, "txt.h2", "Heading 28 - Component Name", compact ? 24.0f : 28.0f, 38.0f, textWidth, withAlpha(textPrimary(), 0.82f));
                 textSample(ui, "txt.body", "Body 20 - Text can wrap, align and use custom colors.", 20.0f, 30.0f, textWidth, bodyText());
                 textSample(ui, "txt.small", "Small 15 - Secondary metadata and compact labels.", 15.0f, 24.0f, textWidth, withAlpha(textPrimary(), 0.58f));
+                const float overflowWidth = std::min(textWidth, 320.f);
+                const std::string overflowText = u8"EUI-NEO 文本显示：按可用宽度裁剪、省略或换行，保留完整原文。";
+                ui.text("txt.overflow.title").text("Text Overflow").fontSize(22.f).color(textPrimary()).build();
+                ui.text("txt.overflow.clip").size(overflowWidth, 28.f).text(overflowText)
+                    .fontSize(20.f).lineHeight(28.f).color(bodyText()).overflow(eui::overflow::Clip).build();
+                ui.text("txt.overflow.ellipsis").width(overflowWidth).text(overflowText)
+                    .fontSize(20.f).lineHeight(28.f).color(bodyText()).maxLines(1).overflow(eui::overflow::Ellipsis).build();
+                ui.text("txt.overflow.multiline").width(overflowWidth).text(overflowText)
+                    .fontSize(20.f).lineHeight(28.f).color(bodyText()).wrap().maxLines(2).overflow(eui::overflow::Ellipsis).build();
 
                 ui.flow("text.icons")
                     .width(iconRowWidth)

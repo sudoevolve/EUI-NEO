@@ -351,6 +351,7 @@ private:
                                       (item.hasChildren() ? metrics_.control.control : metrics_.spacing.panel)),
                               itemHeight)
                         .text(item.text)
+                        .maxLines(1).overflow(core::overflow::Ellipsis)
                         .fontSize(metrics_.typography.option)
                         .lineHeight(metrics_.typography.option + metrics_.typography.lineGapTight)
                         .verticalAlign(core::VerticalAlign::Center)

@@ -220,7 +220,7 @@ inline void RuntimeRenderer::prepareTextElement(
 
     Rect effectiveScissor = scissorRect;
     bool effectiveHasScissor = hasScissor;
-    if (element.clip) {
+    if (element.clip || (element.kind == ElementKind::Text && element.overflow != core::overflow::Visible)) {
         Rect clipFrame = applyRenderTransform(toPixelRect(element.frame, dpiScale), renderTransform);
         if (effectiveHasScissor) {
             if (!intersectRect(effectiveScissor, clipFrame, effectiveScissor)) {
@@ -285,7 +285,7 @@ inline void RuntimeRenderer::renderElement(
     }
     Rect effectiveScissor = scissorRect;
     bool effectiveHasScissor = hasScissor;
-    if (element.clip) {
+    if (element.clip || (element.kind == ElementKind::Text && element.overflow != core::overflow::Visible)) {
         Rect clipFrame = applyRenderTransform(toPixelRect(element.frame, dpiScale), renderTransform);
         if (effectiveHasScissor) {
             if (!intersectRect(effectiveScissor, clipFrame, effectiveScissor)) {
@@ -1004,7 +1004,9 @@ inline void RuntimeRenderer::prepareText(
     }
 
     const Rect frame = toPixelRect(instance.frame.value(), dpiScale);
-    const float maxWidth = element.maxWidth > 0.0f ? toPixels(element.maxWidth, dpiScale) : frame.width;
+    const float explicitWidth = element.maxWidth > 0.0f ? toPixels(element.maxWidth, dpiScale) : frame.width;
+    const float maxWidth = instance.wrap || instance.overflow != core::overflow::Visible
+        ? std::min(explicitWidth, frame.width) : explicitWidth;
     const float lineHeight = element.lineHeight > 0.0f ? toPixels(element.lineHeight, dpiScale) : 0.0f;
     Color textColor = instance.color.value();
     Transform transform = scaleTransform(instance.transform.value(), dpiScale);
@@ -1034,6 +1036,14 @@ inline void RuntimeRenderer::prepareText(
     instance.primitive->setFontWeight(instance.fontWeight);
     instance.primitive->setMaxWidth(maxWidth);
     instance.primitive->setWrap(instance.wrap);
+    instance.primitive->setOverflow(instance.overflow);
+    int maxLines = instance.maxLines;
+    if (instance.overflow != core::overflow::Visible && frame.height > 0.0f) {
+        const float effectiveLineHeight = lineHeight > 0.0f ? lineHeight : toPixels(instance.fontSize, dpiScale) * 1.2f;
+        const int heightLines = std::max(1, static_cast<int>(std::floor(frame.height / effectiveLineHeight + 0.0001f)));
+        maxLines = maxLines > 0 ? std::min(maxLines, heightLines) : heightLines;
+    }
+    instance.primitive->setMaxLines(maxLines);
     instance.primitive->setHorizontalAlign(instance.horizontalAlign);
     instance.primitive->setVerticalAlign(instance.verticalAlign);
     instance.primitive->setLineHeight(lineHeight);
@@ -1056,7 +1066,9 @@ inline void RuntimeRenderer::renderText(
     }
 
     const Rect frame = toPixelRect(instance.frame.value(), dpiScale);
-    const float maxWidth = element.maxWidth > 0.0f ? toPixels(element.maxWidth, dpiScale) : frame.width;
+    const float explicitWidth = element.maxWidth > 0.0f ? toPixels(element.maxWidth, dpiScale) : frame.width;
+    const float maxWidth = instance.wrap || instance.overflow != core::overflow::Visible
+        ? std::min(explicitWidth, frame.width) : explicitWidth;
     const float lineHeight = element.lineHeight > 0.0f ? toPixels(element.lineHeight, dpiScale) : 0.0f;
     Color textColor = instance.color.value();
     Transform transform = scaleTransform(instance.transform.value(), dpiScale);
@@ -1086,6 +1098,14 @@ inline void RuntimeRenderer::renderText(
     instance.primitive->setFontWeight(instance.fontWeight);
     instance.primitive->setMaxWidth(maxWidth);
     instance.primitive->setWrap(instance.wrap);
+    instance.primitive->setOverflow(instance.overflow);
+    int maxLines = instance.maxLines;
+    if (instance.overflow != core::overflow::Visible && frame.height > 0.0f) {
+        const float effectiveLineHeight = lineHeight > 0.0f ? lineHeight : toPixels(instance.fontSize, dpiScale) * 1.2f;
+        const int heightLines = std::max(1, static_cast<int>(std::floor(frame.height / effectiveLineHeight + 0.0001f)));
+        maxLines = maxLines > 0 ? std::min(maxLines, heightLines) : heightLines;
+    }
+    instance.primitive->setMaxLines(maxLines);
     instance.primitive->setHorizontalAlign(instance.horizontalAlign);
     instance.primitive->setVerticalAlign(instance.verticalAlign);
     instance.primitive->setLineHeight(lineHeight);

@@ -272,6 +272,7 @@ Prefer `components::theme::dark()`, `components::theme::light()`, `pageVisuals(t
 Use Font Awesome icon codepoints through `.icon(...)` on `components::button` or `ui.text(...).icon(...)` when an icon glyph exists. Use inline SVG for exact brand or path icons.
 
 Keep text boxes large enough for the intended strings. Set `fontSize`, `lineHeight`, `horizontalAlign`, and `verticalAlign` explicitly for polished compact controls.
+For constrained labels, use `.overflow(eui::overflow::Ellipsis).maxLines(1)`; use `.wrap().maxLines(2)` with the same overflow mode for summaries. `.overflow(eui::overflow::Clip)` hard-clips text, while `.clip()` clips an element and its subtree. Width alone permits overflow by default; wrapped text remeasures its height using allocated width. See `docs/guides/dsl.md` for text constraints and Unicode limits.
 
 ## App File Placement
 

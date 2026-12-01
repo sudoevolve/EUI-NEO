@@ -707,7 +707,8 @@ inline runtime::PaintBoundsInstance Runtime::updateElementTree(
         bounds.drawCost += childBounds.drawCost;
     }
 
-    if (bounds.hasSubtree && element.clip) {
+    if (bounds.hasSubtree && (element.clip ||
+        (element.kind == ElementKind::Text && element.overflow != core::overflow::Visible))) {
         Rect clipped{};
         const Rect clipFrame = applyRenderTransformToLogicalRect(
             {element.frame.x, element.frame.y, element.frame.width, element.frame.height},
@@ -916,6 +917,8 @@ inline void Runtime::updateText(
         instance.fontWeight != element.fontWeight ||
         instance.maxWidth != element.maxWidth ||
         instance.wrap != element.wrap ||
+        instance.overflow != element.overflow ||
+        instance.maxLines != element.maxLines ||
         instance.horizontalAlign != element.horizontalAlign ||
         instance.verticalAlign != element.verticalAlign ||
         instance.lineHeight != element.lineHeight;
@@ -932,6 +935,8 @@ inline void Runtime::updateText(
         instance.fontWeight = element.fontWeight;
         instance.maxWidth = element.maxWidth;
         instance.wrap = element.wrap;
+        instance.overflow = element.overflow;
+        instance.maxLines = element.maxLines;
         instance.horizontalAlign = element.horizontalAlign;
         instance.verticalAlign = element.verticalAlign;
         instance.lineHeight = element.lineHeight;

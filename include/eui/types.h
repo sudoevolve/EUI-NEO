@@ -27,6 +27,7 @@ using Transform = core::Transform;
 using TransformMatrix = core::TransformMatrix;
 using HorizontalAlign = core::HorizontalAlign;
 using VerticalAlign = core::VerticalAlign;
+using overflow = core::overflow;
 using TextStyle = core::TextStyle;
 using CursorShape = core::CursorShape;
 using InputKey = core::InputKey;

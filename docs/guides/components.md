@@ -6,6 +6,10 @@
 
 ## 引入
 
+`components::text(...)` 返回同一个 TextBuilder，支持 `.overflow(eui::overflow::Ellipsis)`、`.maxLines(n)` 与 `.wrap()`；overflow 也可设为 `Visible` 或 `Clip`，传入 `TextStyle` 时会保留这些设置。用法见 [Text DSL](dsl.md#text-dsl)。
+
+按钮、下拉框、菜单及表格的标签默认使用单行尾部省略，避免长内容侵入相邻控件或列；原文和已有可访问名称保持完整。
+
 桌面设置页组合方式见[桌面表单、菜单与数据选择](desktop-ui.md)，包括统一布局接口、Form、逻辑窗口尺寸、Slider 范围、表格选择和 MenuBar。
 
 通常只需要包含聚合头：

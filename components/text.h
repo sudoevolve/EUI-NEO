@@ -55,6 +55,8 @@ inline core::dsl::TextBuilder text(core::dsl::Ui& ui, const std::string& id, con
         .color(style.color)
         .maxWidth(style.maxWidth)
         .wrap(style.wrap)
+        .overflow(style.overflow)
+        .maxLines(style.maxLines)
         .horizontalAlign(style.horizontalAlign)
         .verticalAlign(style.verticalAlign)
         .lineHeight(style.lineHeight);

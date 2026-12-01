@@ -69,6 +69,7 @@ public:
                         return state.open >= 0 ? navigate(key) : false;
                     }).build();
                 ui_.text(header + ".label").x(x).size(w, h).text(menu.text).fontSize(tokens_.metrics.typography.body)
+                    .maxLines(1).overflow(core::overflow::Ellipsis)
                     .color(tokens_.text).horizontalAlign(core::HorizontalAlign::Center).verticalAlign(core::VerticalAlign::Center).build();
                 {
                     contextMenu(ui_, id_ + ".popup." + std::to_string(i)).screen(width, std::max(0.0f, screenHeight_ - y_))
