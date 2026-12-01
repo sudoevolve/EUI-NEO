@@ -79,6 +79,54 @@ int main() {
             glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
             glDeleteFramebuffers(1, &readback);
             renderer.release();
+            {
+                Plot themed;
+                PolarPlot polar;
+                HeatmapPlot heatmap;
+                heatmap.setField(ScalarField(2, 2, {0, 1, 1, 0}, {-1, 1}, {-1, 1}));
+                Axes expanded;
+                expanded.x.setRange({-2, 2});
+                expanded.y.setRange({-2, 2});
+                heatmap.setAxes(expanded);
+                const auto verifyTheme = [&](auto& chart) {
+                    chart.setTitle("Theme");
+                    for (const auto colors : {PlotStyle::light(), PlotStyle::dark()}) {
+                        chart.setStyle(colors);
+                        core::dsl::Ui* current = nullptr;
+                        const auto composeTheme = [&] {
+                            runtime.compose("theme", 400, 300, [&](auto& ui, const auto&) {
+                                current = &ui;
+                                chart.compose(ui, "chart", 400, 300);
+                            });
+                        };
+                        composeTheme();
+                        const auto* title = current->find("chart.title");
+                        require(title && title->textColor.r == colors.text[0] && title->textColor.g == colors.text[1],
+                                "plot title ignored theme colors");
+                        const auto* data = current->find("chart.data");
+                        const auto descriptor = data->gpuImage->descriptor();
+                        std::vector<unsigned char> pixels(descriptor.width * descriptor.height * 4);
+                        GLint previous = 0;
+                        glGetIntegerv(GL_TEXTURE_BINDING_2D, &previous);
+                        glBindTexture(GL_TEXTURE_2D, descriptor.texture);
+                        glGetTexImage(GL_TEXTURE_2D, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
+                        glBindTexture(GL_TEXTURE_2D, previous);
+                        const auto offset = (3 * descriptor.width + 3) * 4;
+                        require(std::abs(int(pixels[offset]) - std::lround(colors.background[0] * 255)) <= 1 &&
+                                std::abs(int(pixels[offset + 1]) - std::lround(colors.background[1] * 255)) <= 1,
+                                "plot texture kept dark background after theme change");
+                        const auto revision = data->gpuImageRevision;
+                        chart.setStyle(colors);
+                        composeTheme();
+                        require(current->find("chart.data")->gpuImageRevision == revision,
+                                "unchanged plot style redrew texture");
+                    }
+                    chart.releaseGpu();
+                };
+                verifyTheme(themed);
+                verifyTheme(polar);
+                verifyTheme(heatmap);
+            }
             Axes pixelAxes;
             pixelAxes.x.setRange({0, 10});
             pixelAxes.y.setRange({-2, 2});

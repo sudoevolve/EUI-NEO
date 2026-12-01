@@ -67,6 +67,31 @@ int main() {
                     alphaPdf.find("q /Path0 gs") != std::string::npos &&
                     alphaPdf.find("q /Text0 gs") != std::string::npos,
                 "PDF isolated alpha states");
+        auto compound = scene;
+        compound.paths[0].points = {{0, 0}, {10, 0}, {10, 10}};
+        compound.paths[0].subpaths = {{{0, 0}, {10, 10}, {0, 10}}};
+        compound.paths[0].lineWidth = 0;
+        compound.texts[0].width = 60;
+        writeSvg(compound, "plot_export_test.svg");
+        writePdf(compound, "plot_export_test.pdf");
+        require(read("plot_export_test.svg").find("Z M 0 0") != std::string::npos &&
+                read("plot_export_test.svg").find("textLength=\"60\"") != std::string::npos,
+                "SVG compound fill or measured text width lost");
+        require(read("plot_export_test.pdf").find("h\n0 80 m\n10 70 l\n0 70 l\nh\nf\nQ") != std::string::npos &&
+                read("plot_export_test.pdf").find(" Tz ") != std::string::npos,
+                "PDF painted triangles separately or ignored measured text width");
+        for (bool badWidth : {false, true}) {
+            auto broken = compound;
+            if (badWidth) broken.texts[0].width = -1;
+            else broken.paths[0].subpaths[0][0].x = std::numeric_limits<double>::quiet_NaN();
+            bool rejected = false;
+            try {
+                writePdf(broken, "plot_export_test.pdf");
+            } catch (const std::invalid_argument&) {
+                rejected = true;
+            }
+            require(rejected, "invalid compound coordinate or text width accepted");
+        }
         for (int invalid = 0; invalid < 4; ++invalid) {
             auto broken = scene;
             if (invalid == 0)

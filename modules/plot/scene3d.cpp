@@ -536,6 +536,7 @@ SceneRenderer3D::SceneRenderer3D(Scene3D scene, RenderSettings3D settings) : imp
     scene.bounds.validate();
     normalized(scene.lightDirection);
     checkColor(settings.background);
+    checkColor(settings.axesColor);
     if (settings.maxFragmentsPerRay == 0 ||
         settings.maxFragmentsPerRay > settings.workingBytes / sizeof(Hit) ||
         !std::isfinite(settings.volumeStep) || settings.volumeStep <= 0 || !settings.maxStepsPerRay)
@@ -574,7 +575,7 @@ SceneRenderer3D::SceneRenderer3D(Scene3D scene, RenderSettings3D settings) : imp
                 }
         }
         Material3D material;
-        material.color = {0.5f, 0.55f, 0.65f, 1};
+        material.color = settings.axesColor;
         material.lighting = false;
         material.radius = length(scene.bounds.max - scene.bounds.min) * 0.0045;
         scene.objects.push_back({std::make_shared<Geometry3D>(std::move(box)), material, true});

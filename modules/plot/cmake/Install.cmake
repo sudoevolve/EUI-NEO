@@ -1,6 +1,6 @@
 # 由模块自己维护公开 API 与交付材料，核心不列举 plot 的内部文件。
 install(FILES axes.h contour.h data.h export.h field.h figure.h geometry.h gpu_scene3d.h
-    plot.h plot3d.h renderer.h scene3d.h session.h vector.h volume.h waveform.h
+    plot.h plot3d.h plot_style.h renderer.h scene3d.h session.h vector.h volume.h waveform.h
     DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/eui-neo/modules/plot)
 
 set(plot_install_dir "${CMAKE_INSTALL_DATADIR}/eui-neo/modules/plot")

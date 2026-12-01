@@ -2,6 +2,8 @@
 
 #include "modules/plot/field.h"
 #include "modules/plot/renderer.h"
+#include "modules/plot/plot_style.h"
+#include "modules/plot/export.h"
 #include "eui/dsl.h"
 
 namespace modules::plot {
@@ -77,6 +79,10 @@ class Plot {
     void setEnabled(bool enabled);
     /** @brief 设置标题。 */
     void setTitle(std::string title);
+    /** @brief 更新背景、坐标和交互配色；相同配色不触发数据重绘。 */
+    void setStyle(PlotStyle style);
+    /** @brief 借用当前绘图配色，后续 setStyle 会替换其内容。 */
+    const PlotStyle& style() const;
     /** @brief 设置数据空间路径（支持折线、箭头和简单凸多边形）。 */
     void setPaths(std::vector<Path> paths);
     /** @brief 设置数据空间文本，绘图区外不显示。 */
@@ -99,6 +105,8 @@ class Plot {
     std::optional<Point> cursor() const;
     /** @brief 组合一个固定逻辑尺寸绘图区；dpi 为纹理分辨率倍率，必须为正有限数。 */
     void compose(eui::Ui& ui, const std::string& id, float width, float height, double dpi = 1);
+    /** @brief 在当前轴范围下构建含网格、刻度、图例和数据的矢量导出场景；尺寸为逻辑像素，无需 GPU。 */
+    ExportScene exportScene(double width, double height) const;
     /** @brief 在设备销毁前释放本对象持有的 GPU 资源，可重新 compose。 */
     void releaseGpu();
 
@@ -128,6 +136,10 @@ class PolarPlot {
     const PolarAxes& axes() const;
     /** @brief 设置窗口或组件标题文本。 */
     void setTitle(std::string title);
+    /** @brief 更新背景、坐标和交互配色；相同配色不触发数据重绘。 */
+    void setStyle(PlotStyle style);
+    /** @brief 借用当前绘图配色，后续 setStyle 会替换其内容。 */
+    const PlotStyle& style() const;
     /** @brief 组合圆形极坐标网格及数据；尺寸至少为 160x160 逻辑像素。 */
     void compose(eui::Ui& ui, const std::string& id, float width, float height, double dpi = 1);
     /** @brief 在所属窗口设备销毁前释放离屏 GPU 资源。 */
@@ -173,6 +185,10 @@ class HeatmapPlot {
     std::optional<FieldPick> probe() const;
     /** @brief 设置窗口或组件标题文本。 */
     void setTitle(std::string title);
+    /** @brief 更新背景、坐标和交互配色；相同配色不触发数据重绘。 */
+    void setStyle(PlotStyle style);
+    /** @brief 借用当前绘图配色，后续 setStyle 会替换其内容。 */
+    const PlotStyle& style() const;
     /** @brief 组合热力图、坐标轴和颜色条；支持拖拽、滚轮、Shift 框选及右键复位。 */
     void compose(eui::Ui& ui, const std::string& id, float width, float height, double dpi = 1);
     /** @brief 在所属窗口设备销毁前释放离屏 GPU 资源。 */

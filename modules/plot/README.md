@@ -16,6 +16,8 @@
 `VectorField`、`vectorArrows` 和 `streamlines` 提供共享规则网格上的箭头与固定步 RK4 流线。
 数学公式排版暂未实现；当前标注使用普通 UTF-8 文本。后续应接入成熟 TeX/MathML 引擎生成 SVG，
 而不是在 FreeType 字符层手工拼接分式和根式。`ExportScene` 提供 PNG、SVG 和 PDF 输出。
+`Plot::exportScene()` 导出当前曲线与坐标轴、刻度、单位、标题和图例。`PlotStyle::light()/dark()`
+统一控制二维、热力图、极坐标及三维绘图区配色，数据序列颜色仍由应用指定。
 `modules/plot/examples/scientific_plot_phase2.cpp` 将阶段二能力合并为一个可手测的 4×2 面板示例。
 
 ```cmake

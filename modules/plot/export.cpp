@@ -29,13 +29,19 @@ void validateScene(const ExportScene& scene) {
         validColor(path.color);
         if (!std::isfinite(path.lineWidth) || path.lineWidth < 0)
             throw std::invalid_argument("plot: invalid export line width");
-        for (const auto point : path.points)
-            if (!std::isfinite(point.x) || !std::isfinite(point.y))
-                throw std::invalid_argument("plot: invalid export path coordinate");
+        const auto validatePoints = [](const auto& points) {
+            for (const auto point : points)
+                if (!std::isfinite(point.x) || !std::isfinite(point.y))
+                    throw std::invalid_argument("plot: invalid export path coordinate");
+        };
+        validatePoints(path.points);
+        for (const auto& subpath : path.subpaths)
+            validatePoints(subpath);
     }
     for (const auto& text : scene.texts) {
         validColor(text.color);
-        if (!std::isfinite(text.fontSize) || text.fontSize <= 0 || !std::isfinite(text.position.x) || !std::isfinite(text.position.y))
+        if (!std::isfinite(text.fontSize) || text.fontSize <= 0 || !std::isfinite(text.position.x) ||
+            !std::isfinite(text.position.y) || !std::isfinite(text.width) || text.width < 0)
             throw std::invalid_argument("plot: invalid export text");
     }
     for (const auto& raster : scene.rasters)
@@ -83,6 +89,22 @@ std::string escapePdf(const std::string& value) {
         else result += char(c);
     }
     return result;
+}
+double helveticaWidth(const std::string& text, double size) {
+    // PDF 内置 Helvetica 的 ASCII 字宽，单位为 1/1000 em；用于匹配 UI 已测量的布局宽度。
+    static constexpr int widths[] = {
+        278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,
+        556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,
+        1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,
+        667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,
+        333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,
+        556,556,333,500,278,556,500,722,500,500,500,334,260,334,584
+    };
+    double width = 0;
+    for (unsigned char c : text) {
+        width += c >= 32 && c <= 126 ? widths[c - 32] : 556;
+    }
+    return width * size / 1000;
 }
 std::string pdfNumber(double value) {
     if (!std::isfinite(value))
@@ -152,19 +174,27 @@ void writeSvg(const ExportScene& scene, const std::string& filename) {
              << "\" width=\"" << raster.width << "\" height=\"" << raster.height
              << "\" preserveAspectRatio=\"none\" href=\"data:image/png;base64," << base64(pngBytes(raster)) << "\"/>\n";
     for (const auto& path : scene.paths) {
-        if (path.points.empty()) continue;
-        file << "<path d=\"M " << path.points.front().x << " " << path.points.front().y;
-        for (std::size_t index = 1; index < path.points.size(); ++index)
-            file << " L " << path.points[index].x << " " << path.points[index].y;
-        if (path.closed) file << " Z";
+        file << "<path d=\"";
+        const auto contour = [&](const auto& points) {
+            if (points.empty()) return;
+            file << "M " << points.front().x << " " << points.front().y;
+            for (std::size_t index = 1; index < points.size(); ++index)
+                file << " L " << points[index].x << " " << points[index].y;
+            if (path.closed) file << " Z ";
+        };
+        contour(path.points);
+        for (const auto& subpath : path.subpaths) contour(subpath);
         file << "\" fill=\"" << (path.filled ? color(path.color) : "none") << "\" stroke=\""
              << color(path.color) << "\" stroke-width=\"" << path.lineWidth << "\" opacity=\""
              << path.color[3] << "\"/>\n";
     }
-    for (const auto& text : scene.texts)
+    for (const auto& text : scene.texts) {
         file << "<text x=\"" << text.position.x << "\" y=\"" << text.position.y << "\" font-size=\""
              << text.fontSize << "\" fill=\"" << color(text.color) << "\" fill-opacity=\"" << text.color[3]
-             << "\">" << escapeXml(text.text) << "</text>\n";
+             << "\"";
+        if (text.width > 0) file << " textLength=\"" << text.width << "\" lengthAdjust=\"spacingAndGlyphs\"";
+        file << ">" << escapeXml(text.text) << "</text>\n";
+    }
     file << "</svg>\n";
     checkFile(file, "plot: failed writing SVG output");
 }
@@ -183,24 +213,29 @@ void writePdf(const ExportScene& scene, const std::string& filename) {
     }
     for (std::size_t i = 0; i < scene.paths.size(); ++i) {
         const auto& path = scene.paths[i];
-        if (path.points.empty()) continue;
         content << "q /Path" << i << " gs " << pdfNumber(path.color[0]) << " " << pdfNumber(path.color[1])
                 << " " << pdfNumber(path.color[2]) << " RG " << pdfNumber(path.lineWidth) << " w\n"
                 << pdfNumber(path.color[0]) << " " << pdfNumber(path.color[1]) << " "
-                << pdfNumber(path.color[2]) << " rg\n"
-                << pdfNumber(path.points.front().x) << " " << pdfNumber(scene.height - path.points.front().y)
-                << " m\n";
-        for (std::size_t index = 1; index < path.points.size(); ++index)
-            content << pdfNumber(path.points[index].x) << " "
-                    << pdfNumber(scene.height - path.points[index].y) << " l\n";
-        if (path.closed) content << "h\n";
-        content << (path.filled ? "B\nQ\n" : "S\nQ\n");
+                << pdfNumber(path.color[2]) << " rg\n";
+        const auto contour = [&](const auto& points) {
+            if (points.empty()) return;
+            content << pdfNumber(points.front().x) << " " << pdfNumber(scene.height - points.front().y) << " m\n";
+            for (std::size_t index = 1; index < points.size(); ++index)
+                content << pdfNumber(points[index].x) << " "
+                        << pdfNumber(scene.height - points[index].y) << " l\n";
+            if (path.closed) content << "h\n";
+        };
+        contour(path.points);
+        for (const auto& subpath : path.subpaths) contour(subpath);
+        content << (path.filled ? (path.lineWidth == 0 ? "f\nQ\n" : "B\nQ\n") : "S\nQ\n");
     }
     for (std::size_t i = 0; i < scene.texts.size(); ++i) {
         const auto& text = scene.texts[i];
         content << "q /Text" << i << " gs " << pdfNumber(text.color[0]) << " " << pdfNumber(text.color[1])
-                << " " << pdfNumber(text.color[2]) << " rg BT /F1 " << pdfNumber(text.fontSize) << " Tf "
-                << pdfNumber(text.position.x) << " " << pdfNumber(scene.height - text.position.y) << " Td ("
+                << " " << pdfNumber(text.color[2]) << " rg BT /F1 " << pdfNumber(text.fontSize) << " Tf ";
+        const double naturalWidth = helveticaWidth(text.text, text.fontSize);
+        if (text.width > 0 && naturalWidth > 0) content << pdfNumber(text.width / naturalWidth * 100) << " Tz ";
+        content << pdfNumber(text.position.x) << " " << pdfNumber(scene.height - text.position.y) << " Td ("
                 << escapePdf(text.text) << ") Tj ET Q\n";
     }
     const std::string stream = content.str();

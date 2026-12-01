@@ -16,7 +16,7 @@ std::unique_ptr<SceneRenderer3D> makeRenderer(Scene3D scene, const ViewState3D& 
     return std::make_unique<SceneRenderer3D>(std::move(scene), settings);
 }
 std::vector<ExportText> labels(const Scene3D& scene, const ViewState3D& view, const Rendered3D& frame,
-                               double dpi, const GpuSceneRenderer3D* gpu = nullptr) {
+                               double dpi, const PlotStyle& style, const GpuSceneRenderer3D* gpu = nullptr) {
     std::vector<ExportText> result;
     std::vector<std::array<double, 4>> occupied;
     auto add = [&](const Annotation3D& a, bool occlusion) {
@@ -40,7 +40,7 @@ std::vector<ExportText> labels(const Scene3D& scene, const ViewState3D& view, co
                     return;
             occupied.push_back({position.x, position.y - 12, width, 16});
         }
-        result.push_back({position, a.text, 12, {0.85f, 0.88f, 0.95f, 1}});
+        result.push_back({position, a.text, 12, style.text});
     };
     if (scene.showAxes)
         for (int dimension = 0; dimension < 3; ++dimension) {
@@ -65,6 +65,7 @@ struct Plot3D::State {
     Scene3D scene;
     ViewState3D view;
     RenderSettings3D settings;
+    PlotStyle style;
     Renderer texture;
     GpuSceneRenderer3D gpu;
     bool gpuFrame = false;
@@ -81,7 +82,10 @@ struct Plot3D::State {
     std::optional<Pick3D> selected;
     std::optional<Vec3> measureStart;
     std::optional<Measurement3D> measurement;
-    State(RenderSettings3D s, Budget b) : settings(s), texture(b), gpu(b) {}
+    State(RenderSettings3D s, Budget b) : settings(s), texture(b), gpu(b) {
+        style.background = s.background;
+        style.axes = s.axesColor;
+    }
 };
 Plot3D::Plot3D(RenderSettings3D s, Budget b) : state_(std::make_shared<State>(s, b)) {
     state_->renderer = makeRenderer(state_->scene, state_->view, state_->settings);
@@ -122,10 +126,27 @@ const ViewState3D& Plot3D::view() const { return state_->view; }
 void Plot3D::setSettings(RenderSettings3D settings) {
     auto renderer = makeRenderer(state_->scene, state_->view, settings);
     state_->settings = settings;
+    state_->style.background = settings.background;
+    state_->style.axes = settings.axesColor;
     state_->renderer = std::move(renderer);
     ++state_->sceneRevision;
     state_->dirty = true;
 }
+void Plot3D::setStyle(PlotStyle style) {
+    style.validate();
+    if (state_->style == style) {
+        return;
+    }
+    auto settings = state_->settings;
+    settings.background = style.background;
+    settings.axesColor = style.axes;
+    if (settings.background != state_->settings.background || settings.axesColor != state_->settings.axesColor) {
+        setSettings(settings);
+    }
+    state_->style = std::move(style);
+    state_->dirty = true;
+}
+const PlotStyle& Plot3D::style() const { return state_->style; }
 void Plot3D::setEnabled(bool enabled) {
     state_->enabled = enabled;
     if (!enabled) {
@@ -154,7 +175,7 @@ ExportScene Plot3D::exportScene(std::uint32_t w, std::uint32_t h, double textSca
     out.height = h;
     // The rendered raster already contains the configured background, including its alpha.
     out.background = {0, 0, 0, 0};
-    out.texts = labels(state_->scene, state_->view, frame, textScale);
+    out.texts = labels(state_->scene, state_->view, frame, textScale, state_->style);
     for (auto& text : out.texts) {
         text.position.x *= textScale;
         text.position.y *= textScale;
@@ -197,7 +218,7 @@ void Plot3D::compose(eui::Ui& ui, const std::string& id, float width, float heig
             s.frame = render(w, h);
             s.texture.uploadRgba(w, h, s.frame.rgba);
         }
-        s.texts = labels(s.scene, s.view, s.frame, renderDpi, s.gpuFrame ? &s.gpu : nullptr);
+        s.texts = labels(s.scene, s.view, s.frame, renderDpi, s.style, s.gpuFrame ? &s.gpu : nullptr);
         ++s.imageRevision;
         s.dirty = false;
     }

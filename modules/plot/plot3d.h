@@ -3,6 +3,7 @@
 #include "eui/dsl.h"
 #include "modules/plot/export.h"
 #include "modules/plot/renderer.h"
+#include "modules/plot/plot_style.h"
 #include "modules/plot/scene3d.h"
 
 namespace modules::plot {
@@ -37,6 +38,10 @@ class Plot3D {
     const ViewState3D &view() const;
     /** @brief 替换三维渲染预算、采样与背景配置。 */
     void setSettings(RenderSettings3D settings);
+    /** @brief 更新三维背景、坐标轴和标签配色；保留相机与源数据。 */
+    void setStyle(PlotStyle style);
+    /** @brief 借用当前三维绘图配色。 */
+    const PlotStyle& style() const;
     /** @brief 禁用交互时保留绘制内容，并取消当前拖动或探针。 */
     void setEnabled(bool enabled);
     /** @brief 重置绘图区自动范围或相机视图。 */

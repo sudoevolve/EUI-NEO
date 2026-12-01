@@ -202,6 +202,8 @@ struct RenderSettings3D {
     std::size_t maxStepsPerRay = 100000;
     /** @brief 背景填充色。 */
     std::array<float, 4> background{0.04f, 0.05f, 0.07f, 1};
+    /** @brief 三维坐标包围盒与刻度线颜色。 */
+    std::array<float, 4> axesColor{.5f, .55f, .65f, 1};
 };
 /** @brief CPU 渲染结果，包含左上原点 RGBA8 像素、深度与统计。 */
 struct Rendered3D {

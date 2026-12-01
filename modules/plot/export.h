@@ -19,6 +19,8 @@ struct ExportText {
     float fontSize = 12;
     /** @brief RGBA 绘制颜色。 */
     std::array<float, 4> color{1, 1, 1, 1};
+    /** @brief SVG/PDF 的目标文字宽度；0 使用输出字体的自然宽度，栅格导出忽略此值。 */
+    double width = 0;
 };
 /** @brief 导出场景中的折线或填充多边形。 */
 struct ExportPath {
@@ -32,6 +34,8 @@ struct ExportPath {
     std::array<float, 4> color{1, 1, 1, 1};
     /** @brief 绘制逻辑线宽。 */
     float lineWidth = 1;
+    /** @brief 同一填充中的独立子路径；用于连续三角网格，避免逐面抗锯齿接缝。 */
+    std::vector<std::vector<Point>> subpaths;
 };
 /** @brief 导出场景中的 RGBA8 像素与目标放置矩形。 */
 struct ExportRaster {
