@@ -304,6 +304,10 @@ Do not add new user apps to `examples/`. Core API examples belong in `examples/`
 
 ## Page Skeleton
 
+### C++ Formatting
+
+Write generated and edited DSL composition with one builder call per line, including `.build()`, indented beneath the receiver. Expand callback bodies, conditionals, and loops onto multiple lines; do not place a whole control or nested `.content(...)` body on one line. List sample variants and configuration array entries on separate lines; short color tuples may stay inline. Separate configuration, controls, and samples with blank lines. Review readability before finishing, and avoid comments that merely explain compressed code. Apply this convention to touched code without reformatting unrelated files.
+
 Write application files so the UI reads from top to bottom. Put `dslAppConfig()` near the top, then `compose()` as the root overview, then the page or region composition functions in visual order, and put small reusable helpers after the UI sections. Use short forward declarations when needed to keep this order. Comments should label meaningful sections such as root layout, sidebar, content host, Home, Settings, overlays, and custom primitive pieces; avoid line-by-line comments that repeat the code.
 
 Use this shape for `apps/<target>/app.cpp` or `apps/<target>.cpp`:
