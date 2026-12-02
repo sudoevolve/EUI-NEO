@@ -170,7 +170,9 @@ Uint32 windowIdForEvent(const SDL_Event& event) {
     case SDL_FINGERDOWN:
     case SDL_FINGERMOTION:
     case SDL_FINGERUP: return event.tfinger.windowID;
-    case SDL_DROPFILE: return event.drop.windowID;
+    case SDL_DROPBEGIN:
+    case SDL_DROPFILE:
+    case SDL_DROPCOMPLETE: return event.drop.windowID;
     default: return 0;
     }
 }
@@ -296,6 +298,20 @@ std::unordered_map<SDL_Window*, TouchState>& touchStates() {
     return states;
 }
 
+// SDL delivers one SDL_DROPFILE per path between DROPBEGIN and DROPCOMPLETE.
+// Accumulate the whole batch so FileDropEvent carries all paths at once,
+// matching the GLFW backend's single-callback semantics.
+struct FileDropBatch {
+    std::vector<std::string> paths;
+    double x = 0.0;
+    double y = 0.0;
+};
+
+std::unordered_map<SDL_Window*, FileDropBatch>& fileDropBatches() {
+    static std::unordered_map<SDL_Window*, FileDropBatch> batches;
+    return batches;
+}
+
 bool processInputEvent(SDL_Window* window,
                        const SDL_Event& event,
                        bool inputEnabled,
@@ -403,18 +419,33 @@ bool processInputEvent(SDL_Window* window,
             repaintRequested = true;
         }
         return true;
+    case SDL_DROPBEGIN: {
+        FileDropBatch& batch = fileDropBatches()[window];
+        batch.paths.clear();
+        int x = 0;
+        int y = 0;
+        SDL_GetMouseState(&x, &y);
+        batch.x = static_cast<double>(x);
+        batch.y = static_cast<double>(y);
+        return true;
+    }
     case SDL_DROPFILE: {
         if (event.drop.file != nullptr) {
             if (inputEnabled) {
-                int x = 0;
-                int y = 0;
-                SDL_GetMouseState(&x, &y);
-                core::queueFileDrop(window, static_cast<double>(x), static_cast<double>(y),
-                                    {std::string(event.drop.file)});
-                repaintRequested = true;
+                FileDropBatch& batch = fileDropBatches()[window];
+                batch.paths.emplace_back(event.drop.file);
             }
             SDL_free(event.drop.file);
         }
+        return true;
+    }
+    case SDL_DROPCOMPLETE: {
+        FileDropBatch& batch = fileDropBatches()[window];
+        if (inputEnabled && !batch.paths.empty()) {
+            core::queueFileDrop(window, batch.x, batch.y, std::move(batch.paths));
+            repaintRequested = true;
+        }
+        batch.paths.clear();
         return true;
     }
     case SDL_KEYDOWN:
@@ -454,6 +485,7 @@ bool processInputEvent(SDL_Window* window,
             event.window.event == SDL_WINDOWEVENT_CLOSE) {
             core::cancelInput(window);
             touchStates().erase(window);
+            fileDropBatches().erase(window);
         }
         return false;
     default:
@@ -596,6 +628,7 @@ void destroyManagedWindow(std::unique_ptr<ManagedWindow>& managed) {
         }
         core::releaseInputQueue(managed->window);
         touchStates().erase(managed->window);
+        fileDropBatches().erase(managed->window);
         if (managed->renderBackend) {
             core::render::ScopedRenderBackend scopedRenderBackend(*managed->renderBackend);
             managed->content.shutdown(false);
@@ -912,6 +945,7 @@ int eui_app_run() {
     childWindows.destroyAll(destroyManagedWindow);
     core::releaseInputQueue(window);
     touchStates().erase(window);
+    fileDropBatches().erase(window);
     core::platform::shutdownTray();
     renderBackend->makeCurrent();
     renderBackend->releaseRenderCache();
