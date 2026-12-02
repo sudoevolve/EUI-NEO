@@ -351,6 +351,7 @@ inline void cancelInput(window::Handle window) {
     queue.scrollY = 0.0;
     queue.touchScrollX = 0.0;
     queue.touchScrollY = 0.0;
+    queue.fileDrops.clear();
     cancelKeyboardInput(window);
 }
 
