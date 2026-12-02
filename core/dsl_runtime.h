@@ -172,6 +172,8 @@ private:
 
     void updateGesture(const GestureEvent& event, float dpiScale);
 
+    void updateFileDrop(const FileDropEvent& event, float dpiScale);
+
     void updateTextInput(const TextInputEvent& event);
 
     void updateKeyInput(const std::vector<KeyEvent>& events);

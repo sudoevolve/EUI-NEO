@@ -72,6 +72,8 @@ using PointerEvent = core::PointerEvent;
 using GesturePhase = core::GesturePhase;
 /** @copydoc core::GestureEvent */
 using GestureEvent = core::GestureEvent;
+/** @copydoc core::FileDropEvent */
+using FileDropEvent = core::FileDropEvent;
 /** @copydoc core::render::ShaderToyChannel */
 using ShaderToyChannel = core::render::ShaderToyChannel;
 /** @copydoc core::render::ShaderToyChannelKind */
