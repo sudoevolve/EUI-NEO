@@ -330,6 +330,28 @@ inline void Runtime::updateGesture(const GestureEvent& event, float dpiScale) {
     }
 }
 
+inline void Runtime::updateFileDrop(const FileDropEvent& event, float dpiScale) {
+    PointerEvent position;
+    position.x = event.x;
+    position.y = event.y;
+    const std::string targetId = hitTest(position, dpiScale, [](const Element& element) {
+        return static_cast<bool>(element.onFileDrop) && !element.disabled;
+    });
+    if (targetId.empty()) {
+        return;
+    }
+    if (isElementInDisabledTree(targetId)) {
+        return;
+    }
+    const Element* element = ui_.find(targetId);
+    if (element != nullptr && element->onFileDrop &&
+        !isElementInDisabledTree(targetId)) {
+        element->onFileDrop(event, toPixelRect(element->frame, dpiScale));
+        composeRequested_ = true;
+        paintRequested_ = true;
+    }
+}
+
 inline void Runtime::updateTextInput(const TextInputEvent& event) {
     if (focusedId_.empty()) {
         return;

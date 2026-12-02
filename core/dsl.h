@@ -321,6 +321,8 @@ struct Element {
     std::function<void(const ScrollEvent&)> onScroll;
     /** @brief 绑定多指平移、缩放和旋转手势回调。 */
     std::function<void(const GestureEvent&)> onGesture;
+    /** @brief 绑定外部文件拖入回调；事件坐标与 Rect 均为像素单位。 */
+    std::function<void(const FileDropEvent&, const Rect&)> onFileDrop;
     /** @brief 绑定 Runtime 滚动偏移变化通知。 */
     std::function<void(float)> onScrollOffsetChanged;
     /** @brief 绑定拖动回调；捕获按钮与增量由事件携带。 */
@@ -1056,6 +1058,13 @@ public:
     Derived& onGesture(std::function<void(const GestureEvent&)> callback) {
         element_->interactive = true;
         element_->onGesture = std::move(callback);
+        return self();
+    }
+
+    /** @brief 绑定外部文件拖入回调；事件坐标与传入的 Rect 均为像素单位。 */
+    Derived& onFileDrop(std::function<void(const FileDropEvent&, const Rect&)> callback) {
+        element_->interactive = true;
+        element_->onFileDrop = std::move(callback);
         return self();
     }
 
@@ -2306,6 +2315,7 @@ private:
                element.onScroll ||
                element.onScrollOffsetChanged ||
                element.onDrag ||
+               element.onFileDrop ||
                element.onTimer ||
                element.onFrame ||
                element.timerSeconds > 0.0f ||
@@ -2355,6 +2365,7 @@ private:
                element.onScroll ||
                element.onScrollOffsetChanged ||
                element.onDrag ||
+               element.onFileDrop ||
                element.onTimer ||
                element.onFrame ||
                element.timerSeconds > 0.0f ||

@@ -34,6 +34,7 @@
 #include <algorithm>
 #include <chrono>
 #include <memory>
+#include <string>
 #include <thread>
 #include <unordered_map>
 #include <vector>
@@ -169,6 +170,7 @@ Uint32 windowIdForEvent(const SDL_Event& event) {
     case SDL_FINGERDOWN:
     case SDL_FINGERMOTION:
     case SDL_FINGERUP: return event.tfinger.windowID;
+    case SDL_DROPFILE: return event.drop.windowID;
     default: return 0;
     }
 }
@@ -401,6 +403,20 @@ bool processInputEvent(SDL_Window* window,
             repaintRequested = true;
         }
         return true;
+    case SDL_DROPFILE: {
+        if (event.drop.file != nullptr) {
+            if (inputEnabled) {
+                int x = 0;
+                int y = 0;
+                SDL_GetMouseState(&x, &y);
+                core::queueFileDrop(window, static_cast<double>(x), static_cast<double>(y),
+                                    {std::string(event.drop.file)});
+                repaintRequested = true;
+            }
+            SDL_free(event.drop.file);
+        }
+        return true;
+    }
     case SDL_KEYDOWN:
     case SDL_KEYUP: {
         if (inputEnabled) {

@@ -40,6 +40,7 @@ struct InputQueue {
     double touchScrollX = 0.0;
     double touchScrollY = 0.0;
     std::vector<QueuedGestureEvent> gestures;
+    std::vector<FileDropEvent> fileDrops;
     GestureEvent lastGesture;
     bool gestureActive = false;
     std::uint64_t touchGeneration = 0;
@@ -262,6 +263,17 @@ inline void queueScrollInput(window::Handle window, double x, double y) {
     queue.scrollY += y;
 }
 
+/** @brief 入队外部文件拖放；坐标为窗口像素，消费时按 pointerScale 换算。 */
+inline void queueFileDrop(window::Handle window, double x, double y,
+                          std::vector<std::string> paths) {
+    detail::InputQueue& queue = detail::inputQueue(window);
+    FileDropEvent event;
+    event.x = x;
+    event.y = y;
+    event.paths = std::move(paths);
+    queue.fileDrops.push_back(std::move(event));
+}
+
 inline void queueTouchScrollInput(window::Handle window, double x, double y) {
     detail::InputQueue& queue = detail::inputQueue(window);
     queue.touchScrollX += x;
@@ -395,6 +407,19 @@ inline ScrollEvent consumeScrollInput(window::Handle window) {
     queue.touchScrollX = 0.0;
     queue.touchScrollY = 0.0;
     return scroll;
+}
+
+/** @brief 取出并清空文件拖放事件，坐标按 pointerScale 换算为像素单位。 */
+inline std::vector<FileDropEvent> consumeFileDropInput(window::Handle window, float pointerScale = 1.0f) {
+    detail::InputQueue& queue = detail::inputQueue(window);
+    std::vector<FileDropEvent> events = std::move(queue.fileDrops);
+    queue.fileDrops.clear();
+    const double scale = pointerScale > 0.0f ? pointerScale : 1.0;
+    for (FileDropEvent& event : events) {
+        event.x *= scale;
+        event.y *= scale;
+    }
+    return events;
 }
 
 inline std::vector<GestureEvent> consumeGestureInput(window::Handle window, float pointerScale = 1.0f,
