@@ -83,6 +83,7 @@ inline bool Runtime::update(core::window::Handle window, float deltaSeconds, flo
     TextInputEvent textInputEvent = consumeTextInput(window);
     ScrollEvent scrollEvent = consumeScrollInput(window);
     std::vector<GestureEvent> gestureEvents = consumeGestureInput(window, pointerScale, &gestureSequences);
+    std::vector<FileDropEvent> fileDropEvents = consumeFileDropInput(window, pointerScale);
     for (const PointerEvent& event : pointerEvents) {
         if (event.touch && event.isPress(PointerButton::Left)) {
             touchScrollMoved_ = false;
@@ -163,6 +164,11 @@ inline bool Runtime::update(core::window::Handle window, float deltaSeconds, flo
     }
     if (textInputEvent.hasInput()) {
         updateTextInput(textInputEvent);
+    }
+    for (const FileDropEvent& event : fileDropEvents) {
+        if (inputEnabled) {
+            updateFileDrop(event, dpiScale);
+        }
     }
     instances_.releaseUnseenTimers();
     updateImeCursorRect(window, dpiScale);

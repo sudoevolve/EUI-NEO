@@ -330,6 +330,25 @@ inline void Runtime::updateGesture(const GestureEvent& event, float dpiScale) {
     }
 }
 
+inline void Runtime::updateFileDrop(const FileDropEvent& event, float dpiScale) {
+    PointerEvent position;
+    position.x = event.x;
+    position.y = event.y;
+    // Match the pointer-click path: resolve the topmost interactive element so
+    // an interactive overlay (e.g. a modal scrim) consumes the drop instead of
+    // letting it fall through to a handler underneath.
+    const std::string targetId = hitTestInteractive(position, dpiScale);
+    if (targetId.empty() || isElementInDisabledTree(targetId)) {
+        return;
+    }
+    const Element* element = ui_.find(targetId);
+    if (element != nullptr && element->onFileDrop) {
+        element->onFileDrop(event, toPixelRect(element->frame, dpiScale));
+        composeRequested_ = true;
+        paintRequested_ = true;
+    }
+}
+
 inline void Runtime::updateTextInput(const TextInputEvent& event) {
     if (focusedId_.empty()) {
         return;
