@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace core {
 
@@ -259,6 +260,16 @@ struct GestureEvent {
     double rotation = 0.0;
     /** @brief 参与当前手势的触点数量。 */
     unsigned int touchCount = 0;
+};
+
+/** @brief 外部文件拖入窗口的事件；坐标与 PointerEvent 一致，使用像素单位。 */
+struct FileDropEvent {
+    /** @brief 被拖入的路径列表，UTF-8 编码，可能为文件或目录。 */
+    std::vector<std::string> paths;
+    /** @brief 横向坐标，单位遵循所属类型。 */
+    double x = 0.0;
+    /** @brief 纵向坐标，单位遵循所属类型。 */
+    double y = 0.0;
 };
 
 /** @brief 节点的 hover、按压、拖动和焦点状态，由 Runtime 更新。 */

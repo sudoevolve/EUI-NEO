@@ -74,6 +74,7 @@ void getSdlCursorPosition(Handle window, double& x, double& y) {
 
 void installInputCallbacks(Handle) {
     SDL_StartTextInput();
+    SDL_EventState(SDL_DROPFILE, SDL_ENABLE);
 }
 
 void uninstallInputCallbacks(Handle) {}
@@ -313,6 +314,25 @@ void installInputCallbacks(Handle window) {
     });
     glfwSetScrollCallback(glfwWindow, [](GLFWwindow* currentWindow, double xoffset, double yoffset) {
         core::queueScrollInput(currentWindow, xoffset, yoffset);
+    });
+    glfwSetDropCallback(glfwWindow, [](GLFWwindow* currentWindow, int pathCount, const char** paths) {
+        if (pathCount <= 0 || paths == nullptr) {
+            return;
+        }
+        std::vector<std::string> dropped;
+        dropped.reserve(static_cast<std::size_t>(pathCount));
+        for (int i = 0; i < pathCount; ++i) {
+            if (paths[i] != nullptr) {
+                dropped.emplace_back(paths[i]);
+            }
+        }
+        if (dropped.empty()) {
+            return;
+        }
+        double x = 0.0;
+        double y = 0.0;
+        glfwGetCursorPos(currentWindow, &x, &y);
+        core::queueFileDrop(currentWindow, x, y, std::move(dropped));
     });
     glfwSetCursorPosCallback(glfwWindow, [](GLFWwindow* currentWindow, double x, double y) {
         const core::detail::PointerState& state = core::detail::pointerState(currentWindow);
