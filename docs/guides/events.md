@@ -67,6 +67,27 @@ GLFW 在 Windows 上注册 `WM_TOUCH` 原始触点并过滤系统重复鼠标事
 
 Linux 构建 GLFW 原生触控需要相应的 XInput2 和 Wayland 开发文件及 `wayland-protocols`。使用外部 GLFW 时，只有能够检测到的原生后端会启用；Wayland 支持需要 GLFW 3.4，自定义源码 target 应提供 `GLFW_BUILD_X11` / `GLFW_BUILD_WAYLAND` 配置。自动测试覆盖触摸状态机、Wayland 回调转换及 X11/Wayland 初始化，但不能替代触摸屏和触控板实机验证。
 
+## FileDropEvent
+
+控件通过 `.onFileDrop([](const eui::FileDropEvent& event, const eui::Rect& bounds) { ... })`
+接收外部文件或目录。`event.paths` 保存 UTF-8 路径；`event.x/y` 和 `bounds` 使用 framebuffer 像素单位。
+命中最上层 interactive 节点后停止分发，`.blockPointer()` 遮罩会阻挡下层接收。
+
+GLFW 使用拖入回调中的光标位置。SDL2 不提供原始落点；Windows、X11 和 Cocoa 使用收到批次时的
+实时全局光标坐标，换算到接收窗口，可能与原始落点略有时间差。SDL2 Wayland 等无法可靠查询全局
+位置的平台会设置 `event.hasPosition=false`，坐标置零，不猜测控件目标。
+
+主窗口和子窗口配置均支持窗口级 `.onFileDrop`，在坐标未知或没有命中 interactive 节点时接收文件；
+已被控件或遮罩消费的事件不会再次分发。回调无需坐标也能处理 `event.paths`：
+
+```cpp
+app::DslAppConfig{}.onFileDrop([](const eui::FileDropEvent& event) {
+    // 导入 event.paths；仅在 event.hasPosition 为 true 时使用 event.x/y。
+});
+```
+
+窗口输入被模态子窗口禁用或失焦取消时，待处理的文件拖入也会清空。
+
 ## InteractionState
 
 ```cpp
@@ -139,6 +160,7 @@ ui.text("link")
 .onTextInput(callback)
 .onScroll(callback)
 .onGesture(callback)
+.onFileDrop(callback)
 .onDrag(callback)
 ```
 

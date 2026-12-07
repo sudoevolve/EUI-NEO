@@ -33,6 +33,8 @@ struct DslWindowRequest {
     DslWindowCompose compose;
     /** @brief 宽高是否使用 compose 逻辑单位。 */
     bool logicalSize = false;
+    /** @brief 未命中控件或无可靠坐标时的窗口级文件拖入回调。 */
+    std::function<void(const eui::FileDropEvent&)> onFileDrop;
 };
 
 /** @brief 借用应用窗口标题的 UTF-8 字符串。 */

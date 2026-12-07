@@ -25,6 +25,7 @@
 #include "core/app/dsl_window_runtime.h"
 #include "core/app/main_window_runtime.h"
 #include "core/input/input_state.h"
+#include "core/input/sdl_file_drop.h"
 #include "core/input/touch_tracker.h"
 #include "core/platform/platform.h"
 #include "core/platform/native_bridge.h"
@@ -305,6 +306,7 @@ struct FileDropBatch {
     std::vector<std::string> paths;
     double x = 0.0;
     double y = 0.0;
+    bool hasPosition = false;
 };
 
 std::unordered_map<SDL_Window*, FileDropBatch>& fileDropBatches() {
@@ -422,11 +424,7 @@ bool processInputEvent(SDL_Window* window,
     case SDL_DROPBEGIN: {
         FileDropBatch& batch = fileDropBatches()[window];
         batch.paths.clear();
-        int x = 0;
-        int y = 0;
-        SDL_GetMouseState(&x, &y);
-        batch.x = static_cast<double>(x);
-        batch.y = static_cast<double>(y);
+        batch.hasPosition = core::detail::sdlFileDropPosition(window, batch.x, batch.y);
         return true;
     }
     case SDL_DROPFILE: {
@@ -442,10 +440,10 @@ bool processInputEvent(SDL_Window* window,
     case SDL_DROPCOMPLETE: {
         FileDropBatch& batch = fileDropBatches()[window];
         if (inputEnabled && !batch.paths.empty()) {
-            core::queueFileDrop(window, batch.x, batch.y, std::move(batch.paths));
+            core::queueFileDrop(window, batch.x, batch.y, std::move(batch.paths), batch.hasPosition);
             repaintRequested = true;
         }
-        batch.paths.clear();
+        fileDropBatches().erase(window);
         return true;
     }
     case SDL_KEYDOWN:

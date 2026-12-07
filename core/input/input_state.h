@@ -265,11 +265,12 @@ inline void queueScrollInput(window::Handle window, double x, double y) {
 
 /** @brief 入队外部文件拖放；坐标为窗口像素，消费时按 pointerScale 换算。 */
 inline void queueFileDrop(window::Handle window, double x, double y,
-                          std::vector<std::string> paths) {
+                          std::vector<std::string> paths, bool hasPosition = true) {
     detail::InputQueue& queue = detail::inputQueue(window);
     FileDropEvent event;
-    event.x = x;
-    event.y = y;
+    event.x = hasPosition ? x : 0.0;
+    event.y = hasPosition ? y : 0.0;
+    event.hasPosition = hasPosition;
     event.paths = std::move(paths);
     queue.fileDrops.push_back(std::move(event));
 }

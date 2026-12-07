@@ -14,6 +14,7 @@ public:
         request_ = std::move(request);
         paintRequested_ = true;
         runtime_.setKeyEventHandler(request_.onKeyEvent);
+        runtime_.setFileDropHandler(request_.onFileDrop);
         return runtime_.initialize(window);
     }
 

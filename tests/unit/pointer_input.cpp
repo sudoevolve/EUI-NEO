@@ -7,6 +7,31 @@
 
 namespace {
 
+bool verifyFileDropQueue() {
+    int firstTag = 0, secondTag = 0;
+    const auto first = static_cast<core::window::Handle>(&firstTag);
+    const auto second = static_cast<core::window::Handle>(&secondTag);
+    core::queueFileDrop(first, 12.5, -3.0, {"目录/文件.txt", "folder"});
+    core::queueFileDrop(second, 20.0, 30.0, {"other"});
+    const auto events = core::consumeFileDropInput(first, 2.0f);
+    const bool scaled = events.size() == 1 && events[0].hasPosition &&
+        events[0].x == 25.0 && events[0].y == -6.0 &&
+        events[0].paths == std::vector<std::string>({"目录/文件.txt", "folder"}) &&
+        core::consumeFileDropInput(first).empty();
+    core::queueFileDrop(first, 99.0, 88.0, {"unknown"}, false);
+    const auto unknown = core::consumeFileDropInput(first, 2.0f);
+    const bool unknownPreserved = unknown.size() == 1 && !unknown[0].hasPosition &&
+        unknown[0].x == 0.0 && unknown[0].y == 0.0 && unknown[0].paths[0] == "unknown";
+    core::queueFileDrop(first, 1.0, 2.0, {"cancelled"});
+    core::cancelInput(first);
+    const bool cancelled = core::consumeFileDropInput(first).empty();
+    const auto isolated = core::consumeFileDropInput(second);
+    core::releaseInputQueue(first);
+    core::releaseInputQueue(second);
+    return scaled && unknownPreserved && cancelled && isolated.size() == 1 &&
+        isolated[0].paths[0] == "other" && isolated[0].x == 20.0;
+}
+
 bool verifyPointerQueue() {
     int firstTag = 0;
     int secondTag = 0;
@@ -422,6 +447,10 @@ bool verifyInteractionCapture() {
 } // namespace
 
 int main() {
+    if (!verifyFileDropQueue()) {
+        std::cerr << "File drop position, batching, cancellation or window isolation failed\n";
+        return 1;
+    }
     if (!verifyPointerQueue()) {
         std::cerr << "Pointer event ordering or window isolation failed\n";
         return 1;

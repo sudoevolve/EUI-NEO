@@ -331,19 +331,26 @@ inline void Runtime::updateGesture(const GestureEvent& event, float dpiScale) {
 }
 
 inline void Runtime::updateFileDrop(const FileDropEvent& event, float dpiScale) {
-    PointerEvent position;
-    position.x = event.x;
-    position.y = event.y;
-    // Match the pointer-click path: resolve the topmost interactive element so
-    // an interactive overlay (e.g. a modal scrim) consumes the drop instead of
-    // letting it fall through to a handler underneath.
-    const std::string targetId = hitTestInteractive(position, dpiScale);
-    if (targetId.empty() || isElementInDisabledTree(targetId)) {
-        return;
+    if (event.hasPosition && std::isfinite(event.x) && std::isfinite(event.y)) {
+        PointerEvent position;
+        position.x = event.x;
+        position.y = event.y;
+        const std::string targetId = hitTestInteractive(position, dpiScale);
+        if (!targetId.empty()) {
+            if (!isElementInDisabledTree(targetId)) {
+                const Element* element = ui_.find(targetId);
+                if (element != nullptr && element->onFileDrop) {
+                    element->onFileDrop(event, toPixelRect(element->frame, dpiScale));
+                    composeRequested_ = true;
+                    paintRequested_ = true;
+                }
+            }
+            // An interactive overlay consumes the drop even without a handler.
+            return;
+        }
     }
-    const Element* element = ui_.find(targetId);
-    if (element != nullptr && element->onFileDrop) {
-        element->onFileDrop(event, toPixelRect(element->frame, dpiScale));
+    if (fileDropHandler_) {
+        fileDropHandler_(event);
         composeRequested_ = true;
         paintRequested_ = true;
     }

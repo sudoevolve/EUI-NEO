@@ -8,6 +8,7 @@ int main() {
     assert(defaults.debugTitleIntervalValue == 1.0);
     assert(!defaults.startHandler);
     assert(!defaults.shutdownHandler);
+    assert(!defaults.fileDropHandler);
 #if defined(EUI_DEBUG_BUILD)
     assert(defaults.showDebugOverlayValue);
 #else
@@ -111,6 +112,16 @@ int main() {
     assert(static_cast<bool>(windowConfig.keyEventHandler));
     windowConfig.keyEventHandler({});
     assert(keyEvents == 2);
+
+    int fileDrops = 0;
+    config.onFileDrop([&](const eui::FileDropEvent& event) {
+        if (!event.hasPosition && event.paths.size() == 1) ++fileDrops;
+    });
+    windowConfig.onFileDrop(config.fileDropHandler);
+    const eui::FileDropEvent unknownDrop{{"example.txt"}, 0.0, 0.0, false};
+    config.fileDropHandler(unknownDrop);
+    windowConfig.fileDropHandler(unknownDrop);
+    assert(fileDrops == 2);
 
     config.title(std::string("Temporary title"));
     config.pageId(std::string("temporary_page"));

@@ -89,6 +89,8 @@ struct DslAppConfig {
     std::function<void()> shutdownHandler;
     /** @brief 初始客户区是否使用逻辑单位。 */
     bool logicalWindowSizeValue = false;
+    /** @brief 未命中控件或无可靠坐标时的窗口级文件拖入回调。 */
+    std::function<void(const eui::FileDropEvent&)> fileDropHandler;
 
     /** @brief 设置窗口或组件标题文本。 */
     DslAppConfig& title(std::string value) { titleValue = std::move(value); return *this; }
@@ -210,6 +212,11 @@ struct DslAppConfig {
         keyEventHandler = std::move(handler);
         return *this;
     }
+    /** @brief 绑定窗口级拖入回调；使用坐标前先检查 event.hasPosition。 */
+    DslAppConfig& onFileDrop(std::function<void(const eui::FileDropEvent&)> handler) {
+        fileDropHandler = std::move(handler);
+        return *this;
+    }
     /** @brief 主窗口和 Runtime 初始化后、首次 compose 前，在 UI/渲染线程调用一次。 */
     DslAppConfig& onStart(std::function<void()> handler) {
         startHandler = std::move(handler);
@@ -240,6 +247,8 @@ struct DslWindowConfig {
     std::function<void(const eui::KeyEvent&)> keyEventHandler;
     /** @brief 初始客户区是否使用逻辑单位。 */
     bool logicalWindowSizeValue = false;
+    /** @brief 未命中控件或无可靠坐标时的窗口级文件拖入回调。 */
+    std::function<void(const eui::FileDropEvent&)> fileDropHandler;
 
     /** @brief 设置窗口或组件标题文本。 */
     DslWindowConfig& title(std::string value) { titleValue = std::move(value); return *this; }
@@ -269,6 +278,11 @@ struct DslWindowConfig {
     /** @brief 绑定键盘逻辑键回调；文字与 IME 输入走独立接口。 */
     DslWindowConfig& onKeyEvent(std::function<void(const eui::KeyEvent&)> handler) {
         keyEventHandler = std::move(handler);
+        return *this;
+    }
+    /** @brief 绑定窗口级拖入回调；使用坐标前先检查 event.hasPosition。 */
+    DslWindowConfig& onFileDrop(std::function<void(const eui::FileDropEvent&)> handler) {
+        fileDropHandler = std::move(handler);
         return *this;
     }
 };

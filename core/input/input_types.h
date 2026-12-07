@@ -270,6 +270,8 @@ struct FileDropEvent {
     double x = 0.0;
     /** @brief 纵向坐标，单位遵循所属类型。 */
     double y = 0.0;
+    /** @brief 坐标是否有效；SDL2 Wayland 等无法查询落点的平台为 false。 */
+    bool hasPosition = true;
 };
 
 /** @brief 节点的 hover、按压、拖动和焦点状态，由 Runtime 更新。 */

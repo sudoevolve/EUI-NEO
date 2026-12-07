@@ -38,6 +38,10 @@ public:
         keyEventHandler_ = std::move(handler);
     }
 
+    void setFileDropHandler(std::function<void(const FileDropEvent&)> handler) {
+        fileDropHandler_ = std::move(handler);
+    }
+
     template <typename ComposeFn>
     void compose(const std::string& pageId, float logicalWidth, float logicalHeight, ComposeFn&& composeFn);
 
@@ -302,6 +306,7 @@ private:
     std::string focusedId_;
     bool focusVisible_ = false;
     std::function<void(const KeyEvent&)> keyEventHandler_;
+    std::function<void(const FileDropEvent&)> fileDropHandler_;
     RenderTransform focusedElementRenderTransform_;
     bool focusedElementRenderTransformValid_ = false;
     float logicalWidth_ = 0.0f;
