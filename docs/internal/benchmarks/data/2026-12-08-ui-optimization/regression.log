@@ -1,0 +1,564 @@
+﻿Test project C:/Users/Administrator/Documents/GitHub/EUI-NEO/build-pr130-fix-glfw-opengl
+      Start  1: accessibility_probe
+ 1/55 Test  #1: accessibility_probe ..............   Passed    0.17 sec
+      Start  2: data_tools_probe
+ 2/55 Test  #2: data_tools_probe .................   Passed    0.30 sec
+      Start  3: desktop_controls_probe
+ 3/55 Test  #3: desktop_controls_probe ...........   Passed    0.24 sec
+      Start  4: dsl_app_lifecycle_probe
+ 4/55 Test  #4: dsl_app_lifecycle_probe ..........   Passed    0.19 sec
+      Start  5: file_drop_probe
+ 5/55 Test  #5: file_drop_probe ..................   Passed    0.14 sec
+      Start  6: frame_presentation_probe
+ 6/55 Test  #6: frame_presentation_probe .........   Passed    0.18 sec
+      Start  7: gpu_image_probe
+ 7/55 Test  #7: gpu_image_probe ..................   Passed    0.54 sec
+      Start  8: input_runtime_probe
+ 8/55 Test  #8: input_runtime_probe ..............   Passed    0.19 sec
+      Start  9: linux_touch_probe
+ 9/55 Test  #9: linux_touch_probe ................***Skipped   0.07 sec
+      Start 10: markdown_viewport_probe
+10/55 Test #10: markdown_viewport_probe ..........   Passed    0.45 sec
+      Start 11: polyline_probe
+11/55 Test #11: polyline_probe ...................   Passed    0.20 sec
+      Start 12: render_clear_probe
+12/55 Test #12: render_clear_probe ...............   Passed    0.27 sec
+      Start 13: render_context_probe
+13/55 Test #13: render_context_probe .............   Passed    0.28 sec
+      Start 14: runtime_optimization_probe
+14/55 Test #14: runtime_optimization_probe .......   Passed    0.74 sec
+      Start 15: sdl_touch_probe
+15/55 Test #15: sdl_touch_probe ..................***Skipped   0.06 sec
+      Start 16: shadertoy_probe
+16/55 Test #16: shadertoy_probe ..................   Passed    0.22 sec
+      Start 17: shadertoy_runtime_probe
+17/55 Test #17: shadertoy_runtime_probe ..........   Passed    0.16 sec
+      Start 18: state_color_probe
+18/55 Test #18: state_color_probe ................   Passed    0.23 sec
+      Start 19: window_only_probe
+19/55 Test #19: window_only_probe ................   Passed    0.24 sec
+      Start 20: windows_touch_probe
+20/55 Test #20: windows_touch_probe ..............   Passed    0.17 sec
+      Start 21: async_tasks
+21/55 Test #21: async_tasks ......................   Passed    0.02 sec
+      Start 22: audio_api
+22/55 Test #22: audio_api ........................   Passed    0.06 sec
+      Start 23: color_hex
+23/55 Test #23: color_hex ........................   Passed    0.06 sec
+      Start 24: datatable
+24/55 Test #24: datatable ........................   Passed    0.22 sec
+      Start 25: datatable_selection
+25/55 Test #25: datatable_selection ..............   Passed    0.08 sec
+      Start 26: desktop_controls
+26/55 Test #26: desktop_controls .................   Passed    0.14 sec
+      Start 27: dirty_rects
+27/55 Test #27: dirty_rects ......................   Passed    0.06 sec
+      Start 28: dsl_app_config
+28/55 Test #28: dsl_app_config ...................   Passed    0.06 sec
+      Start 29: gpu_image
+29/55 Test #29: gpu_image ........................   Passed    0.10 sec
+      Start 30: image_cache
+30/55 Test #30: image_cache ......................   Passed    0.63 sec
+      Start 31: image_path_resolution
+31/55 Test #31: image_path_resolution ............   Passed    0.12 sec
+      Start 32: image_stream
+32/55 Test #32: image_stream .....................   Passed    0.10 sec
+      Start 33: image_stream_primitive
+33/55 Test #33: image_stream_primitive ...........   Passed    0.10 sec
+      Start 34: image_theme_color
+34/55 Test #34: image_theme_color ................   Passed    0.18 sec
+      Start 35: ime_rect
+35/55 Test #35: ime_rect .........................   Passed    0.10 sec
+      Start 36: input_editing
+36/55 Test #36: input_editing ....................   Passed    0.43 sec
+      Start 37: input_history_budget
+37/55 Test #37: input_history_budget .............   Passed    0.02 sec
+      Start 38: input_model
+38/55 Test #38: input_model ......................   Passed    0.12 sec
+      Start 39: input_scrollbar
+39/55 Test #39: input_scrollbar ..................   Passed    0.19 sec
+      Start 40: json
+40/55 Test #40: json .............................   Passed    0.06 sec
+      Start 41: layout_numeric
+41/55 Test #41: layout_numeric ...................   Passed    0.05 sec
+      Start 42: linechart_realtime
+42/55 Test #42: linechart_realtime ...............   Passed    0.17 sec
+      Start 43: markdown_viewport
+43/55 Test #43: markdown_viewport ................   Passed    0.32 sec
+      Start 44: platform_dialog
+44/55 Test #44: platform_dialog ..................   Passed    1.19 sec
+      Start 45: pointer_input
+45/55 Test #45: pointer_input ....................   Passed    0.09 sec
+      Start 46: runtime_spatial_index
+46/55 Test #46: runtime_spatial_index ............   Passed    0.20 sec
+      Start 47: shadertoy_graph
+47/55 Test #47: shadertoy_graph ..................   Passed    0.06 sec
+      Start 48: shadertoy_packaged_assets
+48/55 Test #48: shadertoy_packaged_assets ........   Passed    0.11 sec
+      Start 49: shadertoy_primitive
+49/55 Test #49: shadertoy_primitive ..............   Passed    0.10 sec
+      Start 50: signal
+50/55 Test #50: signal ...........................   Passed    0.07 sec
+      Start 51: slider_subtree_z_order
+51/55 Test #51: slider_subtree_z_order ...........   Passed    0.03 sec
+      Start 52: svg_source
+52/55 Test #52: svg_source .......................   Passed    0.12 sec
+      Start 53: text_metrics_cache
+53/55 Test #53: text_metrics_cache ...............   Passed    0.55 sec
+      Start 54: text_overflow_layout
+54/55 Test #54: text_overflow_layout .............   Passed    0.09 sec
+      Start 55: ui_state
+55/55 Test #55: ui_state .........................   Passed    0.08 sec
+
+100% tests passed, 0 tests failed out of 55
+
+Label Time Summary:
+probe    =   5.07 sec*proc (20 tests)
+unit     =   6.08 sec*proc (35 tests)
+
+Total Test time (real) =  11.21 sec
+
+The following tests did not run:
+	  9 - linux_touch_probe (Skipped)
+	 15 - sdl_touch_probe (Skipped)
+Test project C:/Users/Administrator/Documents/GitHub/EUI-NEO/build-pr130-fix-glfw-vulkan
+      Start  1: accessibility_probe
+ 1/55 Test  #1: accessibility_probe ..............   Passed    0.35 sec
+      Start  2: data_tools_probe
+ 2/55 Test  #2: data_tools_probe .................   Passed    0.60 sec
+      Start  3: desktop_controls_probe
+ 3/55 Test  #3: desktop_controls_probe ...........   Passed    0.70 sec
+      Start  4: dsl_app_lifecycle_probe
+ 4/55 Test  #4: dsl_app_lifecycle_probe ..........   Passed    0.43 sec
+      Start  5: file_drop_probe
+ 5/55 Test  #5: file_drop_probe ..................   Passed    0.22 sec
+      Start  6: frame_presentation_probe
+ 6/55 Test  #6: frame_presentation_probe .........   Passed    0.58 sec
+      Start  7: gpu_image_probe
+ 7/55 Test  #7: gpu_image_probe ..................   Passed    4.32 sec
+      Start  8: input_runtime_probe
+ 8/55 Test  #8: input_runtime_probe ..............   Passed    0.46 sec
+      Start  9: linux_touch_probe
+ 9/55 Test  #9: linux_touch_probe ................***Skipped   0.06 sec
+      Start 10: markdown_viewport_probe
+10/55 Test #10: markdown_viewport_probe ..........***Skipped   0.06 sec
+      Start 11: polyline_probe
+11/55 Test #11: polyline_probe ...................   Passed    0.52 sec
+      Start 12: render_clear_probe
+12/55 Test #12: render_clear_probe ...............   Passed    0.61 sec
+      Start 13: render_context_probe
+13/55 Test #13: render_context_probe .............   Passed    0.52 sec
+      Start 14: runtime_optimization_probe
+14/55 Test #14: runtime_optimization_probe .......***Skipped   0.10 sec
+      Start 15: sdl_touch_probe
+15/55 Test #15: sdl_touch_probe ..................***Skipped   0.06 sec
+      Start 16: shadertoy_probe
+16/55 Test #16: shadertoy_probe ..................   Passed    0.82 sec
+      Start 17: shadertoy_runtime_probe
+17/55 Test #17: shadertoy_runtime_probe ..........   Passed    0.37 sec
+      Start 18: state_color_probe
+18/55 Test #18: state_color_probe ................   Passed    2.08 sec
+      Start 19: window_only_probe
+19/55 Test #19: window_only_probe ................   Passed    0.42 sec
+      Start 20: windows_touch_probe
+20/55 Test #20: windows_touch_probe ..............   Passed    0.18 sec
+      Start 21: async_tasks
+21/55 Test #21: async_tasks ......................   Passed    0.07 sec
+      Start 22: audio_api
+22/55 Test #22: audio_api ........................   Passed    0.10 sec
+      Start 23: color_hex
+23/55 Test #23: color_hex ........................   Passed    0.08 sec
+      Start 24: datatable
+24/55 Test #24: datatable ........................   Passed    0.26 sec
+      Start 25: datatable_selection
+25/55 Test #25: datatable_selection ..............   Passed    0.08 sec
+      Start 26: desktop_controls
+26/55 Test #26: desktop_controls .................   Passed    0.19 sec
+      Start 27: dirty_rects
+27/55 Test #27: dirty_rects ......................   Passed    0.07 sec
+      Start 28: dsl_app_config
+28/55 Test #28: dsl_app_config ...................   Passed    0.08 sec
+      Start 29: gpu_image
+29/55 Test #29: gpu_image ........................   Passed    0.11 sec
+      Start 30: image_cache
+30/55 Test #30: image_cache ......................   Passed    0.81 sec
+      Start 31: image_path_resolution
+31/55 Test #31: image_path_resolution ............   Passed    0.14 sec
+      Start 32: image_stream
+32/55 Test #32: image_stream .....................   Passed    0.14 sec
+      Start 33: image_stream_primitive
+33/55 Test #33: image_stream_primitive ...........   Passed    0.12 sec
+      Start 34: image_theme_color
+34/55 Test #34: image_theme_color ................   Passed    0.20 sec
+      Start 35: ime_rect
+35/55 Test #35: ime_rect .........................   Passed    0.11 sec
+      Start 36: input_editing
+36/55 Test #36: input_editing ....................   Passed    0.52 sec
+      Start 37: input_history_budget
+37/55 Test #37: input_history_budget .............   Passed    0.02 sec
+      Start 38: input_model
+38/55 Test #38: input_model ......................   Passed    0.16 sec
+      Start 39: input_scrollbar
+39/55 Test #39: input_scrollbar ..................   Passed    0.20 sec
+      Start 40: json
+40/55 Test #40: json .............................   Passed    0.07 sec
+      Start 41: layout_numeric
+41/55 Test #41: layout_numeric ...................   Passed    0.08 sec
+      Start 42: linechart_realtime
+42/55 Test #42: linechart_realtime ...............   Passed    0.27 sec
+      Start 43: markdown_viewport
+43/55 Test #43: markdown_viewport ................   Passed    0.38 sec
+      Start 44: platform_dialog
+44/55 Test #44: platform_dialog ..................   Passed    1.14 sec
+      Start 45: pointer_input
+45/55 Test #45: pointer_input ....................   Passed    0.09 sec
+      Start 46: runtime_spatial_index
+46/55 Test #46: runtime_spatial_index ............   Passed    0.19 sec
+      Start 47: shadertoy_graph
+47/55 Test #47: shadertoy_graph ..................   Passed    0.07 sec
+      Start 48: shadertoy_packaged_assets
+48/55 Test #48: shadertoy_packaged_assets ........   Passed    0.13 sec
+      Start 49: shadertoy_primitive
+49/55 Test #49: shadertoy_primitive ..............   Passed    0.12 sec
+      Start 50: signal
+50/55 Test #50: signal ...........................   Passed    0.11 sec
+      Start 51: slider_subtree_z_order
+51/55 Test #51: slider_subtree_z_order ...........   Passed    0.09 sec
+      Start 52: svg_source
+52/55 Test #52: svg_source .......................   Passed    0.14 sec
+      Start 53: text_metrics_cache
+53/55 Test #53: text_metrics_cache ...............   Passed    0.61 sec
+      Start 54: text_overflow_layout
+54/55 Test #54: text_overflow_layout .............   Passed    0.11 sec
+      Start 55: ui_state
+55/55 Test #55: ui_state .........................   Passed    0.11 sec
+
+100% tests passed, 0 tests failed out of 55
+
+Label Time Summary:
+probe    =  13.46 sec*proc (20 tests)
+unit     =   7.16 sec*proc (35 tests)
+
+Total Test time (real) =  20.68 sec
+
+The following tests did not run:
+	  9 - linux_touch_probe (Skipped)
+	 10 - markdown_viewport_probe (Skipped)
+	 14 - runtime_optimization_probe (Skipped)
+	 15 - sdl_touch_probe (Skipped)
+Test project C:/Users/Administrator/Documents/GitHub/EUI-NEO/build-pr130-fix-sdl2-opengl
+      Start  1: accessibility_probe
+ 1/55 Test  #1: accessibility_probe ..............   Passed    0.18 sec
+      Start  2: data_tools_probe
+ 2/55 Test  #2: data_tools_probe .................   Passed    0.42 sec
+      Start  3: desktop_controls_probe
+ 3/55 Test  #3: desktop_controls_probe ...........   Passed    0.38 sec
+      Start  4: dsl_app_lifecycle_probe
+ 4/55 Test  #4: dsl_app_lifecycle_probe ..........   Passed    0.26 sec
+      Start  5: file_drop_probe
+ 5/55 Test  #5: file_drop_probe ..................   Passed    0.17 sec
+      Start  6: frame_presentation_probe
+ 6/55 Test  #6: frame_presentation_probe .........   Passed    0.26 sec
+      Start  7: gpu_image_probe
+ 7/55 Test  #7: gpu_image_probe ..................   Passed    0.56 sec
+      Start  8: input_runtime_probe
+ 8/55 Test  #8: input_runtime_probe ..............   Passed    0.21 sec
+      Start  9: linux_touch_probe
+ 9/55 Test  #9: linux_touch_probe ................***Skipped   0.07 sec
+      Start 10: markdown_viewport_probe
+10/55 Test #10: markdown_viewport_probe ..........   Passed    0.57 sec
+      Start 11: polyline_probe
+11/55 Test #11: polyline_probe ...................   Passed    0.29 sec
+      Start 12: render_clear_probe
+12/55 Test #12: render_clear_probe ...............   Passed    0.32 sec
+      Start 13: render_context_probe
+13/55 Test #13: render_context_probe .............   Passed    0.32 sec
+      Start 14: runtime_optimization_probe
+14/55 Test #14: runtime_optimization_probe .......   Passed    0.92 sec
+      Start 15: sdl_touch_probe
+15/55 Test #15: sdl_touch_probe ..................   Passed    0.23 sec
+      Start 16: shadertoy_probe
+16/55 Test #16: shadertoy_probe ..................   Passed    0.32 sec
+      Start 17: shadertoy_runtime_probe
+17/55 Test #17: shadertoy_runtime_probe ..........   Passed    0.24 sec
+      Start 18: state_color_probe
+18/55 Test #18: state_color_probe ................   Passed    0.32 sec
+      Start 19: window_only_probe
+19/55 Test #19: window_only_probe ................   Passed    0.34 sec
+      Start 20: windows_touch_probe
+20/55 Test #20: windows_touch_probe ..............***Skipped   0.08 sec
+      Start 21: async_tasks
+21/55 Test #21: async_tasks ......................   Passed    0.14 sec
+      Start 22: audio_api
+22/55 Test #22: audio_api ........................   Passed    0.08 sec
+      Start 23: color_hex
+23/55 Test #23: color_hex ........................   Passed    0.08 sec
+      Start 24: datatable
+24/55 Test #24: datatable ........................   Passed    0.40 sec
+      Start 25: datatable_selection
+25/55 Test #25: datatable_selection ..............   Passed    0.14 sec
+      Start 26: desktop_controls
+26/55 Test #26: desktop_controls .................   Passed    0.24 sec
+      Start 27: dirty_rects
+27/55 Test #27: dirty_rects ......................   Passed    0.08 sec
+      Start 28: dsl_app_config
+28/55 Test #28: dsl_app_config ...................   Passed    0.08 sec
+      Start 29: gpu_image
+29/55 Test #29: gpu_image ........................   Passed    0.20 sec
+      Start 30: image_cache
+30/55 Test #30: image_cache ......................   Passed    0.81 sec
+      Start 31: image_path_resolution
+31/55 Test #31: image_path_resolution ............   Passed    0.25 sec
+      Start 32: image_stream
+32/55 Test #32: image_stream .....................   Passed    0.16 sec
+      Start 33: image_stream_primitive
+33/55 Test #33: image_stream_primitive ...........   Passed    0.20 sec
+      Start 34: image_theme_color
+34/55 Test #34: image_theme_color ................   Passed    0.31 sec
+      Start 35: ime_rect
+35/55 Test #35: ime_rect .........................   Passed    0.12 sec
+      Start 36: input_editing
+36/55 Test #36: input_editing ....................   Passed    0.59 sec
+      Start 37: input_history_budget
+37/55 Test #37: input_history_budget .............   Passed    0.03 sec
+      Start 38: input_model
+38/55 Test #38: input_model ......................   Passed    0.24 sec
+      Start 39: input_scrollbar
+39/55 Test #39: input_scrollbar ..................   Passed    0.29 sec
+      Start 40: json
+40/55 Test #40: json .............................   Passed    0.09 sec
+      Start 41: layout_numeric
+41/55 Test #41: layout_numeric ...................   Passed    0.09 sec
+      Start 42: linechart_realtime
+42/55 Test #42: linechart_realtime ...............   Passed    0.44 sec
+      Start 43: markdown_viewport
+43/55 Test #43: markdown_viewport ................   Passed    0.64 sec
+      Start 44: platform_dialog
+44/55 Test #44: platform_dialog ..................   Passed    1.51 sec
+      Start 45: pointer_input
+45/55 Test #45: pointer_input ....................   Passed    0.12 sec
+      Start 46: runtime_spatial_index
+46/55 Test #46: runtime_spatial_index ............   Passed    0.22 sec
+      Start 47: shadertoy_graph
+47/55 Test #47: shadertoy_graph ..................   Passed    0.09 sec
+      Start 48: shadertoy_packaged_assets
+48/55 Test #48: shadertoy_packaged_assets ........   Passed    0.19 sec
+      Start 49: shadertoy_primitive
+49/55 Test #49: shadertoy_primitive ..............   Passed    0.19 sec
+      Start 50: signal
+50/55 Test #50: signal ...........................   Passed    0.21 sec
+      Start 51: slider_subtree_z_order
+51/55 Test #51: slider_subtree_z_order ...........   Passed    0.13 sec
+      Start 52: svg_source
+52/55 Test #52: svg_source .......................   Passed    0.26 sec
+      Start 53: text_metrics_cache
+53/55 Test #53: text_metrics_cache ...............   Passed    0.84 sec
+      Start 54: text_overflow_layout
+54/55 Test #54: text_overflow_layout .............   Passed    0.20 sec
+      Start 55: ui_state
+55/55 Test #55: ui_state .........................   Passed    0.17 sec
+
+100% tests passed, 0 tests failed out of 55
+
+Label Time Summary:
+probe    =   6.45 sec*proc (20 tests)
+unit     =   9.80 sec*proc (35 tests)
+
+Total Test time (real) =  16.32 sec
+
+The following tests did not run:
+	  9 - linux_touch_probe (Skipped)
+	 20 - windows_touch_probe (Skipped)
+Test project C:/Users/Administrator/Documents/GitHub/EUI-NEO/build-pr130-fix-sdl2-vulkan
+      Start  1: accessibility_probe
+ 1/55 Test  #1: accessibility_probe ..............   Passed    0.46 sec
+      Start  2: data_tools_probe
+ 2/55 Test  #2: data_tools_probe .................   Passed    0.71 sec
+      Start  3: desktop_controls_probe
+ 3/55 Test  #3: desktop_controls_probe ...........   Passed    0.77 sec
+      Start  4: dsl_app_lifecycle_probe
+ 4/55 Test  #4: dsl_app_lifecycle_probe ..........   Passed    0.52 sec
+      Start  5: file_drop_probe
+ 5/55 Test  #5: file_drop_probe ..................   Passed    0.38 sec
+      Start  6: frame_presentation_probe
+ 6/55 Test  #6: frame_presentation_probe .........   Passed    0.62 sec
+      Start  7: gpu_image_probe
+ 7/55 Test  #7: gpu_image_probe ..................   Passed    3.93 sec
+      Start  8: input_runtime_probe
+ 8/55 Test  #8: input_runtime_probe ..............   Passed    0.44 sec
+      Start  9: linux_touch_probe
+ 9/55 Test  #9: linux_touch_probe ................***Skipped   0.07 sec
+      Start 10: markdown_viewport_probe
+10/55 Test #10: markdown_viewport_probe ..........***Skipped   0.08 sec
+      Start 11: polyline_probe
+11/55 Test #11: polyline_probe ...................   Passed    0.60 sec
+      Start 12: render_clear_probe
+12/55 Test #12: render_clear_probe ...............   Passed    0.66 sec
+      Start 13: render_context_probe
+13/55 Test #13: render_context_probe .............   Passed    0.57 sec
+      Start 14: runtime_optimization_probe
+14/55 Test #14: runtime_optimization_probe .......***Skipped   0.13 sec
+      Start 15: sdl_touch_probe
+15/55 Test #15: sdl_touch_probe ..................   Passed    0.24 sec
+      Start 16: shadertoy_probe
+16/55 Test #16: shadertoy_probe ..................   Passed    0.79 sec
+      Start 17: shadertoy_runtime_probe
+17/55 Test #17: shadertoy_runtime_probe ..........   Passed    0.44 sec
+      Start 18: state_color_probe
+18/55 Test #18: state_color_probe ................   Passed    1.37 sec
+      Start 19: window_only_probe
+19/55 Test #19: window_only_probe ................   Passed    0.47 sec
+      Start 20: windows_touch_probe
+20/55 Test #20: windows_touch_probe ..............***Skipped   0.08 sec
+      Start 21: async_tasks
+21/55 Test #21: async_tasks ......................   Passed    0.15 sec
+      Start 22: audio_api
+22/55 Test #22: audio_api ........................   Passed    0.10 sec
+      Start 23: color_hex
+23/55 Test #23: color_hex ........................   Passed    0.07 sec
+      Start 24: datatable
+24/55 Test #24: datatable ........................   Passed    0.39 sec
+      Start 25: datatable_selection
+25/55 Test #25: datatable_selection ..............   Passed    0.15 sec
+      Start 26: desktop_controls
+26/55 Test #26: desktop_controls .................   Passed    0.27 sec
+      Start 27: dirty_rects
+27/55 Test #27: dirty_rects ......................   Passed    0.08 sec
+      Start 28: dsl_app_config
+28/55 Test #28: dsl_app_config ...................   Passed    0.08 sec
+      Start 29: gpu_image
+29/55 Test #29: gpu_image ........................   Passed    0.19 sec
+      Start 30: image_cache
+30/55 Test #30: image_cache ......................   Passed    0.92 sec
+      Start 31: image_path_resolution
+31/55 Test #31: image_path_resolution ............   Passed    0.20 sec
+      Start 32: image_stream
+32/55 Test #32: image_stream .....................   Passed    0.14 sec
+      Start 33: image_stream_primitive
+33/55 Test #33: image_stream_primitive ...........   Passed    0.18 sec
+      Start 34: image_theme_color
+34/55 Test #34: image_theme_color ................   Passed    0.33 sec
+      Start 35: ime_rect
+35/55 Test #35: ime_rect .........................   Passed    0.13 sec
+      Start 36: input_editing
+36/55 Test #36: input_editing ....................   Passed    0.67 sec
+      Start 37: input_history_budget
+37/55 Test #37: input_history_budget .............   Passed    0.03 sec
+      Start 38: input_model
+38/55 Test #38: input_model ......................   Passed    0.21 sec
+      Start 39: input_scrollbar
+39/55 Test #39: input_scrollbar ..................   Passed    0.31 sec
+      Start 40: json
+40/55 Test #40: json .............................   Passed    0.08 sec
+      Start 41: layout_numeric
+41/55 Test #41: layout_numeric ...................   Passed    0.08 sec
+      Start 42: linechart_realtime
+42/55 Test #42: linechart_realtime ...............   Passed    0.30 sec
+      Start 43: markdown_viewport
+43/55 Test #43: markdown_viewport ................   Passed    0.48 sec
+      Start 44: platform_dialog
+44/55 Test #44: platform_dialog ..................   Passed    1.36 sec
+      Start 45: pointer_input
+45/55 Test #45: pointer_input ....................   Passed    0.13 sec
+      Start 46: runtime_spatial_index
+46/55 Test #46: runtime_spatial_index ............   Passed    0.24 sec
+      Start 47: shadertoy_graph
+47/55 Test #47: shadertoy_graph ..................   Passed    0.08 sec
+      Start 48: shadertoy_packaged_assets
+48/55 Test #48: shadertoy_packaged_assets ........   Passed    0.21 sec
+      Start 49: shadertoy_primitive
+49/55 Test #49: shadertoy_primitive ..............   Passed    0.20 sec
+      Start 50: signal
+50/55 Test #50: signal ...........................   Passed    0.16 sec
+      Start 51: slider_subtree_z_order
+51/55 Test #51: slider_subtree_z_order ...........   Passed    0.13 sec
+      Start 52: svg_source
+52/55 Test #52: svg_source .......................   Passed    0.24 sec
+      Start 53: text_metrics_cache
+53/55 Test #53: text_metrics_cache ...............   Passed    0.82 sec
+      Start 54: text_overflow_layout
+54/55 Test #54: text_overflow_layout .............   Passed    0.21 sec
+      Start 55: ui_state
+55/55 Test #55: ui_state .........................   Passed    0.17 sec
+
+100% tests passed, 0 tests failed out of 55
+
+Label Time Summary:
+probe    =  13.32 sec*proc (20 tests)
+unit     =   9.51 sec*proc (35 tests)
+
+Total Test time (real) =  22.91 sec
+
+The following tests did not run:
+	  9 - linux_touch_probe (Skipped)
+	 10 - markdown_viewport_probe (Skipped)
+	 14 - runtime_optimization_probe (Skipped)
+	 20 - windows_touch_probe (Skipped)
+
+FINAL RELEVANT TESTS AFTER FULL-COVERAGE INDEX FAST PATH
+﻿Test project C:/Users/Administrator/Documents/GitHub/EUI-NEO/build-pr130-fix-glfw-opengl
+    Start  8: input_runtime_probe
+1/3 Test  #8: input_runtime_probe ..............   Passed    0.22 sec
+    Start 14: runtime_optimization_probe
+2/3 Test #14: runtime_optimization_probe .......   Passed    0.84 sec
+    Start 46: runtime_spatial_index
+3/3 Test #46: runtime_spatial_index ............   Passed    0.22 sec
+
+100% tests passed, 0 tests failed out of 3
+
+Label Time Summary:
+probe    =   1.06 sec*proc (2 tests)
+unit     =   0.22 sec*proc (1 test)
+
+Total Test time (real) =   1.30 sec
+Test project C:/Users/Administrator/Documents/GitHub/EUI-NEO/build-pr130-fix-glfw-vulkan
+    Start  8: input_runtime_probe
+1/3 Test  #8: input_runtime_probe ..............   Passed    0.35 sec
+    Start 14: runtime_optimization_probe
+2/3 Test #14: runtime_optimization_probe .......***Skipped   0.12 sec
+    Start 46: runtime_spatial_index
+3/3 Test #46: runtime_spatial_index ............   Passed    0.21 sec
+
+100% tests passed, 0 tests failed out of 3
+
+Label Time Summary:
+probe    =   0.48 sec*proc (2 tests)
+unit     =   0.21 sec*proc (1 test)
+
+Total Test time (real) =   0.70 sec
+
+The following tests did not run:
+	 14 - runtime_optimization_probe (Skipped)
+Test project C:/Users/Administrator/Documents/GitHub/EUI-NEO/build-pr130-fix-sdl2-opengl
+    Start  8: input_runtime_probe
+1/3 Test  #8: input_runtime_probe ..............   Passed    0.21 sec
+    Start 14: runtime_optimization_probe
+2/3 Test #14: runtime_optimization_probe .......   Passed    0.84 sec
+    Start 46: runtime_spatial_index
+3/3 Test #46: runtime_spatial_index ............   Passed    0.21 sec
+
+100% tests passed, 0 tests failed out of 3
+
+Label Time Summary:
+probe    =   1.05 sec*proc (2 tests)
+unit     =   0.21 sec*proc (1 test)
+
+Total Test time (real) =   1.27 sec
+Test project C:/Users/Administrator/Documents/GitHub/EUI-NEO/build-pr130-fix-sdl2-vulkan
+    Start  8: input_runtime_probe
+1/3 Test  #8: input_runtime_probe ..............   Passed    0.40 sec
+    Start 14: runtime_optimization_probe
+2/3 Test #14: runtime_optimization_probe .......***Skipped   0.12 sec
+    Start 46: runtime_spatial_index
+3/3 Test #46: runtime_spatial_index ............   Passed    0.23 sec
+
+100% tests passed, 0 tests failed out of 3
+
+Label Time Summary:
+probe    =   0.52 sec*proc (2 tests)
+unit     =   0.23 sec*proc (1 test)
+
+Total Test time (real) =   0.77 sec
+
+The following tests did not run:
+	 14 - runtime_optimization_probe (Skipped)

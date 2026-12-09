@@ -132,7 +132,7 @@ inline void Runtime::updateExplicitDirtyKey(
         return;
     }
 
-    runtime::DirtyKeyInstance& instance = instances_.dirtyKey(element.id);
+    runtime::DirtyKeyInstance &instance = instances_.dirtyKey(element);
     const Rect current = visualDirtyRectForElement(element, dpiScale, inheritedTransform);
     if (!instance.initialized) {
         instance.key = element.dirtyKey;
@@ -365,7 +365,7 @@ inline Transform Runtime::pointerRuntimeTransform(
 }
 
 inline bool Runtime::updateFrameTarget(const Element& element) {
-    runtime::FrameTargetInstance& instance = instances_.frameTargets.try_emplace(element.id).first->second;
+    runtime::FrameTargetInstance &instance = instances_.frameTarget(element);
     instance.seen = true;
     if (!instance.initialized) {
         instance.frame = element.frame;
@@ -620,7 +620,8 @@ inline void Runtime::updateElementTree(
     float deltaSeconds,
     float dpiScale,
     const std::string& hoverTargetId) {
-    runtime::markEntriesUnseen(instances_.paintBounds);
+    // Pruning marks entries once at update start; ordinary input events do
+    // not need an O(N) unseen sweep before visiting the same tree.
     focusedElementRenderTransformValid_ = false;
     const RenderTransform identity;
     const std::vector<const Element*>& roots = ui_.orderedRoots();
@@ -639,17 +640,37 @@ inline runtime::PaintBoundsInstance Runtime::updateElementTree(
     bool ancestorFrameChanged,
     bool ancestorDisabled) {
     const bool disabledTree = ancestorDisabled || element.disabled;
+    const auto *stable = instances_.findPaintBounds(element);
+    const bool leaf =
+        element.orderedChildren.empty() && (element.kind == ElementKind::Rect || element.kind == ElementKind::Polygon ||
+                                            element.kind == ElementKind::Text);
+    if (leaf && stable && !stable->subtreeAnimating && !fullTreeUpdateRequested_ && !pruneInstancesRequested_ &&
+        !ancestorFrameChanged && !disabledTree && element.id != hoverTargetId && !element.onTimer && !element.onFrame &&
+        element.scrollContentSourceId.empty() && element.sliderFillSourceId.empty() &&
+        element.sliderInputSourceId.empty() && element.scrollDragSourceId.empty() && !ui_.hasDependentVisuals()) {
+        const runtime::InteractionInstance *interaction = nullptr;
+        if (element.interactive)
+            interaction = &instances_.interaction(element);
+        const bool sameTransform = !inheritedTransform.active && closeEnough(inheritedTransform.opacity, 1.0f);
+        if (sameTransform && (!interaction || (!interaction->state.hover && !interaction->state.active &&
+                                               !interaction->state.pressed))) {
+            auto &cached = instances_.paintBoundsFor(element);
+            cached.seen = true;
+            return cached;
+        }
+    }
     if (canReuseStaticSubtree(element, event, dpiScale, inheritedTransform, ancestorFrameChanged, disabledTree)) {
-        runtime::PaintBoundsInstance cached = instances_.paintBounds[element.id];
+        auto &cached = instances_.paintBoundsFor(element);
         cached.seen = true;
-        instances_.paintBounds[element.id] = cached;
         return cached;
     }
 
+    auto &previousBounds = instances_.paintBoundsFor(element);
+    element.retainedSignatureCache.valid = false;
     const bool frameTargetChanged = updateFrameTarget(element);
     updateExplicitDirtyKey(element, dpiScale, inheritedTransform);
     if (disabledTree) {
-        instances_.interaction(element.id).state.update({}, event, false, {}, 0.0, false);
+        instances_.interaction(element).state.update({}, event, false, {}, 0.0, false);
     } else {
         updateInteraction(element, event, dpiScale, hoverTargetId, inheritedTransform);
     }
@@ -680,6 +701,13 @@ inline runtime::PaintBoundsInstance Runtime::updateElementTree(
         focusedElementRenderTransformValid_ = true;
     }
     runtime::PaintBoundsInstance bounds;
+    const auto hitFrame = toPixelRect(element.frame, dpiScale);
+    bounds.hitSubtree = toLogicalRect(
+        applyTransformMatrix(hitFrame, hitMatrixForElement(element, dpiScale, hitFrame, renderTransform)), dpiScale);
+    bounds.hitSubtree = unionRect(
+        bounds.hitSubtree,
+        applyRenderTransformToLogicalRect({element.frame.x, element.frame.y, element.frame.width, element.frame.height},
+                                          dpiScale, renderTransform));
     bounds.seen = true;
     bounds.subtreeAnimating = elementHasActiveAnimation(element);
     if (renderTransform.opacity > 0.001f &&
@@ -699,6 +727,7 @@ inline runtime::PaintBoundsInstance Runtime::updateElementTree(
         const runtime::PaintBoundsInstance childBounds =
             updateElementTree(*child, event, deltaSeconds, dpiScale, hoverTargetId, renderTransform, childAncestorFrameChanged, disabledTree);
         bounds.subtreeAnimating = bounds.subtreeAnimating || childBounds.subtreeAnimating;
+        bounds.hitSubtree = unionRect(bounds.hitSubtree, childBounds.hitSubtree);
         if (!childBounds.hasSubtree) {
             continue;
         }
@@ -723,7 +752,13 @@ inline runtime::PaintBoundsInstance Runtime::updateElementTree(
         }
     }
 
-    instances_.paintBounds[element.id] = bounds;
+    const auto different = [](const Rect &a, const Rect &b) {
+        return a.x != b.x || a.y != b.y || a.width != b.width || a.height != b.height;
+    };
+    if (different(previousBounds.hitSubtree, bounds.hitSubtree) || different(previousBounds.subtree, bounds.subtree) ||
+        previousBounds.hasSubtree != bounds.hasSubtree)
+        ++instances_.geometryRevision;
+    previousBounds = bounds;
     return bounds;
 }
 
@@ -734,7 +769,7 @@ inline void Runtime::updateLayoutElement(
     const RenderTransform& inheritedTransform,
     const PointerEvent& event,
     const std::string& hoverTargetId) {
-    runtime::LayoutInstance& instance = instances_.layout(element.id);
+    runtime::LayoutInstance &instance = instances_.layout(element);
     const Rect beforeRect = applyRenderTransformToLogicalRect(inflateRect(
         transformRect({element.frame.x, element.frame.y, element.frame.width, element.frame.height},
                       element.frame,
@@ -767,8 +802,8 @@ inline void Runtime::updateRect(
     float dpiScale,
     const RenderTransform& inheritedTransform,
     bool snapFrame) {
-    runtime::RectInstance& instance = instances_.rect(element.id);
-    instance.interaction = instances_.interaction(element.id).state;
+    runtime::RectInstance &instance = instances_.rect(element);
+    instance.interaction = element.interactive ? instances_.interaction(element).state : InteractionState{};
     const Rect beforeRect = applyRenderTransformToLogicalRect(
         visualRect(instance.frame.value(), instance.shadow.value(), instance.blur.value(), instance.transform.value()),
         dpiScale,
@@ -837,8 +872,8 @@ inline void Runtime::updatePolygon(
     float dpiScale,
     const RenderTransform& inheritedTransform,
     bool snapFrame) {
-    runtime::PolygonInstance& instance = instances_.polygon(element.id);
-    instance.interaction = instances_.interaction(element.id).state;
+    runtime::PolygonInstance &instance = instances_.polygon(element);
+    instance.interaction = element.interactive ? instances_.interaction(element).state : InteractionState{};
     const Rect beforeRect = applyRenderTransformToLogicalRect(
         polygonVisualRect(instance.frame.value(), instance.strokeWidth, instance.transform.value()),
         dpiScale,
@@ -895,7 +930,7 @@ inline void Runtime::updateText(
     float dpiScale,
     const RenderTransform& inheritedTransform,
     bool snapFrame) {
-    runtime::TextInstance& instance = instances_.text(element.id);
+    runtime::TextInstance &instance = instances_.text(element);
     const Rect beforeRect = applyRenderTransformToLogicalRect(
         transformRect({instance.frame.value().x,
                        instance.frame.value().y,
@@ -974,7 +1009,7 @@ inline void Runtime::updateImage(
     float dpiScale,
     const RenderTransform& inheritedTransform,
     bool snapFrame) {
-    runtime::ImageInstance& instance = instances_.image(element.id);
+    runtime::ImageInstance &instance = instances_.image(element);
     const Rect beforeRect = applyRenderTransformToLogicalRect(
         imageVisualRect(instance.frame.value(), instance.transform.value()),
         dpiScale,
@@ -1056,7 +1091,7 @@ inline void Runtime::updateShaderToy(
     float dpiScale,
     const RenderTransform& inheritedTransform,
     bool snapFrame) {
-    runtime::ShaderToyInstance& instance = instances_.shaderToy(element.id);
+    runtime::ShaderToyInstance &instance = instances_.shaderToy(element);
     const Rect beforeRect = applyRenderTransformToLogicalRect(
         imageVisualRect(instance.frame.value(), instance.transform.value()),
         dpiScale, inheritedTransform);

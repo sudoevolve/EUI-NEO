@@ -9,6 +9,7 @@
 #include "core/runtime/runtime_geometry.h"
 
 #include <cstddef>
+#include <atomic>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -190,6 +191,7 @@ struct FrameTargetInstance {
 };
 
 struct PaintBoundsInstance {
+    Rect hitSubtree;
     Rect own;
     Rect subtree;
     int drawCost = 0;
@@ -242,77 +244,162 @@ inline void releaseUnseenEntries(Map& entries, OnRemove&& onRemove) {
 
 class InstanceStore {
 public:
-    RectInstance& rect(const std::string& id) {
-        RectInstance& instance = rects.try_emplace(id).first->second;
+    template <class Map> typename Map::mapped_type &bind(const Element &element, std::size_t slot, Map &map) {
+        auto &bindings = element.runtimeBindings;
+        const auto epoch = bindingEpoch();
+        if (bindings.epoch != epoch) {
+            bindings.entries.fill(nullptr);
+            bindings.epoch = epoch;
+        }
+        auto *&pointer = bindings.entries[slot];
+        if (!pointer)
+            pointer = &map.try_emplace(element.id).first->second;
+        auto &instance = *static_cast<typename Map::mapped_type *>(pointer);
         instance.seen = true;
         return instance;
     }
 
-    PolygonInstance& polygon(const std::string& id) {
-        PolygonInstance& instance = polygons.try_emplace(id).first->second;
+    RectInstance &rect(const Element &e) { return bind(e, 0, rects); }
+    PolygonInstance &polygon(const Element &e) { return bind(e, 0, polygons); }
+    TextInstance &text(const Element &e) { return bind(e, 0, texts); }
+    ImageInstance &image(const Element &e) { return bind(e, 0, images); }
+    ShaderToyInstance &shaderToy(const Element &e) { return bind(e, 0, shaderToys); }
+    InteractionInstance &interaction(const Element &e) { return bind(e, 1, interactions); }
+    DirtyKeyInstance &dirtyKey(const Element &e) { return bind(e, 2, dirtyKeys); }
+    LayoutInstance &layout(const Element &e) { return bind(e, 0, layouts); }
+    FrameTargetInstance &frameTarget(const Element &e) { return bind(e, 3, frameTargets); }
+    PaintBoundsInstance &paintBoundsFor(const Element &e) { return bind(e, 4, paintBounds); }
+
+    std::uint64_t bindingEpoch() const {
+        // A moved-from store receives a fresh identity on its next use.
+        if (!bindingEpoch_)
+            bindingEpoch_ = std::make_unique<std::uint64_t>(nextBindingEpoch());
+        return *bindingEpoch_;
+    }
+
+    const PaintBoundsInstance *findPaintBounds(const Element &e) const {
+        if (e.runtimeBindings.epoch == bindingEpoch() && e.runtimeBindings.entries[4])
+            return static_cast<const PaintBoundsInstance *>(e.runtimeBindings.entries[4]);
+        const auto it = paintBounds.find(e.id);
+        return it == paintBounds.end() ? nullptr : &it->second;
+    }
+    std::uint64_t geometryRevision = 1;
+    const std::vector<std::size_t> *childCandidates(const Element &e, const Rect &region, bool point,
+                                                    bool blockedOnly = false) const {
+        if (e.orderedChildren.size() < 64)
+            return nullptr;
+        // A full-coverage paint has no candidates to reject. Avoid building
+        // an index during every full repaint/recomposition of a clipped page.
+        if (!point) {
+            const auto *parent = findPaintBounds(e);
+            if (parent && parent->hasSubtree) {
+                const auto &b = parent->subtree;
+                if (region.x <= b.x && region.y <= b.y && region.x + region.width >= b.x + b.width &&
+                    region.y + region.height >= b.y + b.height)
+                    return nullptr;
+            }
+        }
+        if (!e.childSpatialIndex)
+            e.childSpatialIndex = std::make_unique<SpatialIndex>();
+        auto &index = *e.childSpatialIndex;
+        if (index.epoch != bindingEpoch() || index.geometry != geometryRevision) {
+            std::vector<Rect> bounds;
+            bounds.reserve(e.orderedChildren.size());
+            index.allBlocked = true;
+            for (const auto *c : e.orderedChildren) {
+                const auto *b = findPaintBounds(*c);
+                if (!b)
+                    return nullptr;
+                Rect r = b->hitSubtree;
+                if (b->hasSubtree) {
+                    const auto p = b->subtree;
+                    const auto x = std::min(r.x, p.x), y = std::min(r.y, p.y);
+                    r = {x, y, std::max(r.x + r.width, p.x + p.width) - x,
+                         std::max(r.y + r.height, p.y + p.height) - y};
+                }
+                if (!std::isfinite(r.x) || !std::isfinite(r.y) || !std::isfinite(r.width) || !std::isfinite(r.height))
+                    return nullptr;
+                bounds.push_back(r);
+                index.allBlocked = index.allBlocked && c->subtreeBlocksRetainedLayer;
+            }
+            index.rebuild(bounds);
+            index.epoch = bindingEpoch();
+            index.geometry = geometryRevision;
+        }
+        if (blockedOnly && !index.allBlocked)
+            return nullptr;
+        return &index.query(region, point);
+    }
+
+    RectInstance &rect(const std::string &id) {
+        RectInstance &instance = rects.try_emplace(id).first->second;
         instance.seen = true;
         return instance;
     }
 
-    TextInstance& text(const std::string& id) {
-        TextInstance& instance = texts.try_emplace(id).first->second;
+    PolygonInstance &polygon(const std::string &id) {
+        PolygonInstance &instance = polygons.try_emplace(id).first->second;
         instance.seen = true;
         return instance;
     }
 
-    ImageInstance& image(const std::string& id) {
-        ImageInstance& instance = images.try_emplace(id).first->second;
+    TextInstance &text(const std::string &id) {
+        TextInstance &instance = texts.try_emplace(id).first->second;
         instance.seen = true;
         return instance;
     }
 
-    ShaderToyInstance& shaderToy(const std::string& id) {
-        ShaderToyInstance& instance = shaderToys.try_emplace(id).first->second;
+    ImageInstance &image(const std::string &id) {
+        ImageInstance &instance = images.try_emplace(id).first->second;
         instance.seen = true;
         return instance;
     }
 
-    InteractionInstance& interaction(const std::string& id) {
-        InteractionInstance& instance = interactions.try_emplace(id).first->second;
+    ShaderToyInstance &shaderToy(const std::string &id) {
+        ShaderToyInstance &instance = shaderToys.try_emplace(id).first->second;
         instance.seen = true;
         return instance;
     }
 
-    DirtyKeyInstance& dirtyKey(const std::string& id) {
-        DirtyKeyInstance& instance = dirtyKeys.try_emplace(id).first->second;
+    InteractionInstance &interaction(const std::string &id) {
+        InteractionInstance &instance = interactions.try_emplace(id).first->second;
         instance.seen = true;
         return instance;
     }
 
-    LayoutInstance& layout(const std::string& id) {
-        LayoutInstance& instance = layouts.try_emplace(id).first->second;
+    DirtyKeyInstance &dirtyKey(const std::string &id) {
+        DirtyKeyInstance &instance = dirtyKeys.try_emplace(id).first->second;
         instance.seen = true;
         return instance;
     }
 
-    ScrollStateInstance& scrollState(const std::string& id) {
-        ScrollStateInstance& instance = scrollStates.try_emplace(id).first->second;
+    LayoutInstance &layout(const std::string &id) {
+        LayoutInstance &instance = layouts.try_emplace(id).first->second;
         instance.seen = true;
         return instance;
     }
 
-    SliderStateInstance& sliderState(const std::string& id) {
-        SliderStateInstance& instance = sliderStates.try_emplace(id).first->second;
+    ScrollStateInstance &scrollState(const std::string &id) {
+        ScrollStateInstance &instance = scrollStates.try_emplace(id).first->second;
         instance.seen = true;
         return instance;
     }
 
-    TimerInstance& timer(const std::string& id) {
-        return timers.try_emplace(id).first->second;
-    }
-
-    RetainedLayerInstance& retainedLayer(const std::string& id) {
-        RetainedLayerInstance& instance = retainedLayers.try_emplace(id).first->second;
+    SliderStateInstance &sliderState(const std::string &id) {
+        SliderStateInstance &instance = sliderStates.try_emplace(id).first->second;
         instance.seen = true;
         return instance;
     }
 
-    bool hoverBlend(const std::string& id, float& value) const {
+    TimerInstance &timer(const std::string &id) { return timers.try_emplace(id).first->second; }
+
+    RetainedLayerInstance &retainedLayer(const std::string &id) {
+        RetainedLayerInstance &instance = retainedLayers.try_emplace(id).first->second;
+        instance.seen = true;
+        return instance;
+    }
+
+    bool hoverBlend(const std::string &id, float &value) const {
         const auto rect = rects.find(id);
         if (rect != rects.end()) {
             value = rect->second.hoverBlend.value();
@@ -410,6 +497,7 @@ public:
     }
 
     void releaseUnseenInstances() {
+        *ensureBindingEpoch() = nextBindingEpoch();
         auto releasePrimitive = [](auto& instance) {
             if (instance.initialized) {
                 instance.primitive->destroy();
@@ -485,6 +573,7 @@ public:
     }
 
     void clear() {
+        *ensureBindingEpoch() = nextBindingEpoch();
         rects.clear();
         polygons.clear();
         texts.clear();
@@ -502,6 +591,18 @@ public:
         retainedLayers.clear();
     }
 
+  private:
+    static std::uint64_t nextBindingEpoch() {
+        static std::atomic<std::uint64_t> next{0};
+        return ++next;
+    }
+    std::uint64_t *ensureBindingEpoch() const {
+        bindingEpoch();
+        return bindingEpoch_.get();
+    }
+    mutable std::unique_ptr<std::uint64_t> bindingEpoch_ = std::make_unique<std::uint64_t>(nextBindingEpoch());
+
+  public:
     std::unordered_map<std::string, RectInstance> rects;
     std::unordered_map<std::string, PolygonInstance> polygons;
     std::unordered_map<std::string, TextInstance> texts;

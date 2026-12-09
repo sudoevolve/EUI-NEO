@@ -1,0 +1,80 @@
+{
+  "date": "2026-12-08",
+  "files": [
+    {
+      "path": "README.md",
+      "bytes": 2334,
+      "sha256": "f0965b2eaff2fba6b50bd205dfc447f5e378ba7f5ce154b1e128cb817b646941"
+    },
+    {
+      "path": "after-runs.csv",
+      "bytes": 207337,
+      "sha256": "bfbb3fdf0a85a0b261430b70a27be967310ea6b834b6cff692d3ac4967d3f347"
+    },
+    {
+      "path": "after-summary.csv",
+      "bytes": 56597,
+      "sha256": "2ddec66e694d1ccb204eb42545f2c849b8c0ec0e8ea5428323b307e0f9464de7"
+    },
+    {
+      "path": "after-summary.json",
+      "bytes": 192836,
+      "sha256": "b446e222404cce089fe692729d6a55be89b293ce4b351b419164740612d6e930"
+    },
+    {
+      "path": "audit.json",
+      "bytes": 1051,
+      "sha256": "ca2b2d110a484f2179a80c30354a347f9ffe137d9634da459bcea2b0e08079e5"
+    },
+    {
+      "path": "baseline-build-manifest.json",
+      "bytes": 3543,
+      "sha256": "aa702bf1f8cc5ca783e476fd7ee9b478d8b3ef03ab444798617859598f59d866"
+    },
+    {
+      "path": "build-manifest.json",
+      "bytes": 10361,
+      "sha256": "ec88bf6473f5ff7aa51157c1e002a3fdbbe1646195e41f7bd396e46769a9bed8"
+    },
+    {
+      "path": "environment.json",
+      "bytes": 1064,
+      "sha256": "1eedba977770b4a47bd633d9f4b157184ba65f59c078e07e0ae5df8b93c536d1"
+    },
+    {
+      "path": "full-comparison.csv",
+      "bytes": 78839,
+      "sha256": "97060d5f37cd8061d2cb8217dc02cf913b07e006a22e5279d4106fc1b676e36d"
+    },
+    {
+      "path": "full-comparison.json",
+      "bytes": 250039,
+      "sha256": "847ce2ef5a8f20b9ffb369809d708025576e8440e0777c54a642b89e069a59fc"
+    },
+    {
+      "path": "paired-comparison.csv",
+      "bytes": 20673,
+      "sha256": "7bca03784c614bb680a37bb1550292ec4a6a3801ccac5b4d64315ace8534c7c2"
+    },
+    {
+      "path": "paired-comparison.json",
+      "bytes": 64173,
+      "sha256": "45729c0711b00773d3170f1974776d0cd15c2d0163af81056fc38045c105442b"
+    },
+    {
+      "path": "raw.zip",
+      "bytes": 4390267,
+      "sha256": "a4d7220896f2de2565e0c93d5ed32a50cffbcd4a7e8b98b467729d326c8d104f"
+    },
+    {
+      "path": "regression.log",
+      "bytes": 27876,
+      "sha256": "0084b77318a5c052c7785e66a7bdf82a4675060f47d9b4dbbc5a21f9459ab5dc"
+    },
+    {
+      "path": "soak.json",
+      "bytes": 1097,
+      "sha256": "24bc365355cf4473947442383c7f8d0a6688eb86ddf4d2d148ab949593b40e8f"
+    }
+  ]
+}

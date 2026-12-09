@@ -127,6 +127,7 @@ private:
                                                    bool ancestorDisabled);
 
     std::string capturedInteractionId() const;
+    std::string capturedId_;
 
     bool isElementInDisabledTree(const std::string& id) const;
 

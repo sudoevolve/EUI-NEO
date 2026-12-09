@@ -3,6 +3,7 @@
 #include <core/render/shadertoy.h>
 
 #include "core/layout.h"
+#include "core/runtime/runtime_spatial_index.h"
 #include "core/animation.h"
 #include "core/accessibility.h"
 #include "core/input/input_types.h"
@@ -13,6 +14,7 @@
 #include "core/render/text_types.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -113,6 +115,20 @@ struct DragEvent {
 
 /** @brief DSL 元素声明；保存布局、视觉、事件和子树，通常由 Ui 与 Builder 管理。 */
 struct Element {
+    // Internal bindings: unordered_map node addresses survive rehash. The
+    // store changes its unique epoch before erasing nodes or clearing state.
+    struct RuntimeBindings {
+        std::uint64_t epoch = 0;
+        std::array<void *, 5> entries{};
+    };
+    mutable RuntimeBindings runtimeBindings;
+    mutable std::unique_ptr<runtime::SpatialIndex> childSpatialIndex;
+    struct RetainedSignatureCache {
+        std::uint64_t epoch = 0, geometry = 0, value = 0;
+        float dpi = 0;
+        bool valid = false;
+    };
+    mutable RetainedSignatureCache retainedSignatureCache;
     /** @brief 当前数据的类型标记。 */
     ElementKind kind = ElementKind::Stack;
     /** @brief 作用域内稳定的标识，不应随帧改变。 */
@@ -2006,6 +2022,8 @@ public:
     /** @brief 按给定逻辑宽高完成测量与定位，更新元素的 frame。 */
     void layout(float width, float height) {
         for (const auto& root : roots_) {
+            if (layoutFixedStack(*root))
+                continue;
             std::vector<std::pair<Element*, Node*>> links;
             std::unique_ptr<Node> layoutRoot = buildLayoutNode(*root, links);
             layoutRoot->measure(width, height);
@@ -2208,6 +2226,29 @@ private:
         return resolveId(std::string(prefix) + "." + std::to_string(generatedId_++));
     }
 
+    static bool layoutFixedStack(Element &element) {
+        // An explicitly positioned fixed stack needs no intrinsic measurement
+        // tree. Fall back to Node for every flex/wrap/overlay/constraint case.
+        const auto plain = [](const Element &e) {
+            return e.width.mode == SizeMode::Fixed && e.height.mode == SizeMode::Fixed && e.minLayoutWidth == 0 &&
+                   e.minLayoutHeight == 0 && e.maxLayoutWidth == 0 && e.maxLayoutHeight == 0 && e.padding.left == 0 &&
+                   e.padding.right == 0 && e.padding.top == 0 && e.padding.bottom == 0 && e.margin.left == 0 &&
+                   e.margin.right == 0 && e.margin.top == 0 && e.margin.bottom == 0 && e.flexGrow == 0 &&
+                   e.flexShrink == 0 && !e.ignoreLayout;
+        };
+        if (element.kind != ElementKind::Stack || !plain(element))
+            return false;
+        for (const auto &child : element.children)
+            if (!child->children.empty() || !child->hasX || !child->hasY || !plain(*child))
+                return false;
+        element.frame = {element.hasX ? element.x : 0, element.hasY ? element.y : 0, std::max(0.f, element.width.value),
+                         std::max(0.f, element.height.value)};
+        for (const auto &child : element.children)
+            child->frame = {element.frame.x + child->x, element.frame.y + child->y, std::max(0.f, child->width.value),
+                            std::max(0.f, child->height.value)};
+        return true;
+    }
+
     static std::unique_ptr<Node> buildLayoutNode(Element& element, std::vector<std::pair<Element*, Node*>>& links) {
         auto node = std::make_unique<Node>(element.layoutType());
         node->setWidth(element.width);
@@ -2226,7 +2267,8 @@ private:
         node->setFlexGrow(element.flexGrow);
         node->setFlexShrink(element.flexShrink);
         node->setIgnoreLayout(element.ignoreLayout);
-        if (element.kind == ElementKind::Text) {
+        if (element.kind == ElementKind::Text &&
+            (element.width.mode != SizeMode::Fixed || element.height.mode != SizeMode::Fixed)) {
             TextStyle style;
             style.text = element.text;
             style.fontFamily = element.fontFamily;
@@ -2276,6 +2318,8 @@ private:
     }
 
     static void rebuildOrderedChildren(Element& element) {
+        element.childSpatialIndex.reset();
+        element.retainedSignatureCache.valid = false;
         element.orderedChildren.clear();
         element.orderedChildren.reserve(element.children.size());
         element.subtreeNeedsUpdate = elementNeedsUpdate(element);

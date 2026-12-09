@@ -13,7 +13,7 @@ namespace core::render::opengl {
 
 namespace {
 
-constexpr std::size_t kTextBatchMaxFloats = 262144;
+constexpr std::size_t kTextBatchMaxFloats = 9u * (262144u / 5u);
 
 struct TextAtlasTexture {
     GLuint texture = 0;
@@ -85,41 +85,43 @@ bool ensureTextRenderResources(TextRenderResources& resources) {
         return true;
     }
 
-    const char* vertexSource =
-        "#version 330 core\n"
-        "layout(location = 0) in vec2 aPos;\n"
-        "layout(location = 1) in vec2 aUv;\n"
-        "layout(location = 2) in float aColored;\n"
-        "uniform vec2 uWindowSize;\n"
-        "out vec2 vUv;\n"
-        "out float vColored;\n"
-        "void main() {\n"
-        "    vUv = aUv;\n"
-        "    vColored = aColored;\n"
-        "    vec2 ndc = vec2((aPos.x / uWindowSize.x) * 2.0 - 1.0,\n"
-        "                    1.0 - (aPos.y / uWindowSize.y) * 2.0);\n"
-        "    gl_Position = vec4(ndc, 0.0, 1.0);\n"
-        "}\n";
+    const char *vertexSource = "#version 330 core\n"
+                               "layout(location = 0) in vec2 aPos;\n"
+                               "layout(location = 1) in vec2 aUv;\n"
+                               "layout(location = 2) in float aColored;\n"
+                               "layout(location = 3) in vec4 aColor;\n"
+                               "uniform vec2 uWindowSize;\n"
+                               "out vec2 vUv;\n"
+                               "out float vColored;\n"
+                               "out vec4 vColor;\n"
+                               "void main() {\n"
+                               "    vUv = aUv;\n"
+                               "    vColored = aColored;\n"
+                               "    vColor = aColor;\n"
+                               "    vec2 ndc = vec2((aPos.x / uWindowSize.x) * 2.0 - 1.0,\n"
+                               "                    1.0 - (aPos.y / uWindowSize.y) * 2.0);\n"
+                               "    gl_Position = vec4(ndc, 0.0, 1.0);\n"
+                               "}\n";
 
-    const char* fragmentSource =
-        "#version 330 core\n"
-        "in vec2 vUv;\n"
-        "in float vColored;\n"
-        "out vec4 FragColor;\n"
-        "uniform sampler2D uGrayAtlas;\n"
-        "uniform sampler2D uColorAtlas;\n"
-        "uniform vec4 uColor;\n"
-        "void main() {\n"
-        "    if (vColored > 0.5) {\n"
-        "        vec4 sampleColor = texture(uColorAtlas, vUv);\n"
-        "        if (sampleColor.a <= 0.0) discard;\n"
-        "        FragColor = sampleColor * uColor.a;\n"
-        "    } else {\n"
-        "        float alpha = texture(uGrayAtlas, vUv).r;\n"
-        "        if (alpha <= 0.0) discard;\n"
-        "        FragColor = vec4(uColor.rgb, uColor.a * alpha);\n"
-        "    }\n"
-        "}\n";
+    const char *fragmentSource = "#version 330 core\n"
+                                 "in vec2 vUv;\n"
+                                 "in float vColored;\n"
+                                 "in vec4 vColor;\n"
+                                 "out vec4 FragColor;\n"
+                                 "uniform sampler2D uGrayAtlas;\n"
+                                 "uniform sampler2D uColorAtlas;\n"
+                                 "uniform vec4 uColor;\n"
+                                 "void main() {\n"
+                                 "    if (vColored > 0.5) {\n"
+                                 "        vec4 sampleColor = texture(uColorAtlas, vUv);\n"
+                                 "        if (sampleColor.a <= 0.0) discard;\n"
+                                 "        FragColor = sampleColor * vColor.a;\n"
+                                 "    } else {\n"
+                                 "        float alpha = texture(uGrayAtlas, vUv).r;\n"
+                                 "        if (alpha <= 0.0) discard;\n"
+                                 "        FragColor = vec4(vColor.rgb, vColor.a * alpha);\n"
+                                 "    }\n"
+                                 "}\n";
 
     GLuint vertexShader = compileShader(GL_VERTEX_SHADER, vertexSource);
     GLuint fragmentShader = compileShader(GL_FRAGMENT_SHADER, fragmentSource);
@@ -158,12 +160,14 @@ bool ensureTextRenderResources(TextRenderResources& resources) {
     glBindVertexArray(resources.vao);
     glBindBuffer(GL_ARRAY_BUFFER, resources.vbo);
     glBufferData(GL_ARRAY_BUFFER, 0, nullptr, GL_DYNAMIC_DRAW);
-    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, sizeof(float) * 5, nullptr);
+    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, sizeof(float) * 9, nullptr);
     glEnableVertexAttribArray(0);
-    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, sizeof(float) * 5, reinterpret_cast<void*>(sizeof(float) * 2));
+    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, sizeof(float) * 9, reinterpret_cast<void *>(sizeof(float) * 2));
     glEnableVertexAttribArray(1);
-    glVertexAttribPointer(2, 1, GL_FLOAT, GL_FALSE, sizeof(float) * 5, reinterpret_cast<void*>(sizeof(float) * 4));
+    glVertexAttribPointer(2, 1, GL_FLOAT, GL_FALSE, sizeof(float) * 9, reinterpret_cast<void *>(sizeof(float) * 4));
     glEnableVertexAttribArray(2);
+    glVertexAttribPointer(3, 4, GL_FLOAT, GL_FALSE, sizeof(float) * 9, reinterpret_cast<void *>(sizeof(float) * 5));
+    glEnableVertexAttribArray(3);
     glBindBuffer(GL_ARRAY_BUFFER, 0);
     glBindVertexArray(0);
 
@@ -272,11 +276,10 @@ void OpenGLRenderBackend::flushTextBatch() {
                  static_cast<GLsizeiptr>(textBatchVertices_.size() * sizeof(float)),
                  textBatchVertices_.data(),
                  GL_DYNAMIC_DRAW);
-    glDrawArrays(GL_TRIANGLES, 0,
-                 static_cast<GLsizei>(textBatchVertices_.size() / 5));
+    glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(textBatchVertices_.size() / 9));
     auto& stats = core::render::currentRenderFrameStats();
     ++stats.textBatchFlushes;
-    stats.textBatchVertices += static_cast<std::uint64_t>(textBatchVertices_.size() / 5);
+    stats.textBatchVertices += static_cast<std::uint64_t>(textBatchVertices_.size() / 9);
     invalidateBackdropCapture();
     textBatchVertices_.clear();
     textBatchWindowWidth_ = 0;
@@ -327,20 +330,15 @@ void OpenGLRenderBackend::drawText(const TextDrawCommand& command, int windowWid
         resetStateCache();
     }
 
-    const bool colorChanged = textBatchVertices_.empty() == false &&
-        (textBatchColor_.r != command.color.r ||
-         textBatchColor_.g != command.color.g ||
-         textBatchColor_.b != command.color.b ||
-         textBatchColor_.a != command.color.a);
     const bool atlasChanged = !textBatchVertices_.empty() &&
         (textBatchGrayGeneration_ != command.grayAtlas.generation ||
          textBatchColorGeneration_ != command.colorAtlas.generation);
     const bool targetChanged = !textBatchVertices_.empty() &&
         (textBatchWindowWidth_ != windowWidth || textBatchWindowHeight_ != windowHeight);
-    if (colorChanged || atlasChanged || targetChanged) {
+    if (atlasChanged || targetChanged) {
         flushTextBatch();
     }
-    if (textBatchVertices_.size() + command.vertexFloatCount > kTextBatchMaxFloats &&
+    if (textBatchVertices_.size() + command.vertexFloatCount / 5 * 9 > kTextBatchMaxFloats &&
         !textBatchVertices_.empty()) {
         flushTextBatch();
     }
@@ -351,9 +349,17 @@ void OpenGLRenderBackend::drawText(const TextDrawCommand& command, int windowWid
         textBatchColorGeneration_ = command.colorAtlas.generation;
         textBatchColor_ = command.color;
     }
-    textBatchVertices_.insert(textBatchVertices_.end(),
-                              command.vertices,
-                              command.vertices + command.vertexFloatCount);
+    const auto oldSize = textBatchVertices_.size();
+    textBatchVertices_.resize(oldSize + command.vertexFloatCount / 5 * 9);
+    float *output = textBatchVertices_.data() + oldSize;
+    for (std::size_t i = 0; i < command.vertexFloatCount; i += 5) {
+        std::copy_n(command.vertices + i, 5, output);
+        output[5] = command.color.r;
+        output[6] = command.color.g;
+        output[7] = command.color.b;
+        output[8] = command.color.a;
+        output += 9;
+    }
 }
 
 void OpenGLRenderBackend::releaseTextResources() {

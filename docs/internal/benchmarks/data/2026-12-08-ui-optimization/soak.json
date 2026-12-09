@@ -1,0 +1,46 @@
+[
+  {
+    "backend": "opengl",
+    "window": "glfw",
+    "frames": 3992,
+    "elapsed_ms": 60000.3179,
+    "p95": 2.8635,
+    "start_private_mib": 53.23828125,
+    "end_private_mib": 55.4375,
+    "peak_private_mib": 55.76953125,
+    "peak_gpu_shared_mib": 38.55859375
+  },
+  {
+    "backend": "vulkan",
+    "window": "glfw",
+    "frames": 3604,
+    "elapsed_ms": 60019.8567,
+    "p95": 29.9137,
+    "start_private_mib": 110.3359375,
+    "end_private_mib": 112.0078125,
+    "peak_private_mib": 112.0078125,
+    "peak_gpu_shared_mib": 60.17578125
+  },
+  {
+    "backend": "opengl",
+    "window": "sdl2",
+    "frames": 6420,
+    "elapsed_ms": 60002.9727,
+    "p95": 2.1443,
+    "start_private_mib": 57.19921875,
+    "end_private_mib": 58.5390625,
+    "peak_private_mib": 58.5390625,
+    "peak_gpu_shared_mib": 30.8125
+  },
+  {
+    "backend": "vulkan",
+    "window": "sdl2",
+    "frames": 3604,
+    "elapsed_ms": 60034.7738,
+    "p95": 30.0097,
+    "start_private_mib": 109.35546875,
+    "end_private_mib": 110.90234375,
+    "peak_private_mib": 110.90234375,
+    "peak_gpu_shared_mib": 60.17578125
+  }
+]

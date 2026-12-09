@@ -59,5 +59,28 @@ int main() {
     ok = overlappingRectsMerge() && ok;
     ok = nearbySmallRectsUseOnePass() && ok;
     ok = widelySpacedRectsAvoidWastefulMerge() && ok;
+    std::vector<core::dsl::runtime::LogicalDirtyRect> trail;
+    for (int y = 0; y < 3; ++y)
+        for (int x = 0; x < 3; ++x)
+            trail.push_back({float(x * 350), float(y * 250), 10, 10});
+    const auto clustered = core::dsl::resolveDirtyRects(trail, 1000, 800, 1);
+    float area = 0;
+    for (const auto &r : clustered)
+        area += core::dsl::rectArea(r);
+    if (clustered.size() > 8 || area > 10000) {
+        std::cerr << "fragmented damage expanded to viewport\n";
+        ok = false;
+    }
+    for (const auto &original : trail) {
+        bool covered = false;
+        for (const auto &r : clustered)
+            covered =
+                covered || (r.x <= original.x && r.y <= original.y && r.x + r.width >= original.x + original.width &&
+                            r.y + r.height >= original.y + original.height);
+        if (!covered) {
+            std::cerr << "damage clustering omitted pixels\n";
+            ok = false;
+        }
+    }
     return ok ? 0 : 1;
 }

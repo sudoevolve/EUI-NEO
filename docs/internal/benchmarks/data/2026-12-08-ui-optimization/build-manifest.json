@@ -1,0 +1,270 @@
+{
+  "baseline_commit": "4f3edd45e092998dde1d301fbc93a1d4cf40d940",
+  "state": "uncommitted measured working tree",
+  "binaries": [
+    {
+      "version": "before",
+      "platform": "glfw-opengl",
+      "path": "build/perf-before/glfw-opengl/ui_performance_benchmark.exe",
+      "sha256": "4f49e32173582d13af5075b7cc33b352f94c208c41097d8381e90b7de9e751b1"
+    },
+    {
+      "version": "after",
+      "platform": "glfw-opengl",
+      "path": "build-pr130-fix-glfw-opengl/ui_performance_benchmark.exe",
+      "sha256": "d71b3166b90b58b735c368eae1c91f5865aefb1fcde0b2f0348288719a00a1d7"
+    },
+    {
+      "version": "before",
+      "platform": "glfw-vulkan",
+      "path": "build/perf-before/glfw-vulkan/ui_performance_benchmark.exe",
+      "sha256": "a0da83f16250e7c88740ab3fa7dfdebe86ab017bd4862d2f4f46410860cf5214"
+    },
+    {
+      "version": "after",
+      "platform": "glfw-vulkan",
+      "path": "build-pr130-fix-glfw-vulkan/ui_performance_benchmark.exe",
+      "sha256": "f64ad5f6687a9e59796d9fe403990f2fe46b3e2026457d4988750e4bf89c93b8"
+    },
+    {
+      "version": "before",
+      "platform": "sdl2-opengl",
+      "path": "build/perf-before/sdl2-opengl/ui_performance_benchmark.exe",
+      "sha256": "2a5ae5a545e0d1c810d21af86caa1f888cdb308e61b0c00b4c957ea57b56b177"
+    },
+    {
+      "version": "after",
+      "platform": "sdl2-opengl",
+      "path": "build-pr130-fix-sdl2-opengl/ui_performance_benchmark.exe",
+      "sha256": "055c09a9bb65b502646548fa98f15aafebe227dc304058a0ee709dfb3b579ebb"
+    },
+    {
+      "version": "before",
+      "platform": "sdl2-vulkan",
+      "path": "build/perf-before/sdl2-vulkan/ui_performance_benchmark.exe",
+      "sha256": "db7a7a50e838d16aa87fe4a01c3e1ad2d189a5b7abb4f56d7eebb930b9c98f59"
+    },
+    {
+      "version": "after",
+      "platform": "sdl2-vulkan",
+      "path": "build-pr130-fix-sdl2-vulkan/ui_performance_benchmark.exe",
+      "sha256": "5ef937a613ac1897ff100130d4c695e272e5457fb9280288a56b605b86536acd"
+    }
+  ],
+  "configurations": [
+    {
+      "platform": "glfw-opengl",
+      "cache_sha256": "e9ced0745fee3097001e795925820fe1116c439c05d0448eaf34f1bcbfccc441",
+      "options": [
+        "CMAKE_BUILD_TYPE:STRING=Release",
+        "CMAKE_CXX_COMPILER:FILEPATH=C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.52.37025/bin/Hostx64/x64/cl.exe",
+        "CMAKE_CXX_FLAGS_RELEASE:STRING=/MD /O2 /Ob2 /DNDEBUG",
+        "EUI_BUILD_APPS:BOOL=OFF",
+        "EUI_BUILD_BENCHMARKS:BOOL=ON",
+        "EUI_BUILD_LINUX_IME_PROBE:BOOL=OFF",
+        "EUI_BUILD_SHARED:BOOL=OFF",
+        "EUI_BUILD_TEST_FIXTURES:BOOL=ON",
+        "EUI_BUILD_USER_APPS:BOOL=OFF",
+        "EUI_DEPS_MODE:STRING=auto",
+        "EUI_ENABLE_INSTALL:BOOL=OFF",
+        "EUI_ENABLE_MARKDOWN:BOOL=ON",
+        "EUI_ENABLE_MODULES:BOOL=OFF",
+        "EUI_ENABLE_TRAY:BOOL=ON",
+        "EUI_INSTALL_DEMO_ASSETS:BOOL=ON",
+        "EUI_RENDER_BACKEND:STRING=opengl",
+        "EUI_VULKAN_LOW_LATENCY_PRESENT:BOOL=OFF",
+        "EUI_WINDOW_BACKEND:STRING=glfw"
+      ]
+    },
+    {
+      "platform": "glfw-vulkan",
+      "cache_sha256": "83e576628be5af88b7658b42ef322ad922ac1d24551b744b7039ed4f51530513",
+      "options": [
+        "CMAKE_BUILD_TYPE:STRING=Release",
+        "CMAKE_CXX_COMPILER:FILEPATH=C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.52.37025/bin/Hostx64/x64/cl.exe",
+        "CMAKE_CXX_FLAGS_RELEASE:STRING=/MD /O2 /Ob2 /DNDEBUG",
+        "EUI_BUILD_APPS:BOOL=OFF",
+        "EUI_BUILD_BENCHMARKS:BOOL=ON",
+        "EUI_BUILD_LINUX_IME_PROBE:BOOL=OFF",
+        "EUI_BUILD_SHARED:BOOL=OFF",
+        "EUI_BUILD_TEST_FIXTURES:BOOL=ON",
+        "EUI_BUILD_USER_APPS:BOOL=OFF",
+        "EUI_DEPS_MODE:STRING=auto",
+        "EUI_ENABLE_INSTALL:BOOL=OFF",
+        "EUI_ENABLE_MARKDOWN:BOOL=ON",
+        "EUI_ENABLE_MODULES:BOOL=OFF",
+        "EUI_ENABLE_TRAY:BOOL=ON",
+        "EUI_INSTALL_DEMO_ASSETS:BOOL=ON",
+        "EUI_RENDER_BACKEND:STRING=vulkan",
+        "EUI_VULKAN_LOW_LATENCY_PRESENT:BOOL=OFF",
+        "EUI_WINDOW_BACKEND:STRING=glfw"
+      ]
+    },
+    {
+      "platform": "sdl2-opengl",
+      "cache_sha256": "2361da49b63eacd3022c8b3770040ebc9124d1c40f8fbd73fa899f2fa4360841",
+      "options": [
+        "CMAKE_BUILD_TYPE:STRING=Release",
+        "CMAKE_CXX_COMPILER:FILEPATH=C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.52.37025/bin/Hostx64/x64/cl.exe",
+        "CMAKE_CXX_FLAGS_RELEASE:STRING=/MD /O2 /Ob2 /DNDEBUG",
+        "EUI_BUILD_APPS:BOOL=OFF",
+        "EUI_BUILD_BENCHMARKS:BOOL=ON",
+        "EUI_BUILD_LINUX_IME_PROBE:BOOL=OFF",
+        "EUI_BUILD_SHARED:BOOL=OFF",
+        "EUI_BUILD_TEST_FIXTURES:BOOL=ON",
+        "EUI_BUILD_USER_APPS:BOOL=OFF",
+        "EUI_DEPS_MODE:STRING=auto",
+        "EUI_ENABLE_INSTALL:BOOL=OFF",
+        "EUI_ENABLE_MARKDOWN:BOOL=ON",
+        "EUI_ENABLE_MODULES:BOOL=OFF",
+        "EUI_ENABLE_TRAY:BOOL=ON",
+        "EUI_INSTALL_DEMO_ASSETS:BOOL=ON",
+        "EUI_RENDER_BACKEND:STRING=opengl",
+        "EUI_VULKAN_LOW_LATENCY_PRESENT:BOOL=OFF",
+        "EUI_WINDOW_BACKEND:STRING=sdl2"
+      ]
+    },
+    {
+      "platform": "sdl2-vulkan",
+      "cache_sha256": "46b36ca6de0a8927878e5e47cab7403cf2da9bcee4169e3527e0991fd0269340",
+      "options": [
+        "CMAKE_BUILD_TYPE:STRING=Release",
+        "CMAKE_CXX_COMPILER:FILEPATH=C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.52.37025/bin/Hostx64/x64/cl.exe",
+        "CMAKE_CXX_FLAGS_RELEASE:STRING=/MD /O2 /Ob2 /DNDEBUG",
+        "EUI_BUILD_APPS:BOOL=OFF",
+        "EUI_BUILD_BENCHMARKS:BOOL=ON",
+        "EUI_BUILD_LINUX_IME_PROBE:BOOL=OFF",
+        "EUI_BUILD_SHARED:BOOL=OFF",
+        "EUI_BUILD_TEST_FIXTURES:BOOL=ON",
+        "EUI_BUILD_USER_APPS:BOOL=OFF",
+        "EUI_DEPS_MODE:STRING=auto",
+        "EUI_ENABLE_INSTALL:BOOL=OFF",
+        "EUI_ENABLE_MARKDOWN:BOOL=ON",
+        "EUI_ENABLE_MODULES:BOOL=OFF",
+        "EUI_ENABLE_TRAY:BOOL=ON",
+        "EUI_INSTALL_DEMO_ASSETS:BOOL=ON",
+        "EUI_RENDER_BACKEND:STRING=vulkan",
+        "EUI_VULKAN_LOW_LATENCY_PRESENT:BOOL=OFF",
+        "EUI_WINDOW_BACKEND:STRING=sdl2"
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "path": "core/runtime/runtime_spatial_index.h",
+      "sha256": "317d75537a88b3413baa81f5007b4e75abf23a2e1b31ad9709df8e3dd8516b16"
+    },
+    {
+      "path": "scripts/compare_ui_performance.ps1",
+      "sha256": "ef6ff2f81c8f568bfa51b02d803681a344134c7be6bd0c57392b64f4e617fe09"
+    },
+    {
+      "path": "scripts/run_ui_performance.ps1",
+      "sha256": "1bc02d6871b626b79248591fe071e624be9d6d4a8ef36f0e7fe61dc6c078f45d"
+    },
+    {
+      "path": "scripts/run_ui_performance_paired.ps1",
+      "sha256": "77f046509e50eaae2bb63c5c3ad490c777c1d43f88c4187f46c3180a47ec97bf"
+    },
+    {
+      "path": "scripts/summarize_ui_performance.ps1",
+      "sha256": "fa939366cdf2cde45db7e0d3411c05f4a7d6d9d280913e238b3eadb1138b5886"
+    },
+    {
+      "path": "tests/benchmarks/README.md",
+      "sha256": "6b62f8c9f690641ebe42129136e64eff7108d8f9ef29293bd762c59eea3c2d5f"
+    },
+    {
+      "path": "tests/benchmarks/ui_performance_benchmark.cpp",
+      "sha256": "b7df51c7a76cbb5c630139e64a6d8274648838166fc76d1e5e1084b2e0ddc060"
+    },
+    {
+      "path": "tests/probes/runtime_optimization_probe.cpp",
+      "sha256": "947e1868895ee268ba8c3d5167705afaa9ab11650a58ff6e38137dc34e891a6e"
+    },
+    {
+      "path": "tests/unit/runtime_spatial_index.cpp",
+      "sha256": "6bf08caf4b5a15eb9116f9041b8d85e51774431c5a2cdc671ee05e813256e632"
+    },
+    {
+      "path": "CMakeLists.txt",
+      "sha256": "8098c319ccc6c1443884bba81b68f2a802df3fdd0e4f5d949588e1971435cbf0"
+    },
+    {
+      "path": "core/dsl.h",
+      "sha256": "e1eacc865786f635c1e19c576cd814f9ad46562a9ab503cfbf3cd5dff4da6dac"
+    },
+    {
+      "path": "core/dsl_runtime.h",
+      "sha256": "842c19e2cc5bc36436512960d14d92a40a236f209cdeebc8ed382d19d42e0d31"
+    },
+    {
+      "path": "core/render/opengl/opengl_primitives.cpp",
+      "sha256": "1523fd7534e1adad1a7226a1f9816ba8f81a5a3fcea8318895415fc93ed5df6b"
+    },
+    {
+      "path": "core/render/opengl/opengl_text.cpp",
+      "sha256": "7a6682c97842c0831d21c3f01c10d77fc0c88824d8b4faab88120d915221507b"
+    },
+    {
+      "path": "core/render/text.cpp",
+      "sha256": "991f3d971f29fed6876bcaefd0e180e6618fc503b5eb6e2e0108db0094c6d9be"
+    },
+    {
+      "path": "core/render/vulkan/shaders/rounded_rect_batch.vert",
+      "sha256": "8cd8682c4d19de20ef55e44f8bc8ba51cfbd923030c928fc41574f6d570547a4"
+    },
+    {
+      "path": "core/render/vulkan/shaders/text.frag",
+      "sha256": "643345008c83b182b4a8b802e2aecf041fc80119fdfcffff54fa4009575e58f7"
+    },
+    {
+      "path": "core/render/vulkan/shaders/text.vert",
+      "sha256": "7b77e3d8527ee6ade3422fc2c612c1212fad4c2ccc7cf57fa932c42ebc455c95"
+    },
+    {
+      "path": "core/render/vulkan/vulkan_primitives.cpp",
+      "sha256": "3fc889d1adf7f3fa13632007af35b4c3fc77604fbd13925bca824d1f7f771566"
+    },
+    {
+      "path": "core/render/vulkan/vulkan_rounded_rect_shaders.h",
+      "sha256": "85b888a37e8aa428d6108d177f3c7c0531aa85250fc367b7f1bfc733fc2d84b1"
+    },
+    {
+      "path": "core/render/vulkan/vulkan_text.cpp",
+      "sha256": "9952ef44f43869a2be9541254b730955c72bf412b600a9d20ecf4c0a286f197c"
+    },
+    {
+      "path": "core/render/vulkan/vulkan_text_shaders.h",
+      "sha256": "4f4fa7ef3c9ea550449fc1684ba366ef24749dba6fb5be67d096438bc4f3c74a"
+    },
+    {
+      "path": "core/runtime/runtime_dirty.h",
+      "sha256": "7a66943a9e875681f0526bf6420a51ff4ace175db1109681cfa8688b4cb45ceb"
+    },
+    {
+      "path": "core/runtime/runtime_input.h",
+      "sha256": "a16070fbaf158ead00d2af67a59d5ca15e03939cb42c47306c487af1224e0a78"
+    },
+    {
+      "path": "core/runtime/runtime_instances.h",
+      "sha256": "2011f48af53464a3b91903a134b7db32e4de6cd752e8a56f0e74daf87f2d2cf7"
+    },
+    {
+      "path": "core/runtime/runtime_lifecycle.h",
+      "sha256": "0305c607eb53e007f6cf8028673746c2caa0afaa3fa357ddf9d8763ad7a07806"
+    },
+    {
+      "path": "core/runtime/runtime_render.h",
+      "sha256": "90690872347b3d11aa092e0623def358e47640fde8e247642215f4392f50c661"
+    },
+    {
+      "path": "core/runtime/runtime_update.h",
+      "sha256": "c2334818aa167275937060cd62bc7ae46a1d6779c3aac72e722a840c7c2c4436"
+    },
+    {
+      "path": "tests/unit/dirty_rects.cpp",
+      "sha256": "aff3e4984c4a304cc33cd9ddaac2606855802b803c8d5ce1a2b0bfa23f588dad"
+    }
+  ]
+}

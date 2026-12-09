@@ -10,7 +10,7 @@ namespace core::render::vulkan {
 
 namespace {
 
-constexpr std::size_t kTextVertexFloatCapacity = 262144;
+constexpr std::size_t kTextVertexFloatCapacity = 9u * (262144u / 5u);
 
 struct TextPushConstants {
     float windowSize[4] = {};
@@ -62,10 +62,10 @@ void VulkanRenderBackend::flushTextBatch() {
                        0,
                        sizeof(constants),
                        &constants);
-    vkCmdDraw(commandBuffer, static_cast<std::uint32_t>(batchCount / 5), 1, 0, 0);
+    vkCmdDraw(commandBuffer, static_cast<std::uint32_t>(batchCount / 9), 1, 0, 0);
     auto& stats = core::render::currentRenderFrameStats();
     ++stats.textBatchFlushes;
-    stats.textBatchVertices += static_cast<std::uint64_t>(batchCount / 5);
+    stats.textBatchVertices += static_cast<std::uint64_t>(batchCount / 9);
     invalidateBackdropCapture();
 }
 
@@ -85,15 +85,10 @@ void VulkanRenderBackend::drawText(const TextDrawCommand& command, int windowWid
         recordClearPass(clearColor_);
     }
 
-    const bool batchChanged = textBatchCount_ > 0 &&
-        (textBatchWindowWidth_ != windowWidth ||
-         textBatchWindowHeight_ != windowHeight ||
-         textBatchGrayGeneration_ != command.grayAtlas.generation ||
-         textBatchColorGeneration_ != command.colorAtlas.generation ||
-         textBatchColor_.r != command.color.r ||
-         textBatchColor_.g != command.color.g ||
-         textBatchColor_.b != command.color.b ||
-         textBatchColor_.a != command.color.a);
+    const bool batchChanged =
+        textBatchCount_ > 0 && (textBatchWindowWidth_ != windowWidth || textBatchWindowHeight_ != windowHeight ||
+                                textBatchGrayGeneration_ != command.grayAtlas.generation ||
+                                textBatchColorGeneration_ != command.colorAtlas.generation);
     if (batchChanged) {
         flushTextBatch();
     }
@@ -121,12 +116,13 @@ void VulkanRenderBackend::drawText(const TextDrawCommand& command, int windowWid
     if (!renderPassActive_ || !ensureTextDescriptor()) {
         return;
     }
-    if (!ensureTextVertexBuffer(command.vertexFloatCount)) {
+    const auto outputFloatCount = command.vertexFloatCount / 5 * 9;
+    if (!ensureTextVertexBuffer(outputFloatCount)) {
         if (textBatchCount_ == 0) {
             return;
         }
         flushTextBatch();
-        if (!renderPassActive_ || !ensureTextVertexBuffer(command.vertexFloatCount)) {
+        if (!renderPassActive_ || !ensureTextVertexBuffer(outputFloatCount)) {
             return;
         }
     }
@@ -141,14 +137,22 @@ void VulkanRenderBackend::drawText(const TextDrawCommand& command, int windowWid
     }
     const std::size_t floatOffset = textVertices_.used;
     auto* mappedTextVertices = static_cast<float*>(textVertices_.mapped);
-    std::memcpy(mappedTextVertices + floatOffset, command.vertices, command.vertexFloatCount * sizeof(float));
-    textVertices_.used += command.vertexFloatCount;
+    float *output = mappedTextVertices + floatOffset;
+    for (std::size_t i = 0; i < command.vertexFloatCount; i += 5) {
+        std::memcpy(output, command.vertices + i, 5 * sizeof(float));
+        output[5] = command.color.r;
+        output[6] = command.color.g;
+        output[7] = command.color.b;
+        output[8] = command.color.a;
+        output += 9;
+    }
+    textVertices_.used += outputFloatCount;
 
     if (!applyDrawViewportAndScissor(windowWidth, windowHeight)) {
         return;
     }
 
-    textBatchCount_ += command.vertexFloatCount;
+    textBatchCount_ += outputFloatCount;
 }
 
 bool VulkanRenderBackend::ensureTextPipeline() {
@@ -201,10 +205,10 @@ bool VulkanRenderBackend::ensureTextPipeline() {
 
     VkVertexInputBindingDescription binding{};
     binding.binding = 0;
-    binding.stride = sizeof(float) * 5;
+    binding.stride = sizeof(float) * 9;
     binding.inputRate = VK_VERTEX_INPUT_RATE_VERTEX;
 
-    std::array<VkVertexInputAttributeDescription, 3> attributes{};
+    std::array<VkVertexInputAttributeDescription, 4> attributes{};
     attributes[0].binding = 0;
     attributes[0].location = 0;
     attributes[0].format = VK_FORMAT_R32G32_SFLOAT;
@@ -217,6 +221,10 @@ bool VulkanRenderBackend::ensureTextPipeline() {
     attributes[2].location = 2;
     attributes[2].format = VK_FORMAT_R32_SFLOAT;
     attributes[2].offset = sizeof(float) * 4;
+    attributes[3].binding = 0;
+    attributes[3].location = 3;
+    attributes[3].format = VK_FORMAT_R32G32B32A32_SFLOAT;
+    attributes[3].offset = sizeof(float) * 5;
 
     VkPipelineVertexInputStateCreateInfo vertexInput{};
     vertexInput.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;

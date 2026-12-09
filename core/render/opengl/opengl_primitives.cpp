@@ -58,8 +58,8 @@ struct RoundedRectBatchResources {
     GLint windowSizeLocation = -1;
 };
 
-constexpr std::size_t kRoundedRectBatchVertexFloatCount = 36;
-constexpr std::size_t kRoundedRectBatchMaxVertices = 6u * 2048u;
+constexpr std::size_t kRoundedRectBatchVertexFloatCount = 51;
+constexpr std::size_t kRoundedRectBatchMaxVertices = 2048u;
 
 constexpr int kMaxPolygonEdges = 128;
 
@@ -332,18 +332,24 @@ bool ensureRoundedRectBatchResources() {
         return true;
     }
 
-    const char* vertexSource =
+    const char *vertexSource =
         "#version 330 core\n"
-        "layout(location = 0) in vec3 aScreenPos;\n"
-        "layout(location = 1) in vec2 aLocalPos;\n"
-        "layout(location = 2) in vec4 aFillColor;\n"
-        "layout(location = 3) in vec4 aGradientStart;\n"
-        "layout(location = 4) in vec4 aGradientEnd;\n"
-        "layout(location = 5) in vec4 aBorderColor;\n"
-        "layout(location = 6) in vec4 aRect;\n"
-        "layout(location = 7) in vec4 aShapeParams;\n"
-        "layout(location = 8) in vec4 aModeParams;\n"
-        "layout(location = 9) in vec3 aShadowParams;\n"
+        "layout(location = 0) in vec3 aScreen0;\n"
+        "layout(location = 1) in vec3 aScreen1;\n"
+        "layout(location = 2) in vec3 aScreen2;\n"
+        "layout(location = 3) in vec3 aScreen3;\n"
+        "layout(location = 4) in vec2 aLocal0;\n"
+        "layout(location = 5) in vec2 aLocal1;\n"
+        "layout(location = 6) in vec2 aLocal2;\n"
+        "layout(location = 7) in vec2 aLocal3;\n"
+        "layout(location = 8) in vec4 aFillColor;\n"
+        "layout(location = 9) in vec4 aGradientStart;\n"
+        "layout(location = 10) in vec4 aGradientEnd;\n"
+        "layout(location = 11) in vec4 aBorderColor;\n"
+        "layout(location = 12) in vec4 aRect;\n"
+        "layout(location = 13) in vec4 aShapeParams;\n"
+        "layout(location = 14) in vec4 aModeParams;\n"
+        "layout(location = 15) in vec3 aShadowParams;\n"
         "uniform vec2 uWindowSize;\n"
         "out vec2 vLocalPos;\n"
         "flat out vec4 vFillColor;\n"
@@ -355,6 +361,9 @@ bool ensureRoundedRectBatchResources() {
         "flat out vec4 vModeParams;\n"
         "flat out vec3 vShadowParams;\n"
         "void main() {\n"
+        "    int corner = gl_VertexID == 0 || gl_VertexID == 3 ? 0 : gl_VertexID == 1 ? 1 : gl_VertexID == 5 ? 3 : 2;\n"
+        "    vec3 aScreenPos = corner == 0 ? aScreen0 : corner == 1 ? aScreen1 : corner == 2 ? aScreen2 : aScreen3;\n"
+        "    vec2 aLocalPos = corner == 0 ? aLocal0 : corner == 1 ? aLocal1 : corner == 2 ? aLocal2 : aLocal3;\n"
         "    vLocalPos = aLocalPos;\n"
         "    vFillColor = aFillColor;\n"
         "    vGradientStart = aGradientStart;\n"
@@ -465,17 +474,24 @@ bool ensureRoundedRectBatchResources() {
                               stride,
                               reinterpret_cast<void*>(sizeof(float) * offset));
         glEnableVertexAttribArray(location);
+        glVertexAttribDivisor(location, 1);
     };
     attribute(0, 3, 0);
-    attribute(1, 2, 3);
-    attribute(2, 4, 5);
-    attribute(3, 4, 9);
-    attribute(4, 4, 13);
-    attribute(5, 4, 17);
-    attribute(6, 4, 21);
-    attribute(7, 4, 25);
-    attribute(8, 4, 29);
-    attribute(9, 3, 33);
+    attribute(1, 3, 3);
+    attribute(2, 3, 6);
+    attribute(3, 3, 9);
+    attribute(4, 2, 12);
+    attribute(5, 2, 14);
+    attribute(6, 2, 16);
+    attribute(7, 2, 18);
+    attribute(8, 4, 20);
+    attribute(9, 4, 24);
+    attribute(10, 4, 28);
+    attribute(11, 4, 32);
+    attribute(12, 4, 36);
+    attribute(13, 4, 40);
+    attribute(14, 4, 44);
+    attribute(15, 3, 48);
     glBindBuffer(GL_ARRAY_BUFFER, 0);
     glBindVertexArray(0);
     return resources.shaderProgram != 0 && resources.vao != 0 && resources.vbo != 0;
@@ -747,10 +763,8 @@ void OpenGLRenderBackend::flushRoundedRectBatch() {
                  static_cast<GLsizeiptr>(roundedRectBatchVertices_.size() * sizeof(float)),
                  roundedRectBatchVertices_.data(),
                  GL_DYNAMIC_DRAW);
-    glDrawArrays(GL_TRIANGLES,
-                 0,
-                 static_cast<GLsizei>(roundedRectBatchVertices_.size() /
-                                      kRoundedRectBatchVertexFloatCount));
+    glDrawArraysInstanced(GL_TRIANGLES, 0, 6,
+                          static_cast<GLsizei>(roundedRectBatchVertices_.size() / kRoundedRectBatchVertexFloatCount));
     invalidateBackdropCapture();
     roundedRectBatchVertices_.clear();
     roundedRectBatchWindowWidth_ = 0;
@@ -765,7 +779,7 @@ void OpenGLRenderBackend::drawRoundedRect(const RoundedRectDrawCommand& command,
 
     flushTextBatch();
 
-    if (command.backdropBlur <= 0.001f) {
+    if (command.backdropBlur <= 0.001f && command.vertices.size() == 6) {
         if (!roundedRectBatchVertices_.empty() &&
             (roundedRectBatchWindowWidth_ != windowWidth ||
              roundedRectBatchWindowHeight_ != windowHeight)) {
@@ -782,48 +796,53 @@ void OpenGLRenderBackend::drawRoundedRect(const RoundedRectDrawCommand& command,
             }
             const std::size_t currentVertexCount =
                 roundedRectBatchVertices_.size() / kRoundedRectBatchVertexFloatCount;
-            if (currentVertexCount + command.vertices.size() > kRoundedRectBatchMaxVertices) {
+            if (currentVertexCount + 1 > kRoundedRectBatchMaxVertices) {
                 flushRoundedRectBatch();
             }
 
             roundedRectBatchWindowWidth_ = windowWidth;
             roundedRectBatchWindowHeight_ = windowHeight;
-            roundedRectBatchVertices_.reserve(
-                roundedRectBatchVertices_.size() +
-                command.vertices.size() * kRoundedRectBatchVertexFloatCount);
-            const auto appendColor = [&](const core::Color& color) {
-                roundedRectBatchVertices_.push_back(color.r);
-                roundedRectBatchVertices_.push_back(color.g);
-                roundedRectBatchVertices_.push_back(color.b);
-                roundedRectBatchVertices_.push_back(color.a);
-            };
-            for (const PrimitiveGeometryVertex& vertex : command.vertices) {
-                roundedRectBatchVertices_.push_back(vertex.screen.x);
-                roundedRectBatchVertices_.push_back(vertex.screen.y);
-                roundedRectBatchVertices_.push_back(vertex.screen.z);
-                roundedRectBatchVertices_.push_back(vertex.local.x);
-                roundedRectBatchVertices_.push_back(vertex.local.y);
-                appendColor(command.fillColor);
-                appendColor(command.gradient.start);
-                appendColor(command.gradient.end);
-                appendColor(command.border.color);
-                roundedRectBatchVertices_.push_back(command.rect.x);
-                roundedRectBatchVertices_.push_back(command.rect.y);
-                roundedRectBatchVertices_.push_back(command.rect.width);
-                roundedRectBatchVertices_.push_back(command.rect.height);
-                roundedRectBatchVertices_.push_back(command.radius);
-                roundedRectBatchVertices_.push_back(command.shadowPass ? 0.0f : command.border.width);
-                roundedRectBatchVertices_.push_back(command.opacity);
-                roundedRectBatchVertices_.push_back(command.shadowBlur);
-                roundedRectBatchVertices_.push_back(
-                    command.gradient.enabled && !command.shadowPass ? 1.0f : 0.0f);
-                roundedRectBatchVertices_.push_back(static_cast<float>(command.gradient.direction));
-                roundedRectBatchVertices_.push_back(command.shadowPass ? 1.0f : 0.0f);
-                roundedRectBatchVertices_.push_back(command.insetShadowPass ? 1.0f : 0.0f);
-                roundedRectBatchVertices_.push_back(command.shadowOffset.x);
-                roundedRectBatchVertices_.push_back(command.shadowOffset.y);
-                roundedRectBatchVertices_.push_back(command.shadowSpread);
+            const auto begin = roundedRectBatchVertices_.size();
+            roundedRectBatchVertices_.resize(begin + kRoundedRectBatchVertexFloatCount);
+            float *output = roundedRectBatchVertices_.data() + begin;
+            const int corners[] = {0, 1, 2, 5};
+            for (int c : corners) {
+                const auto &v = command.vertices[c];
+                *output++ = v.screen.x;
+                *output++ = v.screen.y;
+                *output++ = v.screen.z;
             }
+            for (int c : corners) {
+                const auto &v = command.vertices[c];
+                *output++ = v.local.x;
+                *output++ = v.local.y;
+            }
+            const auto appendColor = [&](const core::Color &c) {
+                *output++ = c.r;
+                *output++ = c.g;
+                *output++ = c.b;
+                *output++ = c.a;
+            };
+            appendColor(command.fillColor);
+            appendColor(command.gradient.start);
+            appendColor(command.gradient.end);
+            appendColor(command.border.color);
+            *output++ = command.rect.x;
+            *output++ = command.rect.y;
+            *output++ = command.rect.width;
+            *output++ = command.rect.height;
+            *output++ = command.radius;
+            *output++ = command.shadowPass ? 0.0f : command.border.width;
+            *output++ = command.opacity;
+            *output++ = command.shadowBlur;
+            *output++ = command.gradient.enabled && !command.shadowPass ? 1.0f : 0.0f;
+            *output++ = static_cast<float>(command.gradient.direction);
+            *output++ = command.shadowPass ? 1.0f : 0.0f;
+            *output++ = command.insetShadowPass ? 1.0f : 0.0f;
+            *output++ = command.shadowOffset.x;
+            *output++ = command.shadowOffset.y;
+            *output++ = command.shadowSpread;
+
             return;
         }
     } else {

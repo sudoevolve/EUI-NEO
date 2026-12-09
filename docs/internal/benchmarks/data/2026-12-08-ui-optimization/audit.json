@@ -1,0 +1,31 @@
+﻿{
+    "passed":  true,
+    "records":  {
+                    "main":  420,
+                    "paired_before":  108,
+                    "soak":  4,
+                    "paired_after":  108
+                },
+    "frames":  {
+                   "main":  203357,
+                   "paired_before":  25920,
+                   "soak":  17620,
+                   "paired_after":  25920
+               },
+    "total_records":  640,
+    "dynamic_pixel_oracles_passed":  18,
+    "checks":  [
+                   "schema3",
+                   "frame arrays",
+                   "fixed paired frame count",
+                   "recomputed nearest-rank quantiles",
+                   "no Vulkan timestamp substitution",
+                   "dynamic glyph pixels",
+                   "uncached rectangle count",
+                   "continuous rendering",
+                   "click callbacks",
+                   "text input mutation",
+                   "scroll offset",
+                   "expected coverage"
+               ]
+}

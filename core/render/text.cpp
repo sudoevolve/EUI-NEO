@@ -26,6 +26,7 @@
 #include <initializer_list>
 #include <memory>
 #include <limits>
+#include <list>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -160,12 +161,12 @@ struct TextSizeCacheKeyHash {
 
 struct TextSizeCacheEntry {
     Vec2 size;
-    std::uint64_t lastUsed = 0;
+    std::list<const TextSizeCacheKey *>::iterator position;
 };
 
 struct TextSizeCache {
     std::unordered_map<TextSizeCacheKey, TextSizeCacheEntry, TextSizeCacheKeyHash> entries;
-    std::uint64_t accessTick = 0;
+    std::list<const TextSizeCacheKey *> lru;
 };
 
 TextSizeCache& sharedTextSizeCache() {
@@ -180,7 +181,7 @@ void clearSharedFontStackCache() {
 
     TextSizeCache& sizeCache = sharedTextSizeCache();
     sizeCache.entries.clear();
-    sizeCache.accessTick = 0;
+    sizeCache.lru.clear();
 }
 
 struct AtlasPage {
@@ -1296,8 +1297,12 @@ void TextPrimitive::Impl::setText(const std::string& text) {
     }
     // 虚拟列表会复用 TextPrimitive。glyph cache 仅服务于当前内容；共享 atlas
     // 仍保留栅格化结果，因此清理实例缓存不会重复分配 GPU atlas。
-    glyphs_.clear();
-    glyphs_.rehash(0);
+    // Keep a bounded working set across numeric/virtual-row updates. Font
+    // changes still clear it in loadFont(); large documents cannot pin it.
+    if (glyphs_.size() > 256u) {
+        glyphs_.clear();
+        glyphs_.rehash(0);
+    }
     if (lines_.capacity() > 256u) {
         std::vector<Line>().swap(lines_);
     }
@@ -1528,7 +1533,7 @@ Vec2 TextPrimitive::Impl::measureTextSize(const TextStyle& style) {
     };
     const auto cached = cache.entries.find(cacheKey);
     if (cached != cache.entries.end()) {
-        cached->second.lastUsed = ++cache.accessTick;
+        cache.lru.splice(cache.lru.begin(), cache.lru, cached->second.position);
         return cached->second.size;
     }
 
@@ -1540,15 +1545,12 @@ Vec2 TextPrimitive::Impl::measureTextSize(const TextStyle& style) {
     });
     const Vec2 measuredSize = layout.size;
     if (cache.entries.size() >= kTextSizeCacheCapacity) {
-        const auto oldest = std::min_element(cache.entries.begin(), cache.entries.end(),
-                                             [](const auto& left, const auto& right) {
-                                                 return left.second.lastUsed < right.second.lastUsed;
-                                             });
-        if (oldest != cache.entries.end()) {
-            cache.entries.erase(oldest);
-        }
+        cache.entries.erase(*cache.lru.back());
+        cache.lru.pop_back();
     }
-    cache.entries.emplace(std::move(cacheKey), TextSizeCacheEntry{measuredSize, ++cache.accessTick});
+    const auto inserted = cache.entries.emplace(std::move(cacheKey), TextSizeCacheEntry{measuredSize, {}}).first;
+    cache.lru.push_front(&inserted->first);
+    inserted->second.position = cache.lru.begin();
     return measuredSize;
 }
 

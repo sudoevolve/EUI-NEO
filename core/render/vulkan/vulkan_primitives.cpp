@@ -13,8 +13,8 @@ namespace core::render::vulkan {
 namespace {
 
 constexpr std::size_t kPrimitiveVertexCapacity = 65536;
-constexpr std::size_t kRoundedRectBatchVertexCapacity = 65536;
-constexpr std::size_t kRoundedRectBatchMaxVertices = 6u * 2048u;
+constexpr std::size_t kRoundedRectBatchVertexCapacity = 65536u / 6u;
+constexpr std::size_t kRoundedRectBatchMaxVertices = 2048u;
 
 struct RoundedRectPushConstants {
     float windowAndShape[4] = {};
@@ -34,8 +34,8 @@ struct RoundedRectBatchPushConstants {
 };
 
 struct RoundedRectBatchVertex {
-    float screen[3] = {};
-    float local[2] = {};
+    float screen[4][3] = {};
+    float local[4][2] = {};
     float fillColor[4] = {};
     float gradientStart[4] = {};
     float gradientEnd[4] = {};
@@ -46,7 +46,7 @@ struct RoundedRectBatchVertex {
     float shadowParams[3] = {};
 };
 
-static_assert(sizeof(RoundedRectBatchVertex) == sizeof(float) * 36,
+static_assert(sizeof(RoundedRectBatchVertex) == sizeof(float) * 51,
               "Rounded rect batch vertex layout must match the Vulkan shader.");
 
 } // namespace
@@ -245,14 +245,16 @@ void VulkanRenderBackend::drawRoundedRect(const RoundedRectDrawCommand& command,
 bool VulkanRenderBackend::appendRoundedRectBatch(const RoundedRectDrawCommand& command,
                                                  int windowWidth,
                                                  int windowHeight) {
+    if (command.vertices.size() != 6)
+        return false;
     if (roundedRectBatchCount_ > 0 &&
         (roundedRectBatchWindowWidth_ != windowWidth || roundedRectBatchWindowHeight_ != windowHeight)) {
         flushRoundedRectBatch();
     }
-    if (roundedRectBatchCount_ + command.vertices.size() > kRoundedRectBatchMaxVertices) {
+    if (roundedRectBatchCount_ + 1 > kRoundedRectBatchMaxVertices) {
         flushRoundedRectBatch();
     }
-    if (!ensureRoundedRectBatchPipeline() || !ensureRoundedRectBatchVertexBuffer(command.vertices.size())) {
+    if (!ensureRoundedRectBatchPipeline() || !ensureRoundedRectBatchVertexBuffer(1)) {
         return false;
     }
 
@@ -269,13 +271,17 @@ bool VulkanRenderBackend::appendRoundedRectBatch(const RoundedRectDrawCommand& c
         target[2] = color.b;
         target[3] = color.a;
     };
-    for (const PrimitiveGeometryVertex& source : command.vertices) {
+    {
         RoundedRectBatchVertex& target = vertices[roundedRectBatchVertices_.used++];
-        target.screen[0] = source.screen.x;
-        target.screen[1] = source.screen.y;
-        target.screen[2] = source.screen.z;
-        target.local[0] = source.local.x;
-        target.local[1] = source.local.y;
+        const int corners[] = {0, 1, 2, 5};
+        for (int i = 0; i < 4; ++i) {
+            const auto &source = command.vertices[corners[i]];
+            target.screen[i][0] = source.screen.x;
+            target.screen[i][1] = source.screen.y;
+            target.screen[i][2] = source.screen.z;
+            target.local[i][0] = source.local.x;
+            target.local[i][1] = source.local.y;
+        }
         copyColor(target.fillColor, command.fillColor);
         copyColor(target.gradientStart, command.gradient.start);
         copyColor(target.gradientEnd, command.gradient.end);
@@ -296,7 +302,7 @@ bool VulkanRenderBackend::appendRoundedRectBatch(const RoundedRectDrawCommand& c
         target.shadowParams[1] = command.shadowOffset.y;
         target.shadowParams[2] = command.shadowSpread;
     }
-    roundedRectBatchCount_ += command.vertices.size();
+    roundedRectBatchCount_ += 1;
     return true;
 }
 
@@ -334,7 +340,7 @@ void VulkanRenderBackend::flushRoundedRectBatch() {
                        0,
                        sizeof(constants),
                        &constants);
-    vkCmdDraw(commandBuffer, static_cast<std::uint32_t>(batchCount), 1, 0, 0);
+    vkCmdDraw(commandBuffer, 6, static_cast<std::uint32_t>(batchCount), 0, 0);
     invalidateBackdropCapture();
 }
 
@@ -532,25 +538,31 @@ bool VulkanRenderBackend::ensureRoundedRectBatchPipeline() {
     VkVertexInputBindingDescription binding{};
     binding.binding = 0;
     binding.stride = sizeof(RoundedRectBatchVertex);
-    binding.inputRate = VK_VERTEX_INPUT_RATE_VERTEX;
+    binding.inputRate = VK_VERTEX_INPUT_RATE_INSTANCE;
 
-    std::array<VkVertexInputAttributeDescription, 10> attributes{};
+    std::array<VkVertexInputAttributeDescription, 16> attributes{};
     const auto attribute = [&](std::size_t index, std::uint32_t location, VkFormat format, std::size_t offset) {
         attributes[index].binding = 0;
         attributes[index].location = location;
         attributes[index].format = format;
         attributes[index].offset = static_cast<std::uint32_t>(offset);
     };
-    attribute(0, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(RoundedRectBatchVertex, screen));
-    attribute(1, 1, VK_FORMAT_R32G32_SFLOAT, offsetof(RoundedRectBatchVertex, local));
-    attribute(2, 2, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(RoundedRectBatchVertex, fillColor));
-    attribute(3, 3, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(RoundedRectBatchVertex, gradientStart));
-    attribute(4, 4, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(RoundedRectBatchVertex, gradientEnd));
-    attribute(5, 5, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(RoundedRectBatchVertex, borderColor));
-    attribute(6, 6, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(RoundedRectBatchVertex, rect));
-    attribute(7, 7, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(RoundedRectBatchVertex, shapeParams));
-    attribute(8, 8, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(RoundedRectBatchVertex, modeParams));
-    attribute(9, 9, VK_FORMAT_R32G32B32_SFLOAT, offsetof(RoundedRectBatchVertex, shadowParams));
+    attribute(0, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(RoundedRectBatchVertex, screen) + 0 * 3 * sizeof(float));
+    attribute(1, 1, VK_FORMAT_R32G32B32_SFLOAT, offsetof(RoundedRectBatchVertex, screen) + 1 * 3 * sizeof(float));
+    attribute(2, 2, VK_FORMAT_R32G32B32_SFLOAT, offsetof(RoundedRectBatchVertex, screen) + 2 * 3 * sizeof(float));
+    attribute(3, 3, VK_FORMAT_R32G32B32_SFLOAT, offsetof(RoundedRectBatchVertex, screen) + 3 * 3 * sizeof(float));
+    attribute(4, 4, VK_FORMAT_R32G32_SFLOAT, offsetof(RoundedRectBatchVertex, local) + 0 * 2 * sizeof(float));
+    attribute(5, 5, VK_FORMAT_R32G32_SFLOAT, offsetof(RoundedRectBatchVertex, local) + 1 * 2 * sizeof(float));
+    attribute(6, 6, VK_FORMAT_R32G32_SFLOAT, offsetof(RoundedRectBatchVertex, local) + 2 * 2 * sizeof(float));
+    attribute(7, 7, VK_FORMAT_R32G32_SFLOAT, offsetof(RoundedRectBatchVertex, local) + 3 * 2 * sizeof(float));
+    attribute(8, 8, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(RoundedRectBatchVertex, fillColor));
+    attribute(9, 9, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(RoundedRectBatchVertex, gradientStart));
+    attribute(10, 10, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(RoundedRectBatchVertex, gradientEnd));
+    attribute(11, 11, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(RoundedRectBatchVertex, borderColor));
+    attribute(12, 12, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(RoundedRectBatchVertex, rect));
+    attribute(13, 13, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(RoundedRectBatchVertex, shapeParams));
+    attribute(14, 14, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(RoundedRectBatchVertex, modeParams));
+    attribute(15, 15, VK_FORMAT_R32G32B32_SFLOAT, offsetof(RoundedRectBatchVertex, shadowParams));
 
     VkPipelineVertexInputStateCreateInfo vertexInput{};
     vertexInput.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;

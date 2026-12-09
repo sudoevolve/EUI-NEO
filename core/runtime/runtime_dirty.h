@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <limits>
 #include <vector>
 
 namespace core::dsl {
@@ -104,6 +105,24 @@ inline std::vector<Rect> resolveDirtyRects(const std::vector<runtime::LogicalDir
         kDirtyRectCommandOverheadPixels * static_cast<float>(savedPasses);
     const bool areaDominates = windowArea > 0.0f && dirtyArea > windowArea * kMaxDirtyAreaRatio;
     const bool mergeIsCheaper = mergeWaste <= estimatedPassOverhead;
+    // Keep distant animation trails separate instead of turning a handful
+    // of changed controls into a viewport-sized repaint. Bound the number
+    // of passes by merging the pair with the least additional pixel area.
+    while (rects.size() > kMaxDirtyRects && rects.size() <= 128 && !areaDominates) {
+        std::size_t first = 0, second = 1;
+        float cost = std::numeric_limits<float>::max();
+        for (std::size_t i = 0; i < rects.size(); ++i)
+            for (std::size_t j = i + 1; j < rects.size(); ++j) {
+                const float waste = rectArea(unionRect(rects[i], rects[j])) - rectArea(rects[i]) - rectArea(rects[j]);
+                if (waste < cost) {
+                    cost = waste;
+                    first = i;
+                    second = j;
+                }
+            }
+        rects[first] = unionRect(rects[first], rects[second]);
+        rects.erase(rects.begin() + second);
+    }
     if (rects.size() > kMaxDirtyRects || areaDominates || mergeIsCheaper) {
         rects.clear();
         if (hasMergedRect) {

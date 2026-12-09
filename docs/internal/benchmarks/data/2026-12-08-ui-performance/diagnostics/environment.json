@@ -1,0 +1,31 @@
+{
+    "schema":  1,
+    "timestamp":  "2026-12-08T16:35:52.3504538+08:00",
+    "commit":  "4f3edd45e092998dde1d301fbc93a1d4cf40d940",
+    "repeats":  3,
+    "seconds":  2,
+    "minimum_frames":  120,
+    "cpu":  [
+                {
+                    "Name":  "Intel(R) Core(TM) Ultra 5 125H",
+                    "NumberOfCores":  14,
+                    "NumberOfLogicalProcessors":  18
+                }
+            ],
+    "gpu":  [
+                {
+                    "Name":  "GameViewer Virtual Display Adapter",
+                    "DriverVersion":  "15.6.5.199"
+                },
+                {
+                    "Name":  "Intel(R) Arc(TM) Graphics",
+                    "DriverVersion":  "32.0.101.9175"
+                }
+            ],
+    "os":  {
+               "Caption":  "Microsoft Windows 10 IoT 企业版 LTSC",
+               "Version":  "10.0.19044",
+               "TotalVisibleMemorySize":  24671608
+           },
+    "power_scheme":  "电源方案 GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (平衡)"
+}

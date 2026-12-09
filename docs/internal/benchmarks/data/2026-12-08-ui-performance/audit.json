@@ -1,0 +1,26 @@
+﻿{
+    "passed":  true,
+    "records":  {
+                    "main":  420,
+                    "diagnostics":  24,
+                    "soak":  4
+                },
+    "frames":  {
+                   "main":  137017,
+                   "diagnostics":  3563,
+                   "soak":  20621
+               },
+    "renderers":  [
+                      "Intel(R) Arc(TM) Graphics"
+                  ],
+    "dynamic_pixel_oracles_passed":  6,
+    "checks":  [
+                   "record schema",
+                   "raw frame count",
+                   "quantile order",
+                   "no Vulkan timestamp substitution",
+                   "dynamic glyph pixels",
+                   "uncached rectangle count",
+                   "expected coverage"
+               ]
+}

@@ -17,11 +17,12 @@ inline void Runtime::dismissOutsidePress(const std::string& targetId) {
 }
 
 inline std::string Runtime::capturedInteractionId() const {
-    for (const auto& item : instances_.interactions) {
-        if (item.second.state.active && ui_.find(item.first) && !isElementInDisabledTree(item.first)) {
-            return item.first;
-        }
-    }
+    if (capturedId_.empty())
+        return {};
+    const auto it = instances_.interactions.find(capturedId_);
+    if (it != instances_.interactions.end() && it->second.state.active && ui_.find(capturedId_) &&
+        !isElementInDisabledTree(capturedId_))
+        return capturedId_;
     return {};
 }
 
@@ -167,9 +168,21 @@ inline bool Runtime::hitTestElement(
     }
 
     const std::vector<const Element*>& children = element.orderedChildren;
-    for (auto it = children.rbegin(); it != children.rend(); ++it) {
-        if (hitTestElement(**it, event, dpiScale, renderTransform, predicate, effectiveHasClip, effectiveClip, disabledTree, targetId)) {
-            return true;
+    const auto *candidates =
+        !fullTreeUpdateRequested_ && !pruneInstancesRequested_
+            ? instances_.childCandidates(
+                  element, {static_cast<float>(event.x / dpiScale), static_cast<float>(event.y / dpiScale), 0, 0}, true)
+            : nullptr;
+    if (candidates) {
+        for (auto it = candidates->rbegin(); it != candidates->rend(); ++it)
+            if (hitTestElement(*children[*it], event, dpiScale, renderTransform, predicate, effectiveHasClip,
+                               effectiveClip, disabledTree, targetId))
+                return true;
+    } else {
+        for (auto it = children.rbegin(); it != children.rend(); ++it) {
+            if (hitTestElement(**it, event, dpiScale, renderTransform, predicate, effectiveHasClip, effectiveClip,
+                               disabledTree, targetId))
+                return true;
         }
     }
 
@@ -562,7 +575,7 @@ inline void Runtime::updateInteraction(
         return;
     }
 
-    runtime::InteractionInstance& instance = instances_.interaction(element.id);
+    runtime::InteractionInstance &instance = instances_.interaction(element);
     const Rect bounds = toPixelRect(element.frame, dpiScale);
     const RenderTransform renderTransform = instances_.renderTransform(element, dpiScale, inheritedTransform);
     const bool enabled = element.interactive && !element.disabled;
@@ -573,6 +586,10 @@ inline void Runtime::updateInteraction(
         hitMatrixForElement(element, dpiScale, bounds, renderTransform));
     instance.state.update(interactionBounds, event, topmostHover,
                           element.acceptedButtons, element.dragThreshold, enabled);
+    if (instance.state.active)
+        capturedId_ = element.id;
+    else if (capturedId_ == element.id)
+        capturedId_.clear();
 
     if (enabled && wasHover != instance.state.hover && element.onHoverChanged) {
         element.onHoverChanged(instance.state.hover);

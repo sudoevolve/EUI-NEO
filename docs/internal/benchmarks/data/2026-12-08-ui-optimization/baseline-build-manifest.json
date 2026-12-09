@@ -1,0 +1,45 @@
+﻿{
+    "commit":  "4f3edd45e092998dde1d301fbc93a1d4cf40d940",
+    "schema2_non_dynamic":  {
+                                "source_sha256":  "4C8788BF39D848D5B464EC2F0655934BCCEEFFC2D9B2E43438E1B71982FE1108",
+                                "binaries":  [
+                                                 {
+                                                     "path":  "build-pr130-fix-glfw-opengl",
+                                                     "sha256":  "E415299B55B511D8F3F5B6355C73C1D347860F25F54CA18A6F09951EBC77257A"
+                                                 },
+                                                 {
+                                                     "path":  "build-pr130-fix-glfw-vulkan",
+                                                     "sha256":  "4C08CC04D96449CF4CAB6281F3E32F9D3A16E790C8AD675D71CFD71D9E1F5A0C"
+                                                 },
+                                                 {
+                                                     "path":  "build-pr130-fix-sdl2-opengl",
+                                                     "sha256":  "B894B981D9A37A505CEFBBA20F88A580ED60DFC3DEEDDE598519348CB7C9ED2B"
+                                                 },
+                                                 {
+                                                     "path":  "build-pr130-fix-sdl2-vulkan",
+                                                     "sha256":  "AA638AD9E328873408E3AFF67E71B86C94DE782CFA2F2A136F62726E2F47F4CC"
+                                                 }
+                                             ]
+                            },
+    "schema3_dynamic_diagnostics_soak":  {
+                                             "source_sha256":  "B7DF51C7A76CBB5C630139E64A6D8274648838166FC76D1E5E1084B2E0DDC060",
+                                             "binaries":  [
+                                                              {
+                                                                  "path":  "build-pr130-fix-glfw-opengl",
+                                                                  "sha256":  "4F49E32173582D13AF5075B7CC33B352F94C208C41097D8381E90B7DE9E751B1"
+                                                              },
+                                                              {
+                                                                  "path":  "build-pr130-fix-glfw-vulkan",
+                                                                  "sha256":  "A0DA83F16250E7C88740AB3FA7DFDEBE86AB017BD4862D2F4F46410860CF5214"
+                                                              },
+                                                              {
+                                                                  "path":  "build-pr130-fix-sdl2-opengl",
+                                                                  "sha256":  "2A5AE5A545E0D1C810D21AF86CAA1F888CDB308E61B0C00B4C957EA57B56B177"
+                                                              },
+                                                              {
+                                                                  "path":  "build-pr130-fix-sdl2-vulkan",
+                                                                  "sha256":  "DB7A7A50E838D16AA87FE4A01C3E1AD2D189A5B7ABB4F56D7EEBB930B9C98F59"
+                                                              }
+                                                          ]
+                                         }
+}

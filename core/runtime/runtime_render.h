@@ -233,7 +233,7 @@ inline void RuntimeRenderer::prepareTextElement(
     }
 
     if (element.kind == ElementKind::Text) {
-        runtime::TextInstance& instance = instances_.text(element.id);
+        runtime::TextInstance &instance = instances_.text(element);
         Rect frame = toPixelRect(transformRect({instance.frame.value().x,
                                                 instance.frame.value().y,
                                                 instance.frame.value().width,
@@ -248,9 +248,19 @@ inline void RuntimeRenderer::prepareTextElement(
     }
 
     const std::vector<const Element*>& children = element.orderedChildren;
-    for (const Element* child : children) {
-        prepareTextElement(*child, windowWidth, windowHeight, dpiScale, renderTransform, dirtyRect, effectiveHasScissor, effectiveScissor);
-    }
+    Rect region = dirtyRect ? *dirtyRect : effectiveScissor;
+    const auto *candidates = (dirtyRect || effectiveHasScissor)
+                                 ? instances_.childCandidates(element, toLogicalRect(region, dpiScale), false)
+                                 : nullptr;
+    if (candidates) {
+        for (const auto i : *candidates)
+            prepareTextElement(*children[i], windowWidth, windowHeight, dpiScale, renderTransform, dirtyRect,
+                               effectiveHasScissor, effectiveScissor);
+    } else
+        for (const Element *child : children) {
+            prepareTextElement(*child, windowWidth, windowHeight, dpiScale, renderTransform, dirtyRect,
+                               effectiveHasScissor, effectiveScissor);
+        }
 }
 
 inline void RuntimeRenderer::renderElement(
@@ -298,10 +308,10 @@ inline void RuntimeRenderer::renderElement(
     }
 
     if (element.kind == ElementKind::Rect) {
-        Rect visual = toPixelRect(visualRect(instances_.rect(element.id).frame.value(),
-                                            instances_.rect(element.id).shadow.value(),
-                                            instances_.rect(element.id).blur.value(),
-                                            instances_.rect(element.id).transform.value()), dpiScale);
+        Rect visual =
+            toPixelRect(visualRect(instances_.rect(element).frame.value(), instances_.rect(element).shadow.value(),
+                                   instances_.rect(element).blur.value(), instances_.rect(element).transform.value()),
+                        dpiScale);
         visual = applyRenderTransform(visual, renderTransform);
         if ((!dirtyRect || intersects(visual, *dirtyRect)) &&
             (!effectiveHasScissor || intersects(visual, effectiveScissor))) {
@@ -309,9 +319,10 @@ inline void RuntimeRenderer::renderElement(
             renderRect(element, windowWidth, windowHeight, dpiScale, renderTransform);
         }
     } else if (element.kind == ElementKind::Polygon) {
-        Rect visual = toPixelRect(polygonVisualRect(instances_.polygon(element.id).frame.value(),
-                                           instances_.polygon(element.id).strokeWidth,
-                                           instances_.polygon(element.id).transform.value()), dpiScale);
+        Rect visual = toPixelRect(polygonVisualRect(instances_.polygon(element).frame.value(),
+                                                    instances_.polygon(element).strokeWidth,
+                                                    instances_.polygon(element).transform.value()),
+                                  dpiScale);
         visual = applyRenderTransform(visual, renderTransform);
         if ((!dirtyRect || intersects(visual, *dirtyRect)) &&
             (!effectiveHasScissor || intersects(visual, effectiveScissor))) {
@@ -319,7 +330,7 @@ inline void RuntimeRenderer::renderElement(
             renderPolygon(element, windowWidth, windowHeight, dpiScale, renderTransform);
         }
     } else if (element.kind == ElementKind::Text) {
-        runtime::TextInstance& instance = instances_.text(element.id);
+        runtime::TextInstance &instance = instances_.text(element);
         Rect frame = toPixelRect(transformRect({instance.frame.value().x,
                                                 instance.frame.value().y,
                                                 instance.frame.value().width,
@@ -333,8 +344,9 @@ inline void RuntimeRenderer::renderElement(
             renderText(element, windowWidth, windowHeight, dpiScale, renderTransform);
         }
     } else if (element.kind == ElementKind::Image || element.kind == ElementKind::Svg) {
-        Rect visual = toPixelRect(imageVisualRect(instances_.image(element.id).frame.value(),
-                                                 instances_.image(element.id).transform.value()), dpiScale);
+        Rect visual = toPixelRect(
+            imageVisualRect(instances_.image(element).frame.value(), instances_.image(element).transform.value()),
+            dpiScale);
         visual = applyRenderTransform(visual, renderTransform);
         if ((!dirtyRect || intersects(visual, *dirtyRect)) &&
             (!effectiveHasScissor || intersects(visual, effectiveScissor))) {
@@ -342,7 +354,7 @@ inline void RuntimeRenderer::renderElement(
             renderImage(element, windowWidth, windowHeight, dpiScale, renderTransform);
         }
     } else if (element.kind == ElementKind::Shadertoy) {
-        runtime::ShaderToyInstance& instance = instances_.shaderToy(element.id);
+        runtime::ShaderToyInstance &instance = instances_.shaderToy(element);
         Rect visual = toPixelRect(imageVisualRect(instance.frame.value(), instance.transform.value()), dpiScale);
         visual = applyRenderTransform(visual, renderTransform);
         if ((!dirtyRect || intersects(visual, *dirtyRect)) &&
@@ -396,6 +408,15 @@ inline void RuntimeRenderer::renderElementChildren(
         }
     };
 
+    const Rect region = dirtyRect ? *dirtyRect : scissorRect;
+    const auto *candidates = (dirtyRect || hasScissor)
+                                 ? instances_.childCandidates(element, toLogicalRect(region, dpiScale), false, true)
+                                 : nullptr;
+    if (candidates) {
+        for (const auto i : *candidates)
+            renderChild(children[i]);
+        return;
+    }
     std::size_t index = 0;
     while (index < children.size()) {
         std::size_t runEnd = index;
@@ -606,6 +627,10 @@ inline std::uint64_t RuntimeRenderer::retainedLayerSignature(const Element& elem
     auto quant = [](float value) {
         return static_cast<std::uint64_t>(std::llround(value * 64.0f));
     };
+    const auto &cache = element.retainedSignatureCache;
+    if (cache.valid && cache.epoch == instances_.bindingEpoch() && cache.geometry == instances_.geometryRevision &&
+        cache.dpi == dpiScale)
+        return cache.value;
     std::uint64_t seed = 1469598103934665603ull;
     for (char c : element.id) {
         seed = mix(seed, static_cast<unsigned char>(c));
@@ -629,6 +654,7 @@ inline std::uint64_t RuntimeRenderer::retainedLayerSignature(const Element& elem
             seed = retainedElementPaintSignature(*child, seed);
         }
     }
+    element.retainedSignatureCache = {instances_.bindingEpoch(), instances_.geometryRevision, seed, dpiScale, true};
     return seed;
 }
 
@@ -936,7 +962,7 @@ inline void RuntimeRenderer::renderRect(
     int windowHeight,
     float dpiScale,
     const RenderTransform& renderTransform) {
-    runtime::RectInstance& instance = instances_.rect(element.id);
+    runtime::RectInstance &instance = instances_.rect(element);
     if (!instance.initialized) {
         instance.initialized = instance.primitive->initialize();
         if (!instance.initialized) {
@@ -967,7 +993,7 @@ inline void RuntimeRenderer::renderPolygon(
     int windowHeight,
     float dpiScale,
     const RenderTransform& renderTransform) {
-    runtime::PolygonInstance& instance = instances_.polygon(element.id);
+    runtime::PolygonInstance &instance = instances_.polygon(element);
     if (!instance.initialized) {
         instance.initialized = instance.primitive->initialize();
         if (!instance.initialized) {
@@ -995,7 +1021,7 @@ inline void RuntimeRenderer::prepareText(
     int,
     float dpiScale,
     const RenderTransform& renderTransform) {
-    runtime::TextInstance& instance = instances_.text(element.id);
+    runtime::TextInstance &instance = instances_.text(element);
     if (!instance.initialized) {
         instance.initialized = instance.primitive->initialize();
         if (!instance.initialized) {
@@ -1057,7 +1083,7 @@ inline void RuntimeRenderer::renderText(
     int windowHeight,
     float dpiScale,
     const RenderTransform& renderTransform) {
-    runtime::TextInstance& instance = instances_.text(element.id);
+    runtime::TextInstance &instance = instances_.text(element);
     if (!instance.initialized) {
         instance.initialized = instance.primitive->initialize();
         if (!instance.initialized) {
@@ -1119,7 +1145,7 @@ inline void RuntimeRenderer::renderImage(
     int windowHeight,
     float dpiScale,
     const RenderTransform& renderTransform) {
-    runtime::ImageInstance& instance = instances_.image(element.id);
+    runtime::ImageInstance &instance = instances_.image(element);
     if (!instance.initialized) {
         instance.initialized = instance.primitive->initialize();
         if (!instance.initialized) {
@@ -1152,7 +1178,7 @@ inline void RuntimeRenderer::renderShaderToy(
     int windowHeight,
     float dpiScale,
     const RenderTransform& renderTransform) {
-    runtime::ShaderToyInstance& instance = instances_.shaderToy(element.id);
+    runtime::ShaderToyInstance &instance = instances_.shaderToy(element);
     if (!instance.initialized) {
         instance.initialized = instance.primitive->initialize();
         if (!instance.initialized) {

@@ -14,7 +14,7 @@ inline bool Runtime::initialize(core::window::Handle window) {
 template <typename ComposeFn>
 inline void Runtime::compose(const std::string& pageId, float logicalWidth, float logicalHeight, ComposeFn&& composeFn) {
     focusComposePending_ = false;
-    const std::vector<runtime::ElementSnapshot> previousStructure = elementStructure_;
+    const std::vector<runtime::ElementSnapshot> previousStructure = std::move(elementStructure_);
     const Screen screen{logicalWidth, logicalHeight};
     ui_.begin(pageId);
     ui_.setFocusedId(focusedId_);
@@ -329,6 +329,7 @@ inline void Runtime::shutdown(bool releaseCachedImageTextures) {
     instances_.clear();
     elementStructure_.clear();
     hoverTargetCacheValid_ = false;
+    capturedId_.clear();
     gestureTargetId_.clear();
     // 元素与回调也可能持有外部 GPU 资源，不能留到设备销毁后的 Runtime 析构。
     ui_.begin();
