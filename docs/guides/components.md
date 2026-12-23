@@ -203,6 +203,9 @@ components::dropdown(ui, "settings.theme")
 ```
 
 Gallery 的 Style 页面会展示全部 typography、line gap、spacing、radius、control-size、Page Visual 和 Field Visual token，可直接检查当前主题的实际像素值和派生结果。
+Windows 上 Gallery 默认跟随系统应用深浅主题，并同步系统标题栏；Windows 11 支持同步原生边框颜色，Windows 10 的原生边框颜色由系统管理。手动切换夜间模式会关闭跟随，可在 Settings 中重新开启。其他平台保留原有默认深色主题和系统窗口装饰。
+
+需要同步 Windows 原生标题栏的应用可在 `DslAppConfig` 中使用 `.windowDarkMode([] { return dark; })`，该回调在 UI 线程更新时读取；未设置时窗口装饰保持平台默认。系统主题变化时应用仍需由平台事件或 `app::requestUpdate()` 唤醒。
 
 当前提供：
 

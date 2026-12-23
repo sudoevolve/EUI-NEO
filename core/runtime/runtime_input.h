@@ -80,8 +80,15 @@ inline std::string Runtime::hitTestFocusable(const PointerEvent& event, float dp
 }
 
 inline std::string Runtime::hitTestScrollable(const PointerEvent& event, float dpiScale) const {
-    return hitTest(event, dpiScale, [](const Element& element) {
-        return (!element.scrollStateId.empty() || static_cast<bool>(element.onScroll)) && !element.disabled;
+    return hitTest(event, dpiScale, [this](const Element& element) {
+        if (element.disabled) {
+            return false;
+        }
+        if (!element.scrollStateId.empty()) {
+            const auto state = instances_.scrollStates.find(element.scrollStateId);
+            return state != instances_.scrollStates.end() && state->second.maxOffset > 0.0f;
+        }
+        return static_cast<bool>(element.onScroll);
     });
 }
 

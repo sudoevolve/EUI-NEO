@@ -21,12 +21,40 @@ bool optionGlass = false;
 bool optionMotion = true;
 bool optionUnlockFps = false;
 bool optionNight = true;
+#if defined(_WIN32)
+bool optionFollowSystemTheme = true;
+#endif
 bool optionShaderToy = false;
 float optionAnimationSpeed = 1.0f;
 eui::Color sampleColor = components::theme::defaultPrimary();
 bool workshopOpen = false;
 bool workshopHeartLiked = false;
 float pageScroll[7] = {};
+
+bool galleryDarkMode() {
+#if defined(_WIN32)
+    if (optionFollowSystemTheme) {
+        bool dark = optionNight;
+        if (core::window::systemDarkMode(dark)) {
+            optionNight = dark;
+        } else {
+            static bool reported = false;
+            if (!reported) {
+                std::fprintf(stderr, "Gallery: failed to read system theme preference\n");
+                reported = true;
+            }
+        }
+    }
+#endif
+    return optionNight;
+}
+
+void toggleNightMode() {
+#if defined(_WIN32)
+    optionFollowSystemTheme = false;
+#endif
+    optionNight = !optionNight;
+}
 
 constexpr float kSidebarWidth = 272.0f;
 constexpr float kCompactSidebarWidth = 96.0f;
@@ -232,7 +260,7 @@ void composeNavbar(eui::Ui& ui, float width, float height, bool compact) {
             {"about", "About", 0xF05A, 5},
         })
         .footer(optionNight ? "Light Mode" : "Night Mode", optionNight ? 0xF185 : 0xF186, [] {
-            optionNight = !optionNight;
+            toggleNightMode();
         })
         .transition(pageTransition())
         .onChange([](int page) {
@@ -466,6 +494,7 @@ const DslAppConfig& dslAppConfig() {
         .pageId("gallery")
         .clearColor({0.07f, 0.08f, 0.10f, 1.0f})
         .windowSize(1600, 1100)
+        .windowDarkMode(galleryDarkMode)
         .fps(galleryFrameRateLimit());
     config.fps(galleryFrameRateLimit());
     return config;

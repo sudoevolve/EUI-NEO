@@ -12,6 +12,10 @@ Handle createWindow(const WindowCreateRequest& request);
 void destroyWindow(Handle window);
 /** @brief 查询后端对应的原生互操作句柄，不转移其所有权。 */
 NativeWindowInfo nativeWindowInfo(Handle window);
+/** @brief 读取系统应用深色主题偏好；不支持或读取失败时返回 false。 */
+bool systemDarkMode(bool& dark);
+/** @brief 设置原生窗口深浅装饰；不支持或设置失败时返回 false。 */
+bool setWindowDarkMode(Handle window, bool dark);
 #if defined(EUI_WINDOW_BACKEND_SDL2)
 /** @brief 查询 SDL2 Linux X11 窗口的 Xft.dpi / 96 缩放；非 X11 后端返回 0。 */
 float x11ContentScale(Handle window);

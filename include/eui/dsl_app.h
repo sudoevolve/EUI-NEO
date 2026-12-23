@@ -85,6 +85,8 @@ struct DslAppConfig {
     std::function<void(const eui::KeyEvent&)> keyEventHandler;
     /** @brief 窗口和 Runtime 初始化后的启动回调。 */
     std::function<void()> startHandler;
+    /** @brief 可选的原生窗口深色模式提供函数，在 UI 线程更新时读取。 */
+    std::function<bool()> windowDarkModeHandler;
     /** @brief 设备销毁前的 UI 线程退出回调。 */
     std::function<void()> shutdownHandler;
     /** @brief 初始客户区是否使用逻辑单位。 */
@@ -147,6 +149,11 @@ struct DslAppConfig {
     DslAppConfig& highDpi(bool value = true) { highDpiValue = value; return *this; }
     /** @brief 控制是否请求系统窗口装饰。 */
     DslAppConfig& decorated(bool value = true) { decoratedValue = value; return *this; }
+    /** @brief 动态指定原生窗口深色模式；未设置时保留平台默认装饰。 */
+    DslAppConfig& windowDarkMode(std::function<bool()> callback) {
+        windowDarkModeHandler = std::move(callback);
+        return *this;
+    }
     /** @brief 请求带 alpha 的 framebuffer（自绘圆角窗口）。平台不支持时 framebufferTransparent 返回 false。 */
     DslAppConfig& transparent(bool value = true) { transparentValue = value; return *this; }
     /** @brief 控制是否请求窗口置顶。 */

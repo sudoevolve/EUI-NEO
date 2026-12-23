@@ -6,6 +6,16 @@
 #include <cmath>
 #include <cstdlib>
 #include <limits>
+#if defined(_WIN32)
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <dwmapi.h>
+#endif
 #if defined(EUI_WINDOW_BACKEND_SDL2)
 
 #include <SDL.h>
@@ -583,6 +593,10 @@ bool beginWindowResize(Handle window, WindowResizeEdge edge) {
 #endif
 #include <GLFW/glfw3.h>
 
+#if defined(_WIN32)
+#define GLFW_EXPOSE_NATIVE_WIN32
+#include <GLFW/glfw3native.h>
+#endif
 #if defined(__linux__) && !defined(__ANDROID__) && !defined(EUI_GLFW_NO_X11)
 #define GLFW_EXPOSE_NATIVE_X11
 #include <GLFW/glfw3native.h>
@@ -702,6 +716,11 @@ void destroyWindow(Handle window) {
 NativeWindowInfo nativeWindowInfo(Handle window) {
     NativeWindowInfo result;
     result.handle = window;
+#if defined(_WIN32)
+    if (window != nullptr) {
+        result.platformWindow = glfwGetWin32Window(static_cast<GLFWwindow*>(window));
+    }
+#endif
     return result;
 }
 
@@ -793,3 +812,72 @@ bool beginWindowResize(Handle window, WindowResizeEdge edge) {
 } // namespace core::window
 
 #endif
+
+namespace core::window {
+
+bool systemDarkMode(bool& dark) {
+#if defined(_WIN32)
+    DWORD light = 0;
+    DWORD size = sizeof(light);
+    const LSTATUS status = RegGetValueW(
+        HKEY_CURRENT_USER,
+        L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+        L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &light, &size);
+    if (status != ERROR_SUCCESS) {
+        return false;
+    }
+    dark = light == 0;
+    return true;
+#else
+    (void)dark;
+    return false;
+#endif
+}
+
+bool setWindowDarkMode(Handle window, bool dark) {
+#if defined(_WIN32)
+    const HWND hwnd = static_cast<HWND>(nativeWindowInfo(window).platformWindow);
+    if (hwnd == nullptr) {
+        return false;
+    }
+    const BOOL enabled = dark ? TRUE : FALSE;
+    // Attribute 19 was used by early Windows 10 dark-mode releases.
+    const HRESULT themeResult = DwmSetWindowAttribute(hwnd, 20, &enabled, sizeof(enabled));
+    const bool themeApplied = SUCCEEDED(themeResult) ||
+        SUCCEEDED(DwmSetWindowAttribute(hwnd, 19, &enabled, sizeof(enabled)));
+    if (!themeApplied) {
+        return false;
+    }
+
+    constexpr DWORD kDwmwaBorderColor = 34;
+    const COLORREF borderColor = dark ? RGB(56, 56, 60) : RGB(208, 208, 212);
+    const HRESULT borderResult = DwmSetWindowAttribute(
+        hwnd, kDwmwaBorderColor, &borderColor, sizeof(borderColor));
+    // Windows 10 does not support DWMWA_BORDER_COLOR; the immersive
+    // title-bar theme above still applies there. Force a non-client redraw
+    // so the frame reflects the new theme without waiting for activation.
+    if (!SUCCEEDED(borderResult) && borderResult != E_INVALIDARG) {
+        return false;
+    }
+    if (!SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
+                      SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER |
+                          SWP_NOACTIVATE | SWP_FRAMECHANGED)) {
+        return false;
+    }
+    if (!RedrawWindow(hwnd, nullptr, nullptr,
+                      RDW_INVALIDATE | RDW_FRAME | RDW_ALLCHILDREN | RDW_UPDATENOW)) {
+        return false;
+    }
+
+    const BOOL active = GetForegroundWindow() == hwnd ? TRUE : FALSE;
+    SendMessageW(hwnd, WM_NCACTIVATE, FALSE, 0);
+    SendMessageW(hwnd, WM_NCACTIVATE, active, 0);
+    return true;
+#else
+    (void)window;
+    (void)dark;
+    return false;
+#endif
+}
+
+} // namespace core::window

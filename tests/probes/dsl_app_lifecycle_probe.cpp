@@ -22,6 +22,10 @@
 #endif
 
 #include <cstdio>
+#include <vector>
+#if defined(_WIN32)
+#include <dwmapi.h>
+#endif
 
 namespace {
 int starts = 0;
@@ -31,6 +35,18 @@ bool startBeforeFirstCompose = false;
 bool focusProbe = false;
 bool requestEditorFocus = false;
 bool focusedOverlay = false;
+bool darkMode = false;
+#if defined(_WIN32)
+WNDPROC previousWindowProc = nullptr;
+std::vector<WPARAM> nonClientActivationEvents;
+
+LRESULT CALLBACK observeNonClientActivation(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) {
+    if (message == WM_NCACTIVATE) {
+        nonClientActivationEvents.push_back(wParam);
+    }
+    return CallWindowProcW(previousWindowProc, hwnd, message, wParam, lParam);
+}
+#endif
 
 bool require(bool condition, const char* message) {
     if (!condition)
@@ -43,6 +59,7 @@ namespace app {
 const DslAppConfig& dslAppConfig() {
     static const auto config = DslAppConfig{}
                                    .title("DSL app lifecycle probe")
+                                   .windowDarkMode([] { return darkMode; })
                                    .onStart([] { ++starts; })
                                    .onShutdown([] { ++shutdowns; });
     return config;
@@ -52,6 +69,7 @@ void compose(eui::Ui& ui, const eui::Screen&) {
     ++composes;
     startBeforeFirstCompose = starts == 1;
     ui.text("lifecycle.probe").text("ready").build();
+    ui.rect("theme.toggle").size(100, 30).onClick([] { darkMode = !darkMode; }).build();
     if (focusProbe) {
         if (requestEditorFocus) {
             ui.requestFocus("editor.hit");
@@ -101,6 +119,11 @@ int main() {
     if (!require(window && backend && backend->initialize(), "window backend initialization")) {
         result = 1;
     } else {
+#if defined(_WIN32)
+        const HWND hwnd = static_cast<HWND>(core::window::nativeWindowInfo(window).platformWindow);
+        previousWindowProc = reinterpret_cast<WNDPROC>(
+            SetWindowLongPtrW(hwnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(observeNonClientActivation)));
+#endif
         backend->makeCurrent();
         core::render::ScopedRenderBackend scope(*backend);
         initialized = app::initialize(window);
@@ -112,6 +135,58 @@ int main() {
                 !require(composes == 1 && startBeforeFirstCompose, "first compose preceded onStart")) {
                 result = 1;
             }
+            const int initialComposes = composes;
+#if defined(_WIN32)
+            const std::size_t activationEventStart = nonClientActivationEvents.size();
+            const WPARAM expectedActivation = GetForegroundWindow() == hwnd ? TRUE : FALSE;
+#endif
+            darkMode = true;
+            if (!require(app::update(window, 0, 320, 240, 1, 1, false), "theme change did not request repaint") ||
+                !require(composes == initialComposes + 1, "theme change did not recompose")) {
+                result = 1;
+            }
+#if defined(_WIN32)
+            if (!require(nonClientActivationEvents.size() >= activationEventStart + 2 &&
+                         nonClientActivationEvents[nonClientActivationEvents.size() - 2] == FALSE &&
+                         nonClientActivationEvents.back() == expectedActivation,
+                         "theme change did not refresh the native frame activation state")) result = 1;
+            BOOL nativeDark = FALSE;
+            HRESULT themeStatus = DwmGetWindowAttribute(hwnd, 20, &nativeDark, sizeof(nativeDark));
+            if (FAILED(themeStatus)) themeStatus = DwmGetWindowAttribute(hwnd, 19, &nativeDark, sizeof(nativeDark));
+            if (!require(SUCCEEDED(themeStatus) && nativeDark, "native title bar did not switch to dark")) result = 1;
+            DWORD nativeBorder = 0;
+            const HRESULT borderStatus = DwmGetWindowAttribute(hwnd, 34, &nativeBorder, sizeof(nativeBorder));
+            if (SUCCEEDED(borderStatus) &&
+                !require(nativeBorder == RGB(56, 56, 60), "native window border did not switch to dark")) result = 1;
+#endif
+            darkMode = false;
+            app::update(window, 0, 320, 240, 1, 1, false);
+#if defined(_WIN32)
+            nativeDark = TRUE;
+            themeStatus = DwmGetWindowAttribute(hwnd, 20, &nativeDark, sizeof(nativeDark));
+            if (FAILED(themeStatus)) themeStatus = DwmGetWindowAttribute(hwnd, 19, &nativeDark, sizeof(nativeDark));
+            if (!require(SUCCEEDED(themeStatus) && !nativeDark, "native title bar did not switch to light")) result = 1;
+            nativeBorder = 0;
+            const HRESULT lightBorderStatus = DwmGetWindowAttribute(hwnd, 34, &nativeBorder, sizeof(nativeBorder));
+            if (SUCCEEDED(lightBorderStatus) &&
+                !require(nativeBorder == RGB(208, 208, 212), "native window border did not switch to light")) result = 1;
+#endif
+            core::queuePointerButton(window, 20, 15, core::PointerButton::Left, core::PointerAction::Press, {});
+            core::queuePointerButton(window, 20, 15, core::PointerButton::Left, core::PointerAction::Release, {});
+            app::update(window, 0, 320, 240, 1, 1, false);
+#if defined(_WIN32)
+            nativeDark = FALSE;
+            themeStatus = DwmGetWindowAttribute(hwnd, 20, &nativeDark, sizeof(nativeDark));
+            if (FAILED(themeStatus)) themeStatus = DwmGetWindowAttribute(hwnd, 19, &nativeDark, sizeof(nativeDark));
+            if (!require(darkMode && SUCCEEDED(themeStatus) && nativeDark,
+                         "input theme toggle did not immediately update the native title bar")) result = 1;
+            nativeBorder = 0;
+            const HRESULT inputBorderStatus = DwmGetWindowAttribute(hwnd, 34, &nativeBorder, sizeof(nativeBorder));
+            if (SUCCEEDED(inputBorderStatus) &&
+                !require(nativeBorder == RGB(56, 56, 60), "input theme toggle did not update the native window border")) result = 1;
+#else
+            if (!require(darkMode, "input theme toggle was not processed")) result = 1;
+#endif
             focusProbe = true;
             app::update(window, 0, 320, 240, 1, 1, true);
             core::queuePointerButton(window, 20, 60, core::PointerButton::Left, core::PointerAction::Press, {});

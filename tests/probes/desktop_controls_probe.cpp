@@ -3,6 +3,7 @@
 #include "components/menubar.h"
 #include "components/datatable.h"
 #include "components/input.h"
+#include "components/scrollview.h"
 #include "core/dsl_runtime.h"
 
 #if defined(EUI_RENDER_BACKEND_OPENGL)
@@ -203,6 +204,38 @@ int main() {
             tableKey(core::InputKey::Down);
             require(hasNext && selected.get() == std::vector<std::string>{(*(row + 1))[0]},
                     "keyboard movement after scrolling did not follow the clicked business row");
+        }
+
+        for (bool overflow : {false, true}) {
+            for (bool touch : {false, true}) {
+                float outerOffset = 0;
+                const std::string prefix = std::string("nested.") + (overflow ? "long" : "short") + (touch ? ".touch" : ".wheel");
+                auto nestedRows = std::make_shared<components::DataTableRows>();
+                for (int i = 0; i < (overflow ? 40 : 4); ++i) nestedRows->push_back({std::to_string(i)});
+                const auto nested = [&] {
+                    runtime.compose(prefix, 800, 600, [&](auto& ui, const auto&) {
+                        current = &ui;
+                        components::scrollView(ui, "outer").size(500, 250).contentHeight(800)
+                            .offset(outerOffset).onChange([&](float offset) { outerOffset = offset; })
+                            .content([&](auto& content, float, float) {
+                                components::dataTable(content, "nestedTable").size(400, 200)
+                                    .columns({"Name"}).data(nestedRows).build();
+                            }).build();
+                    });
+                };
+                nested();
+                runtime.update(window, 0, 1, 1);
+                core::queuePointerMotion(window, 100, 100, {}, {});
+                if (touch) core::queueTouchScrollInput(window, 0, -60);
+                else core::queueScrollInput(window, 0, -2);
+                for (int frame = 0; frame < 60; ++frame) {
+                    runtime.update(window, 1.f / 60.f, 1, 1);
+                    nested();
+                }
+                const float tableOffset = current->state<components::table_detail::State>("nestedTable.tableState").offset;
+                require(overflow ? tableOffset > 0 && outerOffset == 0 : outerOffset > 0 && tableOffset == 0,
+                        "nested table did not route scrolling to the scrollable viewport");
+            }
         }
         runtime.shutdown();
     }

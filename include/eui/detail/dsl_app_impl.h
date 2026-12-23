@@ -9,6 +9,7 @@
 #include "core/render/text.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <filesystem>
 #include <vector>
 
@@ -47,6 +48,8 @@ struct DslAppState {
     bool composed = false;
     bool iconApplied = false;
     bool started = false;
+    bool windowDarkModeSet = false;
+    bool windowDarkMode = false;
     float logicalWidth = 0.0f;
     float logicalHeight = 0.0f;
 };
@@ -54,6 +57,26 @@ struct DslAppState {
 inline DslAppState& dslAppState() {
     static DslAppState state;
     return state;
+}
+
+inline bool syncWindowDarkMode(core::window::Handle window, const DslAppConfig& config, DslAppState& state) {
+    if (!config.windowDarkModeHandler) {
+        return false;
+    }
+    const bool dark = config.windowDarkModeHandler();
+    if (state.windowDarkModeSet && state.windowDarkMode == dark) {
+        return false;
+    }
+    state.windowDarkModeSet = true;
+    state.windowDarkMode = dark;
+#if defined(_WIN32)
+    if (!core::window::setWindowDarkMode(window, dark)) {
+        std::fprintf(stderr, "EUI: failed to set native window dark mode\n");
+    }
+#else
+    (void)window;
+#endif
+    return true;
 }
 
 inline std::string resolveIconPath(const std::string& iconPath) {
@@ -326,6 +349,8 @@ bool update(core::window::Handle window, float deltaSeconds, int windowWidth, in
     const float logicalWidth = static_cast<float>(windowWidth) / effectiveScale;
     const float logicalHeight = static_cast<float>(windowHeight) / effectiveScale;
     detail::DslAppState& state = detail::dslAppState();
+    const bool wasComposed = state.composed;
+    const bool themeChanged = detail::syncWindowDarkMode(window, config, state);
 
     const auto composeFrame = [&] {
         detail::dslRuntime().compose(config.pageIdValue, logicalWidth, logicalHeight, [](core::dsl::Ui& ui, const core::dsl::Screen& screen) {
@@ -345,13 +370,17 @@ bool update(core::window::Handle window, float deltaSeconds, int windowWidth, in
     }
 
     bool changed = false;
-    if (updateRequested) {
+    if (updateRequested || (themeChanged && wasComposed)) {
+        if (themeChanged) {
+            detail::dslRuntime().requestFullPaint();
+        }
         composeFrame();
         changed = true;
     }
 
     changed = detail::dslRuntime().update(window, deltaSeconds, pointerScale, effectiveScale, inputEnabled) || changed;
-    if (detail::dslRuntime().composeRequested()) {
+    const bool themeChangedAfterInput = detail::syncWindowDarkMode(window, config, state);
+    if (detail::dslRuntime().composeRequested() || themeChangedAfterInput) {
         // A compose can change retained content without changing the element structure.
         // Rebuild the complete cache so state and release visuals update in this frame.
         detail::dslRuntime().requestFullPaint();
@@ -386,6 +415,7 @@ void shutdown() {
     if (dslAppConfig().shutdownHandler) dslAppConfig().shutdownHandler();
     detail::dslRuntime().shutdown();
     detail::dslAppState().started = false;
+    detail::dslAppState().windowDarkModeSet = false;
     eui::network::shutdown();
 }
 

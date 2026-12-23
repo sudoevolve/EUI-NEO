@@ -130,7 +130,10 @@ struct GallerySettingsPage {
                     .build();
 
                 settingRow(ui, "setting.unlockFps", "Unlock 90 FPS limit", "Let animation rendering use the display refresh rate.", optionUnlockFps, rowWidth, [] { optionUnlockFps = !optionUnlockFps; });
-                settingRow(ui, "setting.night", "Night mode", "Switch gallery between light and dark theme tokens.", optionNight, rowWidth, [] { optionNight = !optionNight; });
+#if defined(_WIN32)
+                settingRow(ui, "setting.systemTheme", "Follow system theme", "Match the Windows app theme until changed manually.", optionFollowSystemTheme, rowWidth, [] { optionFollowSystemTheme = !optionFollowSystemTheme; });
+#endif
+                settingRow(ui, "setting.night", "Night mode", "Switch gallery and window between light and dark.", optionNight, rowWidth, [] { toggleNightMode(); });
                 settingRow(ui, "setting.shadertoy", "Shadertoy demo", "Show the demo.frag shader below the settings.", optionShaderToy, rowWidth, [] { optionShaderToy = !optionShaderToy; });
 
                 if (optionShaderToy) {
