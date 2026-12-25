@@ -844,7 +844,7 @@ inline std::shared_ptr<const MarkdownDocument> cachedMarkdownDocument(const std:
 } // namespace detail
 
 /** @brief Markdown 文档视图声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
-class MarkdownBuilder : public ComponentLayout<MarkdownBuilder> {
+class [[nodiscard]] MarkdownBuilder : public ComponentLayout<MarkdownBuilder> {
     struct ViewportLayout;
 
   public:
@@ -923,6 +923,7 @@ class MarkdownBuilder : public ComponentLayout<MarkdownBuilder> {
 
     /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
+        buildCheck_.built();
         if (viewportEnabled_) {
             buildViewport();
             return;
@@ -1901,6 +1902,7 @@ private:
     const PositionedBlock* activeBlock_ = nullptr;
     core::dsl::Ui& ui_;
     std::string id_;
+    core::dsl::detail::BuildCheck buildCheck_{id_};
     std::string markdown_;
     MarkdownStyle style_;
     float width_ = 420.0f;

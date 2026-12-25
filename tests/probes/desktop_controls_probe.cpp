@@ -1,4 +1,5 @@
 #include "components/dropdown.h"
+#include "components/checkbox.h"
 #include "components/slider.h"
 #include "components/menubar.h"
 #include "components/datatable.h"
@@ -103,7 +104,8 @@ int main() {
             compose(); render();
             click(40, 30); compose(); render();
             click(270, 205); compose(); render();
-            require(!open.get() && current->isFocused("outside.input.hit"), "closing dropdown stole outside input focus");
+            require(!open.get() && current->isFocused("outside.input.hit") && current->isFocused("outside.input"),
+                    "closing dropdown stole outside input focus");
             const auto textLength = text.get().size();
             core::queueTextInput(window, "x");
             runtime.update(window, 0, 1, scale); compose();
@@ -117,6 +119,43 @@ int main() {
             const float ticks = (value.get() - 10) / 5;
             require(std::fabs(ticks - std::round(ticks)) < .001f, "pointer value not snapped");
         }
+        eui::Signal<bool> enabled{false};
+        int observations = 0;
+        int localBuilds = 0;
+        int siblingBuilds = 0;
+        std::function<void(core::dsl::Ui&, const core::dsl::Screen&)> controls;
+        controls = [&](auto& ui, const auto&) {
+            ++localBuilds;
+            components::checkbox(ui, "check").size(160, 32).bind(enabled).onChange([&](bool next) {
+                ++observations;
+                require(next == enabled.get(), "checkbox observer sees stale value");
+                ui.requestRootUpdate("controls", controls);
+            }).build();
+        };
+        const auto page = [&](auto& ui, const auto& screen) {
+            current = &ui;
+            ui.stack("controls").size(200, 80).content([&] { controls(ui, screen); }).build();
+            ui.stack("sibling").position(240, 0).size(240, 80).content([&] {
+                ++siblingBuilds;
+                components::input(ui, "email").size(200, 32).build();
+            }).build();
+            if (siblingBuilds == 1) ui.requestFocus("email");
+        };
+        runtime.compose("binding", 800, 600, page);
+        require(current->isFocused("email.hit"), "public input id failed to request focus");
+        // Consume the follow-up composition required by the initial focus change.
+        runtime.compose("binding", 800, 600, page);
+        runtime.update(window, 0, 1, 1);
+        core::queuePointerButton(window, 10, 15, core::PointerButton::Left, core::PointerAction::Press, {});
+        runtime.update(window, 0, 1, 1);
+        if (runtime.composeRequested()) runtime.compose("binding", 800, 600, page);
+        const auto initialBuilds = siblingBuilds;
+        core::queuePointerButton(window, 10, 15, core::PointerButton::Left, core::PointerAction::Release, {});
+        runtime.update(window, 0, 1, 1);
+        require(enabled.get() && observations == 1, "click did not update signal exactly once");
+        require(runtime.applyRootUpdate() && localBuilds == initialBuilds + 1 && siblingBuilds == initialBuilds,
+                "input did not recompose one root");
+        runtime.update(window, 0, 1, 1);
         int menuActions = 0;
         const auto menu = [&] {
             runtime.compose("keyboard", 800, 600, [&](auto& ui, const auto&) {

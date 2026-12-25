@@ -365,12 +365,9 @@ bool update(core::window::Handle window, float deltaSeconds, int windowWidth, in
         state.logicalHeight = logicalHeight;
     };
 
-    if (!state.composed || state.logicalWidth != logicalWidth || state.logicalHeight != logicalHeight) {
-        composeFrame();
-    }
-
     bool changed = false;
-    if (updateRequested || (themeChanged && wasComposed)) {
+    if (!wasComposed || state.logicalWidth != logicalWidth || state.logicalHeight != logicalHeight ||
+        updateRequested || themeChanged) {
         if (themeChanged) {
             detail::dslRuntime().requestFullPaint();
         }
@@ -381,10 +378,10 @@ bool update(core::window::Handle window, float deltaSeconds, int windowWidth, in
     changed = detail::dslRuntime().update(window, deltaSeconds, pointerScale, effectiveScale, inputEnabled) || changed;
     const bool themeChangedAfterInput = detail::syncWindowDarkMode(window, config, state);
     if (detail::dslRuntime().composeRequested() || themeChangedAfterInput) {
-        // A compose can change retained content without changing the element structure.
-        // Rebuild the complete cache so state and release visuals update in this frame.
-        detail::dslRuntime().requestFullPaint();
-        composeFrame();
+        if (themeChangedAfterInput || showDebugOverlay() || !detail::dslRuntime().applyRootUpdate()) {
+            detail::dslRuntime().requestFullPaint();
+            composeFrame();
+        }
         changed = detail::dslRuntime().update(window, 0.0f, pointerScale, effectiveScale, inputEnabled) || changed;
         changed = true;
     }

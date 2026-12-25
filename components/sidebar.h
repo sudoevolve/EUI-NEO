@@ -14,7 +14,7 @@
 namespace components {
 
 /** @brief 侧栏声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
-class SidebarBuilder : public ComponentLayout<SidebarBuilder> {
+class [[nodiscard]] SidebarBuilder : public ComponentLayout<SidebarBuilder> {
 public:
     /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     SidebarBuilder(core::dsl::Ui& ui, std::string id)
@@ -29,7 +29,7 @@ public:
     /** @brief 双向绑定弹层开关；Signal 必须在回调期间有效。 */
     SidebarBuilder& bindOpen(eui::Signal<bool>& signal) {
         open(signal.get());
-        onOpenChange([&signal](bool value) { signal.set(value); });
+        onOpenChange_.bind([&signal](bool value) { signal.set(value); });
         return *this;
     }
     /** @brief 设置窗口或组件标题文本。 */
@@ -45,7 +45,7 @@ public:
 
     /** @brief 绑定弹层展开或关闭通知；受控用法需同步保存新值。 */
     SidebarBuilder& onOpenChange(std::function<void(bool)> callback) {
-        onOpenChange_ = std::move(callback);
+        onOpenChange_.observe(std::move(callback));
         return *this;
     }
 
@@ -58,6 +58,7 @@ public:
 
     /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
+        buildCheck_.built();
         const theme::ThemeMetricTokens& metrics = tokens_.metrics;
         const float panelWidth = std::min(drawerWidth_, std::max(metrics.control.compact * 10.0f,
                                                                  width_ - metrics.control.switchHeight));
@@ -128,7 +129,7 @@ public:
 
 private:
     std::function<void()> closeCallback() const {
-        const std::function<void(bool)> onOpenChange = onOpenChange_;
+        const std::function<void(bool)> onOpenChange = onOpenChange_.callback();
         return [onOpenChange] {
             if (onOpenChange) {
                 onOpenChange(false);
@@ -243,11 +244,12 @@ private:
 
     core::dsl::Ui& ui_;
     std::string id_;
+    core::dsl::detail::BuildCheck buildCheck_{id_};
     std::string title_ = "Workshop";
     std::string eyebrow_ = "WORKSHOP";
     theme::ThemeColorTokens tokens_ = theme::dark();
     core::Transition transition_ = core::Transition::make(0.24f, core::Ease::OutCubic);
-    std::function<void(bool)> onOpenChange_;
+    eui::detail::BoundCallback<bool> onOpenChange_;
     std::function<void(core::dsl::Ui&, float, float)> content_;
     float width_ = 960.0f;
     float height_ = 640.0f;

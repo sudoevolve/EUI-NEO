@@ -64,7 +64,7 @@ struct DialogStyle {
 };
 
 /** @brief 模态对话框声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
-class DialogBuilder {
+class [[nodiscard]] DialogBuilder {
 public:
     /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     DialogBuilder(core::dsl::Ui& ui, std::string id)
@@ -75,7 +75,7 @@ public:
     /** @brief 双向绑定弹层开关；Signal 必须在回调期间有效。 */
     DialogBuilder& bindOpen(eui::Signal<bool>& signal) {
         open(signal.get());
-        onOpenChange([&signal](bool value) { signal.set(value); });
+        onOpenChange_.bind([&signal](bool value) { signal.set(value); });
         return *this;
     }
     /** @brief 提供屏幕逻辑宽高，用于把浮层约束在窗口内。 */
@@ -110,10 +110,11 @@ public:
     /** @brief 绑定对话框次操作按钮的回调。 */
     DialogBuilder& onSecondary(std::function<void()> callback) { onSecondary_ = std::move(callback); return *this; }
     /** @brief 绑定弹层展开或关闭通知；受控用法需同步保存新值。 */
-    DialogBuilder& onOpenChange(std::function<void(bool)> callback) { onOpenChange_ = std::move(callback); return *this; }
+    DialogBuilder& onOpenChange(std::function<void(bool)> callback) { onOpenChange_.observe(std::move(callback)); return *this; }
 
     /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
+        buildCheck_.built();
         const float width = std::min(width_, std::max(0.0f, screenWidth_ - metrics_.spacing.overlay));
         const float height = std::min(height_, std::max(0.0f, screenHeight_ - metrics_.spacing.overlay));
         const float x = std::max(metrics_.spacing.panel, (screenWidth_ - width) * 0.5f);
@@ -252,7 +253,7 @@ public:
 
 private:
     std::function<void()> closeCallback() const {
-        const std::function<void(bool)> onOpenChange = onOpenChange_;
+        const std::function<void(bool)> onOpenChange = onOpenChange_.callback();
         return [onOpenChange] {
             if (onOpenChange) {
                 onOpenChange(false);
@@ -262,13 +263,14 @@ private:
 
     core::dsl::Ui& ui_;
     std::string id_;
+    core::dsl::detail::BuildCheck buildCheck_{id_};
     DialogStyle style_;
     theme::ThemeMetricTokens metrics_;
     theme::ThemeColorTokens tokens_ = theme::dark();
     core::Transition transition_ = core::Transition::make(0.16f, core::Ease::OutCubic);
     std::function<void()> onPrimary_;
     std::function<void()> onSecondary_;
-    std::function<void(bool)> onOpenChange_;
+    eui::detail::BoundCallback<bool> onOpenChange_;
     std::function<void()> content_;
     std::string title_ = "Dialog";
     std::string message_ = "Use dialogs for focused confirmation or short blocking workflows.";

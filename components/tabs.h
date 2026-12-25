@@ -41,7 +41,7 @@ struct TabsStyle {
 };
 
 /** @brief 标签页导航声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
-class TabsBuilder : public ComponentLayout<TabsBuilder> {
+class [[nodiscard]] TabsBuilder : public ComponentLayout<TabsBuilder> {
 public:
     /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     TabsBuilder(core::dsl::Ui& ui, std::string id)
@@ -56,7 +56,7 @@ public:
     /** @brief 读取 Signal 当前值并绑定变化写回；Signal 必须比控件回调活得更久。 */
     TabsBuilder& bind(eui::Signal<int>& signal) {
         selected(signal.get());
-        onChange([&signal](int value) { signal.set(value); });
+        onChange_.bind([&signal](int value) { signal.set(value); });
         return *this;
     }
     /** @brief 设置逻辑字号；最终渲染由 Runtime 应用 DPI 与 UI 缩放。 */
@@ -77,16 +77,17 @@ public:
         return *this;
     }
     /** @brief 绑定控件业务值变化通知；受控用法需在回调中更新页面状态。 */
-    TabsBuilder& onChange(std::function<void(int)> callback) { onChange_ = std::move(callback); return *this; }
+    TabsBuilder& onChange(std::function<void(int)> callback) { onChange_.observe(std::move(callback)); return *this; }
 
     /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
+        buildCheck_.built();
         const float fontSize = fontSize_ > 0.0f ? fontSize_ : metrics_.typography.input;
         const int count = static_cast<int>(items_.size());
         const int selected = count > 0 ? std::clamp(selected_, 0, count - 1) : 0;
         const float tabWidth = count > 0 ? width_ / static_cast<float>(count) : width_;
         const float labelLineHeight = fontSize;
-        const std::function<void(int)> onChange = onChange_;
+        const std::function<void(int)> onChange = onChange_.callback();
 
         layoutRoot(ui_.stack(id_))
             .size(width_, height_)
@@ -151,11 +152,12 @@ public:
 private:
     core::dsl::Ui& ui_;
     std::string id_;
+    core::dsl::detail::BuildCheck buildCheck_{id_};
     std::vector<std::string> items_;
     TabsStyle style_;
     theme::ThemeMetricTokens metrics_;
     core::Transition transition_ = core::Transition::make(0.16f, core::Ease::OutCubic);
-    std::function<void(int)> onChange_;
+    eui::detail::BoundCallback<int> onChange_;
     int selected_ = 0;
     float width_ = 360.0f;
     float height_ = 42.0f;

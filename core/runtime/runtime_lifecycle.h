@@ -14,6 +14,7 @@ inline bool Runtime::initialize(core::window::Handle window) {
 template <typename ComposeFn>
 inline void Runtime::compose(const std::string& pageId, float logicalWidth, float logicalHeight, ComposeFn&& composeFn) {
     focusComposePending_ = false;
+    focusChangedSinceCompose_ = false;
     changedRoots_.clear();
     const auto previousStructure = std::move(elementStructure_);
     const Screen screen{logicalWidth, logicalHeight};
@@ -37,11 +38,16 @@ inline bool Runtime::recomposeRoot(const std::string& id, ComposeFn&& children) 
     });
     root->orderedChildren.clear();
     root->children.clear();
-    ui_.push(root);
-    children(ui_, Screen{logicalWidth_, logicalHeight_});
-    ui_.pop();
+    LayoutBuilder(ui_, root).content([&] { children(ui_, Screen{logicalWidth_, logicalHeight_}); });
     finishComposition({logicalWidth_, logicalHeight_}, root, previous);
     return true;
+}
+
+inline bool Runtime::applyRootUpdate() {
+    auto pending = std::exchange(ui_.pendingRoot_, {});
+    if (pending.conflict || !pending.children || focusComposePending_ || focusChangedSinceCompose_ ||
+        !ui_.focusRequest_.empty()) return false;
+    return recomposeRoot(pending.id, pending.children);
 }
 
 inline void Runtime::finishComposition(const Screen& screen, Element* changed,
@@ -58,7 +64,15 @@ inline void Runtime::finishComposition(const Screen& screen, Element* changed,
         const auto request = std::move(ui_.focusRequest_);
         ui_.focusRequest_.clear();
         const auto order = focusOrder();
-        if (std::find(order.begin(), order.end(), request) != order.end()) setFocusedId(request);
+        // A component's public id may refer to a layout around its interactive field.
+        const auto firstTabStop = [&](const auto& self, const Element& node) -> const Element* {
+            if (node.focusable && std::find(order.begin(), order.end(), node.id) != order.end()) return &node;
+            for (const auto& child : node.children)
+                if (const auto* match = self(self, *child)) return match;
+            return nullptr;
+        };
+        if (const auto* target = ui_.find(request))
+            if (const auto* match = firstTabStop(firstTabStop, *target)) setFocusedId(match->id);
     }
     if (focusedId_ != composedFocus) {
         // 焦点依赖的内容在本次 compose 中仍看到旧焦点；保留下一轮组合请求，直到实际执行。
@@ -230,7 +244,7 @@ inline bool Runtime::isAnimating() const {
 }
 
 inline bool Runtime::composeRequested() const {
-    return composeRequested_;
+    return composeRequested_ || !ui_.pendingRoot_.id.empty();
 }
 
 inline bool Runtime::paintRequested() const {

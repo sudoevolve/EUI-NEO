@@ -60,7 +60,7 @@ struct ColorPickerStyle {
 };
 
 /** @brief 颜色选择器声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
-class ColorPickerBuilder {
+class [[nodiscard]] ColorPickerBuilder {
     struct ColorDraft;
 
 public:
@@ -73,7 +73,7 @@ public:
     /** @brief 双向绑定弹层开关；Signal 必须在回调期间有效。 */
     ColorPickerBuilder& bindOpen(eui::Signal<bool>& signal) {
         open(signal.get());
-        onOpenChange([&signal](bool value) { signal.set(value); });
+        onOpenChange_.bind([&signal](bool value) { signal.set(value); });
         return *this;
     }
     /** @brief 提供屏幕逻辑宽高，用于把浮层约束在窗口内。 */
@@ -85,7 +85,7 @@ public:
     /** @brief 读取 Signal 当前值并绑定变化写回；Signal 必须比控件回调活得更久。 */
     ColorPickerBuilder& bind(eui::Signal<core::Color>& signal) {
         value(signal.get());
-        onChange([&signal](core::Color value) { signal.set(value); });
+        onChange_.bind([&signal](core::Color value) { signal.set(value); });
         return *this;
     }
     /** @brief 设置数据项配色或控件状态色。 */
@@ -104,12 +104,13 @@ public:
     /** @brief 指定绘制与命中层级，不参与尺寸计算。 */
     ColorPickerBuilder& zIndex(int value) { zIndex_ = value; return *this; }
     /** @brief 绑定控件业务值变化通知；受控用法需在回调中更新页面状态。 */
-    ColorPickerBuilder& onChange(std::function<void(core::Color)> callback) { onChange_ = std::move(callback); return *this; }
+    ColorPickerBuilder& onChange(std::function<void(core::Color)> callback) { onChange_.observe(std::move(callback)); return *this; }
     /** @brief 绑定弹层展开或关闭通知；受控用法需同步保存新值。 */
-    ColorPickerBuilder& onOpenChange(std::function<void(bool)> callback) { onOpenChange_ = std::move(callback); return *this; }
+    ColorPickerBuilder& onOpenChange(std::function<void(bool)> callback) { onOpenChange_.observe(std::move(callback)); return *this; }
 
     /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
+        buildCheck_.built();
         const float panelWidth = std::min(width_, std::max(0.0f, screenWidth_ - metrics_.spacing.overlay));
         const float panelHeight = std::min(height_, std::max(0.0f, screenHeight_ - metrics_.spacing.overlay));
         const float panelX = std::max(metrics_.spacing.panel, (screenWidth_ - panelWidth) * 0.5f);
@@ -117,7 +118,7 @@ public:
         const float visible = open_ ? 1.0f : 0.0f;
         const float panelScale = open_ ? 1.0f : 0.965f;
         const float panelOffsetY = open_ ? 0.0f : 14.0f;
-        const std::function<void(bool)> onOpenChange = onOpenChange_;
+        const std::function<void(bool)> onOpenChange = onOpenChange_.callback();
         ColorDraft* draft = &ui_.state<ColorDraft>(id_ + ".draft");
         syncDraft(*draft, open_, value_);
 
@@ -261,8 +262,8 @@ private:
         const float swatchesY = height - metrics_.spacing.overlay;
         const float sliderReservedWidth = metrics_.spacing.header * 3.0f;
         const float sliderWidth = std::max(sliderReservedWidth, width - pad * 2.0f - sliderReservedWidth);
-        const std::function<void(bool)> onOpenChange = onOpenChange_;
-        const std::function<void(core::Color)> onChange = onChange_;
+        const std::function<void(bool)> onOpenChange = onOpenChange_.callback();
+        const std::function<void(core::Color)> onChange = onChange_.callback();
         const core::Color committed = value_;
         const core::Color current = draft != nullptr ? draft->value : value_;
 
@@ -452,12 +453,13 @@ private:
 
     core::dsl::Ui& ui_;
     std::string id_;
+    core::dsl::detail::BuildCheck buildCheck_{id_};
     ColorPickerStyle style_;
     theme::ThemeMetricTokens metrics_;
     theme::ThemeColorTokens tokens_ = theme::dark();
     core::Transition transition_ = core::Transition::make(0.16f, core::Ease::OutCubic);
-    std::function<void(core::Color)> onChange_;
-    std::function<void(bool)> onOpenChange_;
+    eui::detail::BoundCallback<core::Color> onChange_;
+    eui::detail::BoundCallback<bool> onOpenChange_;
     std::vector<core::Color> colors_;
     core::Color value_ = theme::color(0.22f, 0.50f, 0.88f);
     float screenWidth_ = 800.0f;

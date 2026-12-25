@@ -627,7 +627,7 @@ components::scrollView(ui, "page.body")
     .build();
 ```
 
-支持 `size`、`offset`、`gap`、`step`、`scrollbarWidth`、`scrollbarGap`、`zIndex`、`style`、`theme`、`transition`、`contentKey`、`contentHeight`、`composeOnScrollOffsetChange`、`onChange`、`content(...)`。
+支持 `size`、`offset`、`bind`、`gap`、`step`、`scrollbarWidth`、`scrollbarGap`、`reserveScrollbar`、`zIndex`、`style`、`theme`、`transition`、`contentKey`、`contentHeight`、`composeOnScrollOffsetChange`、`onChange`、`content(...)`。
 
 `step` 表示一个单位滚轮输入最终产生的逻辑总位移，不是每个动画帧的位移；默认值是 `48.0f`。惯性推进期间 offset 每次变化都会调用 `onChange`。`scroll` 和 `virtualList` 使用相同的 `step` 语义。
 
@@ -639,7 +639,8 @@ components::scrollView(ui, "page.body")
 使用建议：
 
 - 需要“滚动区域自动更新，不想手动维护内容高度”时，优先用 `scrollView`。
-- `scrollView` 会先按内容宽度测量；若出现滚动条，再按扣除滚动条后的宽度重测一次，避免文本换行和内容高度不一致。
+- 优先用 `.content([](eui::Ui& body) { ... })`，每次构建只执行一次声明，滚动条出现时重新测量已有节点。
+- 三参数回调可以根据宽度改变内容。自动测量时可能先在临时 Ui 上执行一次，再在真实 Ui 上执行一次。务必使用回调传入的 Ui。加上 `.reserveScrollbar()` 可固定可用宽度，回调只执行一次。
 - 内容高度稳定、但 compose 成本较高时，可以传 `contentKey(...)` 复用测量高度；key 必须包含会改变内容高度的状态，例如主题密度、展开项、数据版本或筛选条件。未传 key 时保持每次自动测量。
 - 已知完整内容高度时，传 `contentHeight(height)` 跳过测量组合，内容回调每次只执行一次。高度使用逻辑单位，包含内容间距；文本换行宽度需扣除滚动条和间距。尺寸或数据变化后更新高度；负值或非有限值恢复自动测量。
 - Markdown `viewport(...)` 等按 offset 构建内容的场景，使用 `composeOnScrollOffsetChange()`，并在 `onChange` 中回写 offset。默认关闭，普通静态内容滚动只更新 Runtime 变换。

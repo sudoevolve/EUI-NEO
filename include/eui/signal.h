@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <utility>
 
 namespace eui {
@@ -50,4 +51,32 @@ Signal<T> signal(T value) {
     return Signal<T>(std::move(value));
 }
 
+namespace detail {
+
+// Keep the write-back independent of the last registered observer.
+template <typename... Args>
+class BoundCallback {
+public:
+    using Callback = std::function<void(Args...)>;
+
+    void bind(Callback write) { write_ = std::move(write); }
+    void observe(Callback observer) { observer_ = std::move(observer); }
+    bool hasObserver() const { return static_cast<bool>(observer_); }
+    explicit operator bool() const { return write_ || observer_; }
+
+    Callback callback() const {
+        if (!write_) return observer_;
+        if (!observer_) return write_;
+        return [write = write_, observer = observer_](Args... args) {
+            write(args...);
+            observer(args...);
+        };
+    }
+
+private:
+    Callback write_;
+    Callback observer_;
+};
+
+} // namespace detail
 } // namespace eui

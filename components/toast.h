@@ -46,7 +46,7 @@ struct ToastStyle {
 };
 
 /** @brief 短时提示声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
-class ToastBuilder {
+class [[nodiscard]] ToastBuilder {
 public:
     /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     ToastBuilder(core::dsl::Ui& ui, std::string id)
@@ -57,8 +57,8 @@ public:
     /** @brief 双向绑定提示可见性；Signal 必须在回调期间有效。 */
     ToastBuilder& bindVisible(eui::Signal<bool>& signal) {
         visible(signal.get());
-        onDismiss([&signal] { signal.set(false); });
-        onAutoDismiss([&signal] { signal.set(false); });
+        onDismiss_.bind([&signal] { signal.set(false); });
+        onAutoDismiss_.bind([&signal] { signal.set(false); });
         return *this;
     }
     /** @brief 提供屏幕逻辑宽高，用于把浮层约束在窗口内。 */
@@ -88,12 +88,13 @@ public:
     /** @brief 设置持续时间，单位为秒。 */
     ToastBuilder& duration(float seconds) { autoDismissSeconds_ = std::max(0.0f, seconds); return *this; }
     /** @brief 绑定提示超时后自动关闭的通知。 */
-    ToastBuilder& onAutoDismiss(std::function<void()> callback) { onAutoDismiss_ = std::move(callback); return *this; }
+    ToastBuilder& onAutoDismiss(std::function<void()> callback) { onAutoDismiss_.observe(std::move(callback)); return *this; }
     /** @brief 绑定作用域的关闭请求回调。 */
-    ToastBuilder& onDismiss(std::function<void()> callback) { onDismiss_ = std::move(callback); return *this; }
+    ToastBuilder& onDismiss(std::function<void()> callback) { onDismiss_.observe(std::move(callback)); return *this; }
 
     /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
+        buildCheck_.built();
         const float edgeInset = metrics_.spacing.section;
         const float width = std::min(width_, std::max(0.0f, screenWidth_ - edgeInset * 2.0f));
         const float height = std::min(height_, std::max(0.0f, screenHeight_ - edgeInset * 2.0f));
@@ -106,8 +107,8 @@ public:
         const float visible = visible_ ? 1.0f : 0.0f;
         const float toastOffsetX = visible_ ? 0.0f : 18.0f;
         const float toastOffsetY = visible_ ? 0.0f : 10.0f;
-        const std::function<void()> onDismiss = onDismiss_;
-        const std::function<void()> onAutoDismiss = onAutoDismiss_ ? onAutoDismiss_ : onDismiss_;
+        const std::function<void()> onDismiss = onDismiss_.callback();
+        const auto onAutoDismiss = onAutoDismiss_.hasObserver() ? onAutoDismiss_.callback() : onDismiss;
 
         ui_.stack(id_)
             .x(x)
@@ -200,11 +201,12 @@ public:
 private:
     core::dsl::Ui& ui_;
     std::string id_;
+    core::dsl::detail::BuildCheck buildCheck_{id_};
     ToastStyle style_;
     theme::ThemeMetricTokens metrics_;
     core::Transition transition_ = core::Transition::make(0.16f, core::Ease::OutCubic);
-    std::function<void()> onDismiss_;
-    std::function<void()> onAutoDismiss_;
+    eui::detail::BoundCallback<> onDismiss_;
+    eui::detail::BoundCallback<> onAutoDismiss_;
     std::string title_ = "Toast";
     std::string message_ = "Short status message for non-blocking feedback.";
     std::string icon_ = core::dsl::utf8(0xF058);

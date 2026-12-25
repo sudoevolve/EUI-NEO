@@ -22,7 +22,8 @@ void formAndPopup() {
         ui.begin("settings");
         components::form(ui, "form").position(20, 30).width(600).padding(12).controlHeight(28).gap(10)
             .row("proxy", "Proxy type", [&](auto& u, float w, float h) {
-                components::dropdown(u, "proxy").size(w, h).items({"System", "HTTP", "SOCKS5"}).bind(selected).bindOpen(open).build();
+                components::dropdown(u, "proxy").size(w, h).items({"System", "HTTP", "SOCKS5"}).bind(selected).bindOpen(open)
+                    .onChange([](int) {}).onOpenChange([](bool) {}).build();
             })
             .row("address", "Address", [&](auto& u, float w, float h) {
                 components::input(u, "address").size(w, h).build();
@@ -159,6 +160,63 @@ void sizing() {
     require(!config.logicalWindowSizeValue, "native size must reset unit mode");
 }
 
+void bindingAndScope() {
+    core::dsl::Ui ui;
+    eui::Signal<bool> old, left, right;
+    int calls = 0;
+    ui.begin("ids");
+    ui.scope("left", [&] {
+        components::checkbox(ui, "item").bind(old).bind(left).onChange([&](bool v) {
+            require(left.get() == v, "observer saw stale signal");
+            ++calls;
+        }).build();
+    });
+    ui.scope("right", [&] {
+        components::checkbox(ui, "item").onChange([&](bool) { ++calls; }).bind(right).build();
+    });
+    auto* original = ui.find("left.item.hit");
+    original->onClick();
+    ui.find("right.item.hit")->onClick();
+    require(left.get() && right.get() && !old.get() && calls == 2, "binding order or replacement");
+    eui::Signal<bool> visible{true};
+    components::toast(ui, "toast").bindVisible(visible).duration(1)
+        .onDismiss([&] { require(!visible.get(), "dismiss before signal write"); ++calls; }).build();
+    ui.find("toast.timer")->onTimer();
+    require(!visible.get() && calls == 3, "auto dismiss should fall back to dismiss observer");
+    bool rejected = false;
+    try {
+        ui.stack("other").content([&] { ui.scope("left", [&] { ui.rect("item.hit").build(); }); }).build();
+    } catch (const std::invalid_argument& e) {
+        rejected = std::string(e.what()).find("ids.left.item.hit") != std::string::npos;
+    }
+    ui.rect("after").build();
+    require(rejected && ui.find("left.item.hit") == original &&
+            ui.roots().back().get() == ui.find("after"), "duplicate must preserve original index and restore scopes");
+}
+
+void componentFocus() {
+    core::dsl::Runtime runtime;
+    core::dsl::Ui* page = nullptr;
+    const auto compose = [&](auto& ui, const auto&) {
+        page = &ui;
+        ui.scope("form", [&] {
+            ui.requestFocus("email");
+            components::input(ui, "email").size(200, 32).build();
+        });
+    };
+    runtime.compose("login", 320, 200, compose);
+    require(page->isFocused("form.email") && page->isFocused("form.email.hit"), "component focus alias");
+    runtime.compose("login", 320, 200, [&](auto& ui, const auto& screen) {
+        compose(ui, screen);
+        ui.stack("blocked").content([&] {
+            ui.rect("disabled").size(20, 20).focusable().disabled().build();
+            ui.rect("skipped").size(20, 20).focusable().tabStop(false).build();
+        }).build();
+        ui.requestFocus("blocked");
+    });
+    require(page->isFocused("form.email"), "disabled or skipped field received focus");
+}
+
 void knownScrollHeight() {
     core::dsl::Ui ui;
     int compositions = 0;
@@ -194,6 +252,23 @@ void knownScrollHeight() {
     compose(std::numeric_limits<float>::quiet_NaN(), 0);
     require(compositions > 3 && near(ui.find("scroll")->scrollMaxOffset, 800),
             "invalid explicit height must restore automatic measurement");
+    ui.begin("once");
+    compositions = 0;
+    components::scrollView(ui, "view").size(320, 200).scrollbarGap(12).scrollbarWidth(8)
+        .content([&](auto& content) {
+            ++compositions;
+            content.rect("item").size(80, 600).build();
+        }).build();
+    components::scrollView(ui, "stable").size(320, 200).reserveScrollbar().scrollbarGap(12).scrollbarWidth(8)
+        .content([&](auto& content, float width, float) {
+            ++compositions;
+            content.rect("short").size(width, 60).build();
+        }).build();
+    ui.end();
+    ui.layout(320, 200);
+    require(compositions == 2 && near(ui.find("view.content")->frame.width, 300) &&
+            ui.find("view")->scrollMaxOffset == 400 && near(ui.find("short")->frame.width, 300) &&
+            !ui.find("stable.scroll"), "single declaration must preserve layout and scroll bounds");
 }
 
 void preciseVirtualListOffset() {
@@ -217,13 +292,25 @@ void preciseVirtualListOffset() {
     require(row && row->frame.y == 192, "last row must use local coordinates");
     if (list && list->onPreciseScrollOffsetChanged) list->onPreciseScrollOffsetChanged(319999799.75);
     require(offset.get() == 319999799.75, "quarter pixel lost in callback");
+    eui::Signal<float> regular{0};
+    int observed = 0;
+    ui.begin("rebound");
+    components::virtualList(ui, "list").size(320, 200).itemCount(100).rowHeight(32)
+        .bind(offset).bind(regular).onPreciseChange([&](double value) {
+            require(regular.get() == value, "precise observer saw stale float binding");
+            ++observed;
+        }).build();
+    ui.find("list")->onPreciseScrollOffsetChanged(42.5);
+    require(observed == 1 && regular.get() == 42.5f && offset.get() == 319999799.75, "list rebind");
 }
 
 void localRootRecomposition() {
     core::dsl::Runtime runtime;
     int fixedBuilds = 0;
+    core::dsl::Ui* page = nullptr;
     int value = 0;
     runtime.compose("local", 400, 200, [&](auto& ui, const auto&) {
+        page = &ui;
         ui.stack("dynamic").size(100, 80).content([&] {
             ui.text("value").position(2, 2).size(90, 24).text("before").build();
         }).build();
@@ -238,6 +325,15 @@ void localRootRecomposition() {
     });
     require(accepted && value == 1, "local root composition callback did not run");
     require(fixedBuilds == 1, "local root recomposition rebuilt a sibling");
+    page->requestRootUpdate("dynamic", [&](auto& ui, const auto&) {
+        ui.rect("replacement").size(50, 50).build();
+        ++value;
+    });
+    require(runtime.composeRequested() && runtime.applyRootUpdate() && page->find("replacement") &&
+            !page->find("value") && value == 2 && fixedBuilds == 1, "queued local update");
+    page->requestRootUpdate("dynamic", [](auto&, const auto&) {});
+    page->requestRootUpdate("fixed", [](auto&, const auto&) {});
+    require(!runtime.applyRootUpdate() && page->find("replacement"), "conflicting roots must fall back");
 }
 
 void menu() {
@@ -263,4 +359,16 @@ void menu() {
 }
 }
 
-int main() { formAndPopup(); sliderRange(); componentLayout(); sizing(); knownScrollHeight(); preciseVirtualListOffset(); localRootRecomposition(); menu(); return failures ? 1 : 0; }
+int main() {
+    bindingAndScope();
+    componentFocus();
+    formAndPopup();
+    sliderRange();
+    componentLayout();
+    sizing();
+    knownScrollHeight();
+    preciseVirtualListOffset();
+    localRootRecomposition();
+    menu();
+    return failures ? 1 : 0;
+}

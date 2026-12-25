@@ -38,7 +38,7 @@ struct TooltipStyle {
 };
 
 /** @brief 悬停提示声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
-class TooltipBuilder {
+class [[nodiscard]] TooltipBuilder {
 public:
     /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     TooltipBuilder(core::dsl::Ui& ui, std::string id)
@@ -65,6 +65,7 @@ public:
 
     /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
+        buildCheck_.built();
         const float tooltipWidth = std::min(maxWidth_, std::max(minWidth_, boundsWidth_ - metrics_.control.control));
         const float stackHeight = panelHeight_ + pointerHeight_;
         const float leftLimit = margin_;
@@ -135,6 +136,7 @@ public:
 private:
     core::dsl::Ui& ui_;
     std::string id_;
+    core::dsl::detail::BuildCheck buildCheck_{id_};
     std::string sourceId_;
     std::string text_;
     TooltipStyle style_;

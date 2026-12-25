@@ -75,7 +75,7 @@ struct DropdownStyle {
 };
 
 /** @brief 下拉选择器声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
-class DropdownBuilder : public ComponentLayout<DropdownBuilder> {
+class [[nodiscard]] DropdownBuilder : public ComponentLayout<DropdownBuilder> {
 public:
     /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     DropdownBuilder(core::dsl::Ui& ui, std::string id)
@@ -90,7 +90,7 @@ public:
     /** @brief 读取 Signal 当前值并绑定变化写回；Signal 必须比控件回调活得更久。 */
     DropdownBuilder& bind(eui::Signal<int>& signal) {
         selected(signal.get());
-        onChange([&signal](int value) { signal.set(value); });
+        onChange_.bind([&signal](int value) { signal.set(value); });
         return *this;
     }
     /** @brief 设置内容为空或尚未选择时显示的提示文本。 */
@@ -102,7 +102,7 @@ public:
     /** @brief 双向绑定弹层开关；Signal 必须在回调期间有效。 */
     DropdownBuilder& bindOpen(eui::Signal<bool>& signal) {
         open(signal.get());
-        onOpenChange([&signal](bool value) { signal.set(value); });
+        onOpenChange_.bind([&signal](bool value) { signal.set(value); });
         return *this;
     }
     /** @brief 让下拉列表向字段上方展开。 */
@@ -124,16 +124,17 @@ public:
     /** @brief 展开时提升弹层所在子树，避免后声明的表单控件绘制在菜单上。 */
     DropdownBuilder& popupZIndex(int value) { popupZIndex_ = value; return *this; }
     /** @brief 绑定控件业务值变化通知；受控用法需在回调中更新页面状态。 */
-    DropdownBuilder& onChange(std::function<void(int)> callback) { onChange_ = std::move(callback); return *this; }
+    DropdownBuilder& onChange(std::function<void(int)> callback) { onChange_.observe(std::move(callback)); return *this; }
     /** @brief 设置面向辅助技术的控件名称，避免仅依赖图标或占位符。 */
     DropdownBuilder& accessibleName(std::string value) { accessibleName_ = std::move(value); return *this; }
     /** @brief 设置禁用状态，阻止该控件的正常用户操作。 */
     DropdownBuilder& disabled(bool value = true) { disabled_ = value; return *this; }
     /** @brief 绑定弹层展开或关闭通知；受控用法需同步保存新值。 */
-    DropdownBuilder& onOpenChange(std::function<void(bool)> callback) { onOpenChange_ = std::move(callback); return *this; }
+    DropdownBuilder& onOpenChange(std::function<void(bool)> callback) { onOpenChange_.observe(std::move(callback)); return *this; }
 
     /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
+        buildCheck_.built();
         DropdownOpenState* retainedOpen = nullptr;
         if (!onOpenChange_) {
             retainedOpen = &ui_.state<DropdownOpenState>(id_ + ".open");
@@ -157,8 +158,8 @@ public:
         const float popupOffsetY = open_ ? 0.0f : (openUp_ ? 6.0f : -6.0f);
         const float popupScale = open_ ? 1.0f : 0.96f;
         const float popupY = openUp_ ? -(popupHeight + popupGap) : height + popupGap;
-        const std::function<void(int)> onChange = onChange_;
-        const std::function<void(bool)> onOpenChange = onOpenChange_;
+        const std::function<void(int)> onChange = onChange_.callback();
+        const std::function<void(bool)> onOpenChange = onOpenChange_.callback();
         const std::function<void()> requestClose = [onOpenChange, retainedOpen] {
             if (onOpenChange) onOpenChange(false);
             else if (retainedOpen) retainedOpen->open = false;
@@ -309,14 +310,15 @@ public:
 private:
     core::dsl::Ui& ui_;
     std::string id_;
+    core::dsl::detail::BuildCheck buildCheck_{id_};
     std::string accessibleName_;
     bool disabled_ = false;
     std::vector<std::string> items_;
     DropdownStyle style_;
     theme::ThemeMetricTokens metrics_;
     core::Transition transition_ = core::Transition::make(0.16f, core::Ease::OutCubic);
-    std::function<void(int)> onChange_;
-    std::function<void(bool)> onOpenChange_;
+    eui::detail::BoundCallback<int> onChange_;
+    eui::detail::BoundCallback<bool> onOpenChange_;
     std::string placeholder_ = "Select";
     int selected_ = -1;
     bool open_ = false;

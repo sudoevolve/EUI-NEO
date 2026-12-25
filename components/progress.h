@@ -27,7 +27,7 @@ struct ProgressStyle {
 };
 
 /** @brief 进度条声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
-class ProgressBuilder : public ComponentLayout<ProgressBuilder> {
+class [[nodiscard]] ProgressBuilder : public ComponentLayout<ProgressBuilder> {
 public:
     /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     ProgressBuilder(core::dsl::Ui& ui, std::string id)
@@ -55,6 +55,7 @@ public:
 
     /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
+        buildCheck_.built();
         const float height = height_ >= 0.0f ? height_ : metrics_.control.progress;
         layoutRoot(ui_.stack(id_))
             .size(width_, height)
@@ -79,6 +80,7 @@ public:
 private:
     core::dsl::Ui& ui_;
     std::string id_;
+    core::dsl::detail::BuildCheck buildCheck_{id_};
     ProgressStyle style_;
     theme::ThemeMetricTokens metrics_;
     core::Transition transition_ = core::Transition::make(0.18f, core::Ease::OutCubic);

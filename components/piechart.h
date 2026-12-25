@@ -58,7 +58,7 @@ struct PieChartStyle {
 };
 
 /** @brief 饼图声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
-class PieChartBuilder : public ComponentLayout<PieChartBuilder> {
+class [[nodiscard]] PieChartBuilder : public ComponentLayout<PieChartBuilder> {
     struct TooltipItem {
         std::string sourceId;
         std::string text;
@@ -94,6 +94,7 @@ public:
 
     /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
+        buildCheck_.built();
         const theme::ThemeMetricTokens& metrics = tokens_.metrics;
         const float titleX = metrics.spacing.large;
         const float pieSize = std::max(96.0f, std::min(width_ - 48.0f, height_ - 82.0f));
@@ -291,6 +292,7 @@ private:
 
     core::dsl::Ui& ui_;
     std::string id_;
+    core::dsl::detail::BuildCheck buildCheck_{id_};
     std::string title_ = "PieChart";
     std::vector<float> values_;
     std::vector<std::string> labels_;

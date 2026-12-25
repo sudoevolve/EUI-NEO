@@ -219,7 +219,7 @@ inline void fitWidths(std::vector<float>& widths, float available, float minimum
 } // namespace table_detail
 
 /** @brief 固定行高虚拟表格；共享数据源只有在 identity/revision、筛选或排序改变时重建索引。 */
-class DataTableBuilder : public ComponentLayout<DataTableBuilder> {
+class [[nodiscard]] DataTableBuilder : public ComponentLayout<DataTableBuilder> {
 public:
     /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     DataTableBuilder(core::dsl::Ui& ui, std::string id) : ui_(ui), id_(std::move(id)) {}
@@ -277,10 +277,12 @@ public:
     /** @brief 双向绑定表格选择的业务 key 集合。 */
     DataTableBuilder& bindSelection(eui::Signal<std::vector<std::string>>& signal) {
         if (!hasSelectionMode_) selectionMode_ = DataTableSelectionMode::Single;
-        selectedKeys(signal.get()); return onSelectionChange([&signal](const auto& keys) { signal.set(keys); });
+        selectedKeys(signal.get());
+        onSelection_.bind([&signal](const auto& keys) { signal.set(keys); });
+        return *this;
     }
     /** @brief 通知表格选择的完整业务 key 集合。 */
-    DataTableBuilder& onSelectionChange(std::function<void(const std::vector<std::string>&)> fn) { onSelection_ = std::move(fn); return *this; }
+    DataTableBuilder& onSelectionChange(std::function<void(const std::vector<std::string>&)> fn) { onSelection_.observe(std::move(fn)); return *this; }
     /** @brief 指定表格或列表每行的逻辑高度。 */
     DataTableBuilder& rowHeight(float value) { rowHeight_ = std::max(1.0f, value); return *this; }
     /** @brief 设置表格文本筛选条件。 */
@@ -312,6 +314,7 @@ public:
 
     /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
+        buildCheck_.built();
         auto& state = ui_.state<table_detail::State>(id_ + ".tableState");
         const auto count = columns_.size();
         const float bodyWidth = std::max(0.0f, width_ - 2.0f);
@@ -349,11 +352,11 @@ public:
         if (selectionEnabled && onSelection_ && controlledSelection_) {
             auto supplied = selected_; std::sort(supplied.begin(), supplied.end());
             const auto resolved = state.selection.keys();
-            if (supplied != resolved) onSelection_(resolved);
+            if (supplied != resolved) onSelection_.callback()(resolved);
         }
         if (selectionEnabled && onSelection_ && sourceChanged && !controlledSelection_) {
             const auto resolved = state.selection.keys();
-            if (previousSelection != resolved) onSelection_(resolved);
+            if (previousSelection != resolved) onSelection_.callback()(resolved);
         }
         state.offset = std::clamp(state.offset, 0.0f, std::max(0.0f, state.order.size() * rowHeight_ - bodyHeight));
         const float usable = std::max(0.0f, bodyWidth - (state.order.size() * rowHeight_ > bodyHeight ? metrics_.control.scrollbar + 4.0f : 0.0f));
@@ -416,7 +419,7 @@ public:
                 }
                 const auto source = state.source;
                 const auto onRow = onRow_;
-                const auto onSelection = onSelection_;
+                const auto onSelection = onSelection_.callback();
                 const auto mode = selectionMode_;
                 const auto focusGroup = id_ + ".rows";
                 const auto style = style_;
@@ -505,6 +508,7 @@ public:
 private:
     core::dsl::Ui& ui_;
     std::string id_;
+    core::dsl::detail::BuildCheck buildCheck_{id_};
     std::vector<std::string> columns_;
     std::shared_ptr<const DataTableRows> data_;
     std::uint64_t revision_ = 0;
@@ -514,7 +518,7 @@ private:
     std::function<void(const std::vector<float>&)> onWidths_;
     std::function<void(std::size_t)> onRow_;
     std::function<std::string(std::size_t)> rowKey_;
-    std::function<void(const std::vector<std::string>&)> onSelection_;
+    eui::detail::BoundCallback<const std::vector<std::string>&> onSelection_;
     std::vector<std::string> selected_;
     DataTableSelectionMode selectionMode_ = DataTableSelectionMode::None;
     bool controlledSelection_ = false;

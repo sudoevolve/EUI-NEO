@@ -72,7 +72,7 @@ inline NeumorphicButtonStyle neumorphicButtonStyle(const theme::ThemeColorTokens
 }
 
 /** @brief 拟物按钮声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
-class NeumorphicButtonBuilder {
+class [[nodiscard]] NeumorphicButtonBuilder {
 public:
     /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     NeumorphicButtonBuilder(core::dsl::Ui& ui, std::string id)
@@ -148,6 +148,7 @@ public:
 
     /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
+        buildCheck_.built();
         const float w = std::max(1.0f, width_);
         const float h = std::max(1.0f, height_);
         const float padX = std::clamp(w * 0.10f, 20.0f, 38.0f);
@@ -262,6 +263,7 @@ private:
 
     core::dsl::Ui& ui_;
     std::string id_;
+    core::dsl::detail::BuildCheck buildCheck_{id_};
     std::string text_ = "Click me";
     NeumorphicButtonStyle style_;
     theme::ThemeMetricTokens metrics_;

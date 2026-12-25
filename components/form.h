@@ -25,7 +25,7 @@ struct FormMetrics {
 };
 
 /** @brief 两列表单；内容回调在 build 时同步执行，接收实际可用的控件宽高。 */
-class FormBuilder : public ComponentLayout<FormBuilder> {
+class [[nodiscard]] FormBuilder : public ComponentLayout<FormBuilder> {
 public:
     /** @brief 子内容组合回调；执行期间捕获的页面状态必须有效。 */
     using Content = std::function<void(core::dsl::Ui&, float, float)>;
@@ -66,6 +66,7 @@ public:
     }
     /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
+        buildCheck_.built();
         const float padding = std::clamp(metrics_.padding, 0.0f, width_ * .5f);
         const float inner = std::max(0.0f, width_ - padding * 2);
         const float gap = std::clamp(metrics_.columnGap, 0.0f, inner);
@@ -100,6 +101,7 @@ private:
     float resolvedHeight(const Row& row) const { return std::max(1.0f, row.height > 0 ? row.height : metrics_.controlHeight); }
     core::dsl::Ui& ui_;
     std::string id_;
+    core::dsl::detail::BuildCheck buildCheck_{id_};
     std::vector<Row> rows_;
     FormMetrics metrics_;
     theme::ThemeColorTokens tokens_ = theme::dark();

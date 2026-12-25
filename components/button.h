@@ -53,7 +53,7 @@ struct ButtonStyle {
 };
 
 /** @brief 按钮声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
-class ButtonBuilder : public ComponentLayout<ButtonBuilder> {
+class [[nodiscard]] ButtonBuilder : public ComponentLayout<ButtonBuilder> {
 public:
     /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     ButtonBuilder(core::dsl::Ui& ui, std::string id)
@@ -146,6 +146,7 @@ public:
 
     /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
+        buildCheck_.built();
         const float w = width_ * scale_;
         const float h = height_ * scale_;
         const float font = fontSize_ > 0.0f ? fontSize_ * scale_ : h * 0.46f;
@@ -248,6 +249,7 @@ public:
 private:
     core::dsl::Ui& ui_;
     std::string id_;
+    core::dsl::detail::BuildCheck buildCheck_{id_};
     std::string text_ = "Button";
     std::string accessibleName_;
     std::string icon_;

@@ -18,7 +18,7 @@
 namespace components {
 
 /** @brief 虚拟瀑布流声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
-class VirtualMasonryBuilder : public ComponentLayout<VirtualMasonryBuilder> {
+class [[nodiscard]] VirtualMasonryBuilder : public ComponentLayout<VirtualMasonryBuilder> {
 public:
     /** @brief 返回数据项目逻辑高度的测量回调。 */
     using ItemHeight = std::function<float(std::int64_t, float)>;
@@ -54,7 +54,7 @@ public:
     /** @brief 读取 Signal 当前值并绑定变化写回；Signal 必须比控件回调活得更久。 */
     VirtualMasonryBuilder& bind(eui::Signal<float>& signal) {
         offset(signal.get());
-        onChange([&signal](float value) { signal.set(value); });
+        onChange_.bind([&signal](float value) { signal.set(value); });
         return *this;
     }
     /** @brief 设置数值变化的步长。 */
@@ -90,7 +90,7 @@ public:
     }
     /** @brief 绑定控件业务值变化通知；受控用法需在回调中更新页面状态。 */
     VirtualMasonryBuilder& onChange(std::function<void(float)> callback) {
-        onChange_ = std::move(callback);
+        onChange_.observe(std::move(callback));
         return *this;
     }
     /** @brief 注册接近末尾时的加载通知，适合分页追加数据。 */
@@ -111,6 +111,7 @@ public:
 
     /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
+        buildCheck_.built();
         const float viewportWidth = std::max(0.0f, width_);
         const float viewportHeight = std::max(0.0f, height_);
         const float scrollbarWidth = scrollbarWidth_ >= 0.0f ? scrollbarWidth_ : metrics_.control.scrollbar;
@@ -137,7 +138,7 @@ public:
         const float visibleTop = std::max(0.0f, currentOffset - overscan);
         const float visibleBottom = currentOffset + viewportHeight + overscan;
         const float endThreshold = viewportHeight * endReachedThresholdViewports_;
-        const std::function<void(float)> onChange = onChange_;
+        const std::function<void(float)> onChange = onChange_.callback();
         const std::function<void()> onEndReached = onEndReached_;
         std::int64_t& lastAutoEndCount = ui_.state<std::int64_t>(id_ + ".end.count");
         if (onEndReached && itemCount_ > 0 && maxOffset - currentOffset <= endThreshold &&
@@ -259,13 +260,14 @@ private:
 
     core::dsl::Ui& ui_;
     std::string id_;
+    core::dsl::detail::BuildCheck buildCheck_{id_};
     ScrollStyle scrollStyle_;
     theme::ThemeMetricTokens metrics_;
     theme::ThemeColorTokens tokens_ = theme::dark();
     core::Transition transition_ = core::Transition::make(0.12f, core::Ease::OutCubic);
     ItemHeight itemHeight_;
     ItemCompose item_;
-    std::function<void(float)> onChange_;
+    eui::detail::BoundCallback<float> onChange_;
     std::function<void()> onEndReached_;
     std::int64_t itemCount_ = 0;
     int columns_ = 1;

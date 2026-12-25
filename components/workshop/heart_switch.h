@@ -35,7 +35,7 @@ inline HeartSwitchStyle heartSwitchStyle(const theme::ThemeColorTokens& tokens) 
 }
 
 /** @brief 心形开关声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
-class HeartSwitchBuilder {
+class [[nodiscard]] HeartSwitchBuilder {
 public:
     /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     HeartSwitchBuilder(core::dsl::Ui& ui, std::string id)
@@ -57,7 +57,7 @@ public:
     /** @brief 读取 Signal 当前值并绑定变化写回；Signal 必须比控件回调活得更久。 */
     HeartSwitchBuilder& bind(eui::Signal<bool>& signal) {
         checked(signal.get());
-        onChange([&signal](bool value) { signal.set(value); });
+        onChange_.bind([&signal](bool value) { signal.set(value); });
         return *this;
     }
 
@@ -93,12 +93,13 @@ public:
 
     /** @brief 绑定控件业务值变化通知；受控用法需在回调中更新页面状态。 */
     HeartSwitchBuilder& onChange(std::function<void(bool)> callback) {
-        onChange_ = std::move(callback);
+        onChange_.observe(std::move(callback));
         return *this;
     }
 
     /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
+        buildCheck_.built();
         HeartSwitchState& state = ui_.state<HeartSwitchState>(id_);
         if (!state.initialized) {
             state.initialized = true;
@@ -124,7 +125,7 @@ public:
             ? (celebrationT < 0.50f ? celebrationT * 2.0f : 1.0f - (celebrationT - 0.50f) * 2.0f)
             : 0.0f;
         const core::Color heartColor = brightenedHeart(celebrationT, state.celebrationSeconds > 0.0f);
-        const std::function<void(bool)> onChange = onChange_;
+        const std::function<void(bool)> onChange = onChange_.callback();
         const bool nextChecked = !checked_;
         const float outlineOpacity = checked_ ? 0.0f : 1.0f;
         const float fillOpacity = checked_ ? 1.0f : 0.0f;
@@ -268,9 +269,10 @@ private:
 
     core::dsl::Ui& ui_;
     std::string id_;
+    core::dsl::detail::BuildCheck buildCheck_{id_};
     HeartSwitchStyle style_;
     core::Transition transition_ = core::Transition::make(0.18f, core::Ease::OutCubic);
-    std::function<void(bool)> onChange_;
+    eui::detail::BoundCallback<bool> onChange_;
     bool checked_ = false;
     bool disabled_ = false;
     float width_ = 50.0f;

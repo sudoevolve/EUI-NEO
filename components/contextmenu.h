@@ -114,7 +114,7 @@ inline float childMenuX(float parentX, float parentWidth, float childWidth, floa
 } // namespace context_menu_detail
 
 /** @brief 级联上下文菜单声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
-class ContextMenuBuilder {
+class [[nodiscard]] ContextMenuBuilder {
 public:
     /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     ContextMenuBuilder(core::dsl::Ui& ui, std::string id)
@@ -125,7 +125,7 @@ public:
     /** @brief 双向绑定弹层开关；Signal 必须在回调期间有效。 */
     ContextMenuBuilder& bindOpen(eui::Signal<bool>& signal) {
         open(signal.get());
-        onOpenChange([&signal](bool value) { signal.set(value); });
+        onOpenChange_.bind([&signal](bool value) { signal.set(value); });
         return *this;
     }
     /** @brief 提供屏幕逻辑宽高，用于把浮层约束在窗口内。 */
@@ -168,12 +168,13 @@ public:
     /** @brief 绑定级联菜单选择回调；路径包含逐级索引。 */
     ContextMenuBuilder& onSelectPath(std::function<void(const std::vector<int>&)> callback) { onSelectPath_ = std::move(callback); return *this; }
     /** @brief 绑定弹层展开或关闭通知；受控用法需同步保存新值。 */
-    ContextMenuBuilder& onOpenChange(std::function<void(bool)> callback) { onOpenChange_ = std::move(callback); return *this; }
+    ContextMenuBuilder& onOpenChange(std::function<void(bool)> callback) { onOpenChange_.observe(std::move(callback)); return *this; }
     /** @brief 绑定菜单键盘导航；返回是否消费按键。 */
     ContextMenuBuilder& onNavigate(std::function<bool(const core::KeyEvent&)> callback) { onNavigate_ = std::move(callback); return *this; }
 
     /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
+        buildCheck_.built();
         if (items_.empty()) {
             return;
         }
@@ -425,7 +426,7 @@ private:
     }
 
     std::function<void()> dismissCallback() const {
-        const std::function<void(bool)> onOpenChange = onOpenChange_;
+        const std::function<void(bool)> onOpenChange = onOpenChange_.callback();
         return [onOpenChange] {
             if (onOpenChange) {
                 onOpenChange(false);
@@ -435,13 +436,14 @@ private:
 
     core::dsl::Ui& ui_;
     std::string id_;
+    core::dsl::detail::BuildCheck buildCheck_{id_};
     std::vector<ContextMenuItem> items_;
     ContextMenuStyle style_;
     theme::ThemeMetricTokens metrics_;
     core::Transition transition_ = core::Transition::make(0.12f, core::Ease::OutCubic);
     std::function<void(int)> onSelect_;
     std::function<void(const std::vector<int>&)> onSelectPath_;
-    std::function<void(bool)> onOpenChange_;
+    eui::detail::BoundCallback<bool> onOpenChange_;
     std::function<bool(const core::KeyEvent&)> onNavigate_;
     core::Rect dismissExclusion_{};
     bool hasExclusion_ = false;

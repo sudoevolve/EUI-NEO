@@ -55,7 +55,7 @@ struct InputStyle {
 };
 
 /** @brief 文本输入框声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
-class InputBuilder : public ComponentLayout<InputBuilder> {
+class [[nodiscard]] InputBuilder : public ComponentLayout<InputBuilder> {
 public:
     /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     InputBuilder(core::dsl::Ui& ui, std::string id)
@@ -74,7 +74,7 @@ public:
     /** @brief 读取 Signal 当前值并绑定变化写回；Signal 必须比控件回调活得更久。 */
     InputBuilder& bind(eui::Signal<std::string>& signal) {
         value(signal.get());
-        onChange([&signal](const std::string& value) { signal.set(value); });
+        onChange_.bind([&signal](const std::string& value) { signal.set(value); });
         return *this;
     }
     /** @brief 设置内容为空或尚未选择时显示的提示文本。 */
@@ -113,7 +113,7 @@ public:
     }
     /** @brief 绑定控件业务值变化通知；受控用法需在回调中更新页面状态。 */
     InputBuilder& onChange(std::function<void(const std::string&)> callback) {
-        onChange_ = std::move(callback);
+        onChange_.observe(std::move(callback));
         return *this;
     }
     /** @brief 绑定输入确认回调。 */
@@ -129,6 +129,7 @@ public:
 
     /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
+        buildCheck_.built();
         const std::string hitId = id_ + ".hit";
         const bool focused = ui_.isFocused(hitId);
         const float inset = inset_ >= 0.0f ? inset_ : metrics_.spacing.content;
@@ -140,7 +141,7 @@ public:
             ? std::min(metrics_.control.scrollbar, std::max(0.0f, width_ - inset * 2.0f)) : 0.0f;
         const float scrollbarGutter = scrollbarWidth > 0.0f ? scrollbarWidth + 4.0f : 0.0f;
         const float textWidth = std::max(0.0f, width_ - inset * 2.0f - scrollbarGutter - passwordToggleWidth);
-        const std::function<void(const std::string&)> onChange = onChange_;
+        const std::function<void(const std::string&)> onChange = onChange_.callback();
         const std::function<void()> onEnter = onEnter_;
         const std::function<void(bool)> onFocus = onFocus_;
         const float textLineHeight = fontSize * 1.2f;
@@ -553,13 +554,14 @@ private:
 
     core::dsl::Ui& ui_;
     std::string id_;
+    core::dsl::detail::BuildCheck buildCheck_{id_};
     std::string accessibleName_;
     std::size_t undoByteBudget_ = 8u * 1024u * 1024u;
     InputStyle style_;
     ScrollStyle scrollStyle_;
     theme::ThemeMetricTokens metrics_;
     core::Transition transition_ = core::Transition::make(0.16f, core::Ease::OutCubic);
-    std::function<void(const std::string&)> onChange_;
+    eui::detail::BoundCallback<const std::string&> onChange_;
     std::function<void()> onEnter_;
     std::function<void(bool)> onFocus_;
     std::string text_;

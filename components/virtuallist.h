@@ -17,7 +17,7 @@
 namespace components {
 
 /** @brief 固定行高虚拟列表声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
-class VirtualListBuilder : public ComponentLayout<VirtualListBuilder> {
+class [[nodiscard]] VirtualListBuilder : public ComponentLayout<VirtualListBuilder> {
 public:
     /** @brief 按数据行索引组合虚拟行的回调。 */
     using RowCompose = std::function<void(core::dsl::Ui&, const std::string&, std::int64_t, float, float)>;
@@ -49,13 +49,15 @@ public:
     /** @brief 读取 Signal 当前值并绑定变化写回；Signal 必须比控件回调活得更久。 */
     VirtualListBuilder& bind(eui::Signal<float>& signal) {
         offset(signal.get());
-        onChange([&signal](float value) { signal.set(value); });
+        floatBinding_ = true;
+        onPreciseChange_.bind([&signal](double value) { signal.set(static_cast<float>(value)); });
         return *this;
     }
     /** @brief 以双精度 Signal 保存超长列表偏移，保留末尾亚行像素精度。 */
     VirtualListBuilder& bind(eui::Signal<double>& signal) {
         offset(signal.get());
-        onPreciseChange([&signal](double value) { signal.set(value); });
+        floatBinding_ = false;
+        onPreciseChange_.bind([&signal](double value) { signal.set(value); });
         return *this;
     }
     /** @brief 设置数值变化的步长。 */
@@ -95,7 +97,7 @@ public:
     }
     /** @brief 设置双精度滚动偏移变化通知。 */
     VirtualListBuilder& onPreciseChange(std::function<void(double)> callback) {
-        onPreciseChange_ = std::move(callback);
+        onPreciseChange_.observe(std::move(callback));
         return *this;
     }
     /** @brief 创建横向布局构建器；id 在页面作用域内唯一且稳定。 */
@@ -106,6 +108,7 @@ public:
 
     /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
+        buildCheck_.built();
         const float viewportWidth = std::max(0.0f, width_);
         const float viewportHeight = std::max(0.0f, height_);
         const float rowHeight = std::max(1.0f, rowHeight_);
@@ -121,8 +124,8 @@ public:
         const float scrollGap = scrollable ? scrollbarGap : 0.0f;
         const float scrollInset = std::min(scrollbarInset_, viewportHeight * 0.5f);
         const float contentWidth = std::max(0.0f, viewportWidth - scrollWidth - scrollGap);
-        const std::function<void(float)> onChange = onChange_;
-        const std::function<void(double)> onPreciseChange = onPreciseChange_;
+        const auto onChange = onChange_;
+        const std::function<void(double)> onPreciseChange = onPreciseChange_.callback();
         const float scrollStep = step_ > 0.0f ? step_ : metrics_.spacing.overlay;
 
         const float overscanPixels = viewportHeight * overscanViewports_;
@@ -167,7 +170,7 @@ public:
             // The runtime translates the window until the visible slots change.
             if (firstIndexForOffset(value) != firstIndex) core::platform::requestUiUpdate();
         };
-        if (onChange && !onPreciseChange) {
+        if ((floatBinding_ && !onPreciseChange_.hasObserver()) || (onChange && !onPreciseChange)) {
             root.onScrollOffsetChanged(notify);
         } else {
             root.onPreciseScrollOffsetChanged(notify);
@@ -226,12 +229,14 @@ public:
 private:
     core::dsl::Ui& ui_;
     std::string id_;
+    core::dsl::detail::BuildCheck buildCheck_{id_};
     ScrollStyle scrollStyle_;
     theme::ThemeMetricTokens metrics_;
     theme::ThemeColorTokens tokens_ = theme::dark();
     core::Transition transition_ = core::Transition::make(0.12f, core::Ease::OutCubic);
+    bool floatBinding_ = false;
     std::function<void(float)> onChange_;
-    std::function<void(double)> onPreciseChange_;
+    eui::detail::BoundCallback<double> onPreciseChange_;
     RowCompose row_;
     std::int64_t itemCount_ = 0;
     float width_ = 320.0f;

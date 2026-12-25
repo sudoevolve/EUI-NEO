@@ -10,13 +10,14 @@
 #include <cmath>
 #include <functional>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
 namespace components {
 
 /** @brief 按内容测量的滚动视图声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
-class ScrollViewBuilder : public ComponentLayout<ScrollViewBuilder> {
+class [[nodiscard]] ScrollViewBuilder : public ComponentLayout<ScrollViewBuilder> {
 public:
     /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     ScrollViewBuilder(core::dsl::Ui& ui, std::string id)
@@ -41,7 +42,7 @@ public:
     /** @brief 读取 Signal 当前值并绑定变化写回；Signal 必须比控件回调活得更久。 */
     ScrollViewBuilder& bind(eui::Signal<float>& signal) {
         offset(signal.get());
-        onChange([&signal](float value) { signal.set(value); });
+        onChange_.bind([&signal](float value) { signal.set(value); });
         return *this;
     }
     /** @brief 指定同一布局行或列中相邻内容的逻辑间距。 */
@@ -84,37 +85,38 @@ public:
     }
     /** @brief 绑定控件业务值变化通知；受控用法需在回调中更新页面状态。 */
     ScrollViewBuilder& onChange(std::function<void(float)> callback) {
-        onChange_ = std::move(callback);
+        onChange_.observe(std::move(callback));
         return *this;
     }
 
-    /** @brief 注册子内容组合函数；捕获的引用须在函数执行时仍有效。 */
+    /** @brief 单参数 (Ui&) 仅组合一次，三参数 (Ui&, width, height) 可根据可用宽度调整内容。 */
     template <typename ComposeFn>
     ScrollViewBuilder& content(ComposeFn&& compose) {
-        content_ = std::forward<ComposeFn>(compose);
+        if constexpr (std::is_invocable_v<ComposeFn&, core::dsl::Ui&, float, float>) {
+            widthDependent_ = true;
+            content_ = std::forward<ComposeFn>(compose);
+        } else {
+            widthDependent_ = false;
+            content_ = [fn = std::forward<ComposeFn>(compose)](core::dsl::Ui& ui, float, float) mutable { fn(ui); };
+        }
         return *this;
     }
+
+    /** @brief 始终留出滚动条空间，让依赖宽度的内容也只组合一次。 */
+    ScrollViewBuilder& reserveScrollbar(bool value = true) { reserveScrollbar_ = value; return *this; }
 
     /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
+        buildCheck_.built();
         MeasureCache* cache = contentHeight_ >= 0 || contentKey_.empty() ? nullptr : &ui_.state<MeasureCache>(id_ + ".measure");
-        const auto measure = [&](float width) {
-            if (contentHeight_ >= 0) {
-                return std::max(height_, contentHeight_);
-            }
-            return cache ? cachedContentHeight(*cache, width, height_) : measureContentHeight(width, height_);
-        };
-        const float initialContentHeight = measure(width_);
-        const bool scrollable = initialContentHeight > height_;
-        const float scrollbarWidth = scrollbarWidth_ >= 0.0f ? scrollbarWidth_ : metrics_.control.scrollbar;
+        const float scrollWidth = scrollbarWidth_ >= 0.0f ? scrollbarWidth_ : metrics_.control.scrollbar;
         const float scrollbarGap = scrollbarGap_ >= 0.0f ? scrollbarGap_ : metrics_.spacing.section;
-        const float scrollWidth = scrollable ? scrollbarWidth : 0.0f;
-        const float scrollGap = scrollable ? scrollbarGap : 0.0f;
-        const float contentWidth = std::max(0.0f, width_ - scrollWidth - scrollGap);
-        const float contentHeight = scrollable ? measure(contentWidth) : initialContentHeight;
-        const float maxOffset = std::max(0.0f, contentHeight - height_);
-        const float currentOffset = std::clamp(offset_, 0.0f, maxOffset);
-        const std::function<void(float)> onChange = onChange_;
+        const float narrow = std::max(0.0f, width_ - scrollWidth - scrollbarGap);
+        bool reserve = reserveScrollbar_ || contentHeight_ > height_;
+        if (!reserve && widthDependent_ && contentHeight_ < 0 && narrow < width_)
+            reserve = cachedHeight(cache, width_, false) > height_;
+        const float contentWidth = reserve ? narrow : width_;
+        const std::function<void(float)> onChange = onChange_.callback();
         const float scrollStep = step_ > 0.0f ? step_ : metrics_.spacing.overlay;
 
         auto root = layoutRoot(ui_.stack(id_))
@@ -122,7 +124,6 @@ public:
             .zIndex(zIndex_)
             .clip()
             .composeOnScrollOffsetChange(composeOnScroll_)
-            .scrollState(id_, currentOffset, maxOffset, scrollStep)
             .onScrollOffsetChanged(onChange);
         if (hasX_) {
             root.x(x_);
@@ -131,7 +132,7 @@ public:
             root.y(y_);
         }
         root.content([&] {
-                ui_.column(id_ + ".content")
+                auto column = ui_.column(id_ + ".content")
                     .width(contentWidth)
                     .height(core::SizeValue::wrapContent())
                     .gap(gap_)
@@ -140,10 +141,17 @@ public:
                         if (content_) {
                             content_(ui_, contentWidth, height_);
                         }
-                    })
-                    .build();
-
-                if (scrollable) {
+                    });
+                float contentHeight = contentHeight_ >= 0 ? contentHeight_ : cachedHeight(cache, contentWidth, true);
+                if (!reserve && !widthDependent_ && contentHeight > height_ && narrow < width_) {
+                    column.width(narrow);
+                    contentHeight = cachedHeight(cache, narrow, true);
+                }
+                column.build();
+                const float maxOffset = std::max(0.0f, contentHeight - height_);
+                const float currentOffset = std::clamp(offset_, 0.0f, maxOffset);
+                root.scrollState(id_, currentOffset, maxOffset, scrollStep);
+                if (maxOffset > 0) {
                     components::scroll(ui_, id_ + ".scroll")
                         .theme(tokens_)
                         .style(scrollStyle_)
@@ -175,8 +183,9 @@ private:
         std::vector<Entry> entries;
     };
 
-    float cachedContentHeight(MeasureCache& cache, float contentWidth, float viewportHeight) const {
-        for (const MeasureCache::Entry& entry : cache.entries) {
+    float cachedHeight(MeasureCache* cache, float contentWidth, bool declared) const {
+        const float viewportHeight = height_;
+        if (cache) for (const MeasureCache::Entry& entry : cache->entries) {
             if (closeEnough(entry.width, contentWidth) &&
                 closeEnough(entry.viewportHeight, viewportHeight) &&
                 closeEnough(entry.gap, gap_) &&
@@ -185,11 +194,12 @@ private:
             }
         }
 
-        const float height = measureContentHeight(contentWidth, viewportHeight);
-        if (cache.entries.size() >= 4) {
-            cache.entries.erase(cache.entries.begin());
+        const float height = declared ? std::max(height_, ui_.measureHeight(id_ + ".content", contentWidth))
+                                      : measureContentHeight(contentWidth, viewportHeight);
+        if (cache) {
+            if (cache->entries.size() >= 4) cache->entries.erase(cache->entries.begin());
+            cache->entries.push_back({contentWidth, viewportHeight, gap_, height, contentKey_});
         }
-        cache.entries.push_back({contentWidth, viewportHeight, gap_, height, contentKey_});
         return height;
     }
 
@@ -223,11 +233,12 @@ private:
 
     core::dsl::Ui& ui_;
     std::string id_;
+    core::dsl::detail::BuildCheck buildCheck_{id_};
     ScrollStyle scrollStyle_;
     theme::ThemeMetricTokens metrics_;
     theme::ThemeColorTokens tokens_ = theme::dark();
     core::Transition transition_ = core::Transition::make(0.12f, core::Ease::OutCubic);
-    std::function<void(float)> onChange_;
+    eui::detail::BoundCallback<float> onChange_;
     std::function<void(core::dsl::Ui&, float, float)> content_;
     std::string contentKey_;
     float width_ = 320.0f;
@@ -235,6 +246,8 @@ private:
     float offset_ = 0.0f;
     float contentHeight_ = -1.0f;
     bool composeOnScroll_ = false;
+    bool widthDependent_ = false;
+    bool reserveScrollbar_ = false;
     float gap_ = 0.0f;
     float step_ = 0.0f;
     float scrollbarWidth_ = -1.0f;

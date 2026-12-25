@@ -123,7 +123,7 @@ struct Cache {
 } // namespace linechart_detail
 
 /** @brief 折线图声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
-class LineChartBuilder : public ComponentLayout<LineChartBuilder> {
+class [[nodiscard]] LineChartBuilder : public ComponentLayout<LineChartBuilder> {
     struct TooltipItem {
         std::string sourceId;
         std::string text;
@@ -169,6 +169,7 @@ public:
 
     /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
+        buildCheck_.built();
         if (realtime_) { buildRealtime(); return; }
         if (values_.empty()) {
             values_ = {0.22f, 0.30f, 0.20f, 0.55f, 0.42f, 0.86f};
@@ -568,6 +569,7 @@ private:
 
     core::dsl::Ui& ui_;
     std::string id_;
+    core::dsl::detail::BuildCheck buildCheck_{id_};
     std::string title_ = "LineChart";
     std::vector<float> values_;
     std::shared_ptr<const std::vector<float>> data_;

@@ -261,6 +261,7 @@ inline bool Runtime::hitTestFocusableElement(
 inline void Runtime::setFocusVisible(bool visible) {
     if (focusVisible_ == visible) return;
     focusVisible_ = visible;
+    focusChangedSinceCompose_ = true;
     ui_.setFocusVisible(visible);
     // 输入方式切换时，即使焦点 ID 不变，也必须重建或移除焦点框。
     composeRequested_ = true;
@@ -276,6 +277,7 @@ inline void Runtime::setFocusedId(const std::string& id) {
     focusedId_ = id;
     imeCursorRectValid_ = false;
     ui_.setFocusedId(focusedId_);
+    focusChangedSinceCompose_ = true;
 
     if (const Element* oldElement = ui_.find(oldId)) {
         if (oldElement->onFocusChanged) {

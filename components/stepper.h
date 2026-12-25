@@ -60,7 +60,7 @@ struct StepperStyle {
 };
 
 /** @brief 数值步进器声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
-class StepperBuilder : public ComponentLayout<StepperBuilder> {
+class [[nodiscard]] StepperBuilder : public ComponentLayout<StepperBuilder> {
 public:
     /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     StepperBuilder(core::dsl::Ui& ui, std::string id)
@@ -73,7 +73,7 @@ public:
     /** @brief 读取 Signal 当前值并绑定变化写回；Signal 必须比控件回调活得更久。 */
     StepperBuilder& bind(eui::Signal<long long>& signal) {
         value(signal.get());
-        onChange([&signal](long long value) { signal.set(value); });
+        onChange_.bind([&signal](long long value) { signal.set(value); });
         return *this;
     }
     /** @brief 设置数值变化的步长。 */
@@ -112,10 +112,11 @@ public:
         return *this;
     }
     /** @brief 绑定控件业务值变化通知；受控用法需在回调中更新页面状态。 */
-    StepperBuilder& onChange(std::function<void(long long)> callback) { onChange_ = std::move(callback); return *this; }
+    StepperBuilder& onChange(std::function<void(long long)> callback) { onChange_.observe(std::move(callback)); return *this; }
 
     /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
+        buildCheck_.built();
         const int base = clampBase(base_);
         const int bitWidth = std::max(0, bitWidth_);
         const long long minValue = resolvedMin(bitWidth);
@@ -134,7 +135,7 @@ public:
         const float valueFontSize = std::min(fontSize, height_ * 0.48f);
         const float controlFontSize = std::max(metrics_.typography.hint, height_ * 0.42f);
         const std::string valueText = formatValue(currentValue, base, effectiveDigits(base, bitWidth));
-        const std::function<void(long long)> onChange = onChange_;
+        const std::function<void(long long)> onChange = onChange_.callback();
 
         layoutRoot(ui_.stack(id_))
             .size(width_, height_)
@@ -358,10 +359,11 @@ private:
 
     core::dsl::Ui& ui_;
     std::string id_;
+    core::dsl::detail::BuildCheck buildCheck_{id_};
     StepperStyle style_;
     theme::ThemeMetricTokens metrics_;
     core::Transition transition_ = core::Transition::make(0.16f, core::Ease::OutCubic);
-    std::function<void(long long)> onChange_;
+    eui::detail::BoundCallback<long long> onChange_;
     std::string prefix_;
     long long value_ = 0;
     long long step_ = 1;

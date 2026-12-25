@@ -68,7 +68,7 @@ struct CardSliderStyle {
 };
 
 /** @brief 卡片滑动视图声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
-class CardSliderBuilder {
+class [[nodiscard]] CardSliderBuilder {
 public:
     /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     CardSliderBuilder(core::dsl::Ui& ui, std::string id)
@@ -105,6 +105,7 @@ public:
 
     /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
+        buildCheck_.built();
         const int count = static_cast<int>(items_.size());
         const float safeWidth = std::max(1.0f, width_);
         const float safeHeight = std::max(1.0f, height_);
@@ -642,6 +643,7 @@ private:
 
     core::dsl::Ui& ui_;
     std::string id_;
+    core::dsl::detail::BuildCheck buildCheck_{id_};
     std::vector<CardSliderItem> items_;
     CardSliderStyle style_;
     theme::ThemeMetricTokens metrics_;

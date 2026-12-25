@@ -315,9 +315,60 @@ components::slider(ui, "volume")
 - `Signal` 没有观察者列表、派生值、批处理或事务语义。
 - 在 compose 中临时创建 `Signal`，下一次 compose 仍会被重新创建。
 - `Signal` 不是线程安全容器。
-- 不要在同一个组件上同时使用 `bind(...)` 和同类 `onChange(...)`，后设置的回调会覆盖前面的绑定。
+- `bind(...)` 和 `onChange(...)` 可以按任意顺序组合。交互发生时先写回 Signal，再通知回调。多次设置同一个绑定或回调时，各自以最后一次为准。`bindOpen`、`bindVisible` 和 `bindSelection` 遵循同一规则。
 
-如果回调还需要校验、日志或联动其它状态，优先写显式受控属性和回调。
+日志和联动可直接使用观察回调。需要在写入之前拒绝某些值时，使用显式受控属性并在回调内校验。
+
+### 重复内容与焦点
+
+普通布局容器共享页面的 ID 空间。重复声明同一个节点会抛出带完整 ID 的 `std::invalid_argument`。重复使用一段 UI 时，按业务键划分作用域。作用域也会限定 `ui.state` 的键，无需添加布局节点。
+
+```cpp
+ui.scope("billing", [&] {
+    components::input(ui, "email").size(240, 32).build();
+});
+ui.scope("shipping", [&] {
+    components::input(ui, "email").size(240, 32).build();
+});
+if (focusBilling) ui.requestFocus("billing.email");
+```
+
+焦点请求在组合结束后生效。容器会选择内部第一个可见、启用、允许 Tab 停留且位于当前焦点范围内的控件。旧的具体节点 ID 仍可用。声明后可用 `ui.isFocused("billing.email")` 查询子树是否有焦点。只在需要切换时请求一次，避免每帧抢回焦点。
+
+自带组件需要调用 `.build()` 才会生成节点。调试构建下，丢弃未构建的链式声明会在标准错误输出中提示组件 ID。原生 DSL 在创建构建器时立即声明节点。
+
+### 输入后只更新一个顶层容器
+
+在输入事件回调中，若变化仅影响一个独立的顶层布局，可以使用 `ui.requestRootUpdate`。主窗口和子窗口都会在输入分发结束后执行，保留顶层容器自身的布局属性。以下函数和状态由页面持有。
+
+```cpp
+eui::Signal<bool> enabled{false};
+
+void drawSettings(eui::Ui& ui, const eui::Screen&) {
+    components::checkbox(ui, "enabled").bind(enabled)
+        .onChange([&ui](bool) { ui.requestRootUpdate("settings", drawSettings); })
+        .build();
+}
+
+void compose(eui::Ui& ui, const eui::Screen& screen) {
+    ui.stack("settings").size(320, 80).content([&] {
+        drawSettings(ui, screen);
+    }).build();
+}
+```
+
+回调不要按引用捕获临时局部变量。相同目标使用最后一次声明，不同目标冲突、目标无效或存在待处理的焦点请求时会回退到完整组合。多个区域都读取同一状态时，应保持默认的整页组合。单独调用 `Signal::set` 仍不会自动追踪依赖。
+
+### 滚动内容只声明一次
+
+```cpp
+components::scrollView(ui, "list").size(320, 200)
+    .content([](eui::Ui& body) {
+        body.rect("details").size(240, 600).build();
+    }).build();
+```
+
+单参数回调每次构建只执行一次，滚动条出现时重新测量已声明的节点。需要按宽度生成不同内容时，用三参数 `(Ui&, float width, float height)` 回调。自动判断滚动条时它可能执行两次，应避免副作用。添加 `.reserveScrollbar()` 可始终预留滚动条空间并只执行一次。已知总高度时使用 `.contentHeight(h)` 可跳过测量。
 
 ## Runtime 状态和高频交互
 
@@ -500,7 +551,7 @@ StateStore 没有线程安全保证，而且页面或 loader 释放后指针会�
 - 框架没有自动追踪 compose 读取了哪些状态。
 - 普通 C++ 变量变化不会自动触发刷新。
 - UI 事件一般会触发 compose，但外部状态变化需要 `app::requestUpdate()`。
-- 目前缺少只重组某个组件子树的公开状态更新模型；业务状态 compose 通常从页面入口重新声明 DSL。
+- 输入回调可显式请求顶层容器的局部更新。任意嵌套子树的自动依赖追踪尚未提供。
 
 ## 改进方案和优先级
 

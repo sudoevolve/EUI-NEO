@@ -50,6 +50,9 @@ public:
     template <typename ComposeFn>
     bool recomposeRoot(const std::string& id, ComposeFn&& children);
 
+    /** @brief 应用输入期间排队的局部重组，返回 false 时调用方应执行完整组合。 */
+    bool applyRootUpdate();
+
     bool update(core::window::Handle window, float deltaSeconds, float pointerScale, float dpiScale, bool inputEnabled = true);
 
     bool isAnimating() const;
@@ -302,6 +305,7 @@ private:
     bool animating_ = false;
     bool composeRequested_ = false;
     bool focusComposePending_ = false;
+    bool focusChangedSinceCompose_ = false;
     bool fullPaintRequested_ = true;
     bool wantsHandCursor_ = false;
     bool fullTreeUpdateRequested_ = true;

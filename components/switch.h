@@ -44,7 +44,7 @@ struct SwitchStyle {
 };
 
 /** @brief 开关声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
-class SwitchBuilder : public ComponentLayout<SwitchBuilder> {
+class [[nodiscard]] SwitchBuilder : public ComponentLayout<SwitchBuilder> {
 public:
     /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     SwitchBuilder(core::dsl::Ui& ui, std::string id)
@@ -57,7 +57,7 @@ public:
     /** @brief 读取 Signal 当前值并绑定变化写回；Signal 必须比控件回调活得更久。 */
     SwitchBuilder& bind(eui::Signal<bool>& signal) {
         checked(signal.get());
-        onChange([&signal](bool value) { signal.set(value); });
+        onChange_.bind([&signal](bool value) { signal.set(value); });
         return *this;
     }
     /** @brief 设置 UTF-8 显示文本；超出布局框时按文本 overflow 策略处理。 */
@@ -86,7 +86,7 @@ public:
         return *this;
     }
     /** @brief 绑定控件业务值变化通知；受控用法需在回调中更新页面状态。 */
-    SwitchBuilder& onChange(std::function<void(bool)> callback) { onChange_ = std::move(callback); return *this; }
+    SwitchBuilder& onChange(std::function<void(bool)> callback) { onChange_.observe(std::move(callback)); return *this; }
     /** @brief 设置面向辅助技术的控件名称，避免仅依赖图标或占位符。 */
     SwitchBuilder& accessibleName(std::string value) { accessibleName_ = std::move(value); return *this; }
     /** @brief 设置禁用状态，阻止该控件的正常用户操作。 */
@@ -94,6 +94,7 @@ public:
 
     /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
+        buildCheck_.built();
         const float fontSize = fontSize_ > 0.0f ? fontSize_ : metrics_.typography.control;
         const float gap = gap_ > 0.0f ? gap_ : metrics_.spacing.control;
         const float trackWidth = trackWidth_ > 0.0f ? trackWidth_ : metrics_.control.switchWidth;
@@ -112,7 +113,7 @@ public:
             ? trackWidth + horizontalInset * 2.0f
             : std::min(width_, labelX + textWidth(label_, fontSize) + horizontalInset * 2.0f);
         const bool nextChecked = !checked_;
-        const std::function<void(bool)> onChange = onChange_;
+        const std::function<void(bool)> onChange = onChange_.callback();
 
         layoutRoot(ui_.stack(id_))
             .disabled(disabled_)
@@ -175,12 +176,13 @@ private:
 
     core::dsl::Ui& ui_;
     std::string id_;
+    core::dsl::detail::BuildCheck buildCheck_{id_};
     std::string accessibleName_;
     bool disabled_ = false;
     SwitchStyle style_;
     theme::ThemeMetricTokens metrics_;
     core::Transition transition_ = core::Transition::make(0.18f, core::Ease::OutCubic);
-    std::function<void(bool)> onChange_;
+    eui::detail::BoundCallback<bool> onChange_;
     std::string label_;
     bool checked_ = false;
     float width_ = 180.0f;

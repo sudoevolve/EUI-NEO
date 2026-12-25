@@ -47,7 +47,7 @@ struct RadioStyle {
 };
 
 /** @brief 单选框声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
-class RadioBuilder : public ComponentLayout<RadioBuilder> {
+class [[nodiscard]] RadioBuilder : public ComponentLayout<RadioBuilder> {
 public:
     /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     RadioBuilder(core::dsl::Ui& ui, std::string id)
@@ -60,7 +60,7 @@ public:
     /** @brief 读取 Signal 当前值并绑定变化写回；Signal 必须比控件回调活得更久。 */
     RadioBuilder& bind(eui::Signal<bool>& signal) {
         selected(signal.get());
-        onChange([&signal](bool value) { signal.set(value); });
+        onChange_.bind([&signal](bool value) { signal.set(value); });
         return *this;
     }
     /** @brief 设置 UTF-8 显示文本；超出布局框时按文本 overflow 策略处理。 */
@@ -91,10 +91,11 @@ public:
         return *this;
     }
     /** @brief 绑定控件业务值变化通知；受控用法需在回调中更新页面状态。 */
-    RadioBuilder& onChange(std::function<void(bool)> callback) { onChange_ = std::move(callback); return *this; }
+    RadioBuilder& onChange(std::function<void(bool)> callback) { onChange_.observe(std::move(callback)); return *this; }
 
     /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
+        buildCheck_.built();
         const float fontSize = fontSize_ > 0.0f ? fontSize_ : metrics_.typography.control;
         const float dotSize = dotSize_ > 0.0f ? dotSize_ : metrics_.control.indicator;
         const float gap = gap_ > 0.0f ? gap_ : metrics_.spacing.control;
@@ -114,7 +115,7 @@ public:
         core::Transition dotTransition = transition_;
         dotTransition.durationSeconds = selected_ ? 0.16f : 0.10f;
         dotTransition.ease = core::Ease::OutCubic;
-        const std::function<void(bool)> onChange = onChange_;
+        const std::function<void(bool)> onChange = onChange_.callback();
 
         layoutRoot(ui_.stack(id_))
             .disabled(disabled_)
@@ -180,10 +181,11 @@ private:
 
     core::dsl::Ui& ui_;
     std::string id_;
+    core::dsl::detail::BuildCheck buildCheck_{id_};
     RadioStyle style_;
     theme::ThemeMetricTokens metrics_;
     core::Transition transition_ = core::Transition::make(0.16f, core::Ease::OutCubic);
-    std::function<void(bool)> onChange_;
+    eui::detail::BoundCallback<bool> onChange_;
     std::string text_;
     std::string accessibleName_;
     std::string group_;

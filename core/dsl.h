@@ -18,15 +18,40 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
+#include <exception>
 #include <functional>
 #include <type_traits>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <unordered_map>
 #include <utility>
 #include <vector>
 
 namespace core::dsl {
+
+namespace detail {
+
+// Chained setters return references, so [[nodiscard]] alone misses a dropped chain.
+class BuildCheck {
+public:
+#ifndef NDEBUG
+    explicit BuildCheck(const std::string& id) : pending_(std::make_shared<std::string>(id)) {}
+    void built() { if (pending_) pending_->clear(); }
+    ~BuildCheck() {
+        if (pending_.use_count() == 1 && !pending_->empty() && !std::uncaught_exceptions())
+            std::fprintf(stderr, "EUI: component '%s' missing .build()\n", pending_->c_str());
+    }
+private:
+    std::shared_ptr<std::string> pending_;
+#else
+    explicit BuildCheck(const std::string&) {}
+    void built() {}
+#endif
+};
+
+} // namespace detail
 
 /** @copydoc core::AnimProperty */
 using AnimProperty = core::AnimProperty;
@@ -1898,6 +1923,7 @@ public:
         hasBackdropBlur_ = false;
         stack_.clear();
         scopeStack_.clear();
+        pendingRoot_ = {};
         index_.clear();
         generatedFocusRingOwner_.clear();
         generatedId_ = 0;
@@ -1930,7 +1956,8 @@ public:
             ring->border = {2.0f, Color{0.25f, 0.6f, 1.0f, 1.0f}};
             ring->radius = focused->radius;
             ring->accessibleHidden = true;
-            index_[ring->id] = ring.get();
+            // A custom focus ring with this id takes precedence.
+            if (!index_.emplace(ring->id, ring.get()).second) return;
             focused->children.push_back(std::move(ring));
             generatedFocusRingOwner_ = focusedId_;
         }
@@ -2054,6 +2081,17 @@ private:
     }
 
 public:
+    /** @brief 测量已声明的子树，不重复执行声明回调或改变最终布局。 */
+    float measureHeight(const std::string& id, float width) {
+        auto* element = find(id);
+        if (!element) return 0;
+        std::vector<std::pair<Element*, Node*>> links;
+        auto node = buildLayoutNode(*element, links);
+        node->measure(width, 0);
+        node->layout(0, 0);
+        return node->frame().height;
+    }
+
     /** @brief 按给定逻辑宽高完成测量与定位，更新元素的 frame。 */
     void layout(const Screen& screen) {
         layout(screen.width, screen.height);
@@ -2091,9 +2129,25 @@ public:
         return hasBackdropBlur_;
     }
 
-    /** @brief 查询指定节点当前是否拥有键盘焦点。 */
+    /** @brief 查询节点或其内部控件当前是否拥有键盘焦点。 */
     bool isFocused(const std::string& id) const {
-        return !focusedId_.empty() && focusedId_ == resolveId(id);
+        if (focusedId_.empty()) return false;
+        if (focusedId_ == resolveId(id)) return true;
+        const Element* root = find(id);
+        return root && containsFocus(*root);
+    }
+
+    /** @brief 为可复用内容限定节点和状态的 id 前缀，不创建额外布局节点。 */
+    template <typename Fn>
+    void scope(const std::string& id, Fn&& compose) {
+        const auto depth = scopeStack_.size();
+        pushScope(id);
+        struct Restore {
+            std::vector<std::string>& stack;
+            std::size_t depth;
+            ~Restore() { stack.resize(depth); }
+        } restore{scopeStack_, depth};
+        std::forward<Fn>(compose)();
     }
 
     /** @brief 取得页面和 loader 作用域内按 id 保存的 T 状态；T 必须可默认构造。 */
@@ -2112,8 +2166,18 @@ public:
     /** @brief 在下次 compose 后请求焦点；目标必须可见、可聚焦且位于活动焦点范围内。 */
     void requestFocus(const std::string& id) { focusRequest_ = resolveId(id); }
 
+    /** @brief 在输入回调中声明本次变化只影响一个顶层容器。输入分发结束后重建它的子节点。 */
+    void requestRootUpdate(const std::string& id, std::function<void(Ui&, const Screen&)> children) {
+        const auto target = resolveId(id);
+        if ((!pendingRoot_.id.empty() && pendingRoot_.id != target) || target.empty())
+            pendingRoot_.conflict = true;
+        pendingRoot_.id = target;
+        pendingRoot_.children = std::move(children);
+    }
+
     /** @brief 销毁当前 Ui 持有的全部实例状态。 */
     void clearState() {
+        pendingRoot_ = {};
         stateStore_.clear();
         releasedStateScopes_.clear();
         focusRequest_.clear();
@@ -2128,6 +2192,13 @@ private:
     friend class BuilderBase<PolygonBuilder>;
     friend class BuilderBase<TextBuilder>;
     friend class BuilderBase<ImageBuilder>;
+
+    bool containsFocus(const Element& element) const {
+        if (element.id == focusedId_) return true;
+        for (const auto& child : element.children)
+            if (containsFocus(*child)) return true;
+        return false;
+    }
 
     void setFocusedId(const std::string& id) {
         focusedId_ = id;
@@ -2148,6 +2219,8 @@ private:
         element->kind = kind;
         element->id = id.empty() ? makeGeneratedId(kind) : resolveId(id);
         Element* raw = element.get();
+        if (!index_.emplace(raw->id, raw).second)
+            throw std::invalid_argument("EUI: duplicate element id '" + raw->id + "'. Use ui.scope() or a unique id.");
 
         if (stack_.empty()) {
             roots_.push_back(std::move(element));
@@ -2155,7 +2228,6 @@ private:
             stack_.back()->children.push_back(std::move(element));
         }
 
-        index_[raw->id] = raw;
         return raw;
     }
 
@@ -2173,12 +2245,6 @@ private:
         const std::string scope = normalizeScopeId(id);
         if (!scope.empty()) {
             scopeStack_.push_back(scope);
-        }
-    }
-
-    void popScope() {
-        if (!scopeStack_.empty()) {
-            scopeStack_.pop_back();
         }
     }
 
@@ -2242,7 +2308,11 @@ private:
         } else if (kind == ElementKind::Svg) {
             prefix = "__svg";
         }
-        return resolveId(std::string(prefix) + "." + std::to_string(generatedId_++));
+        std::string id;
+        do {
+            id = resolveId(std::string(prefix) + "." + std::to_string(generatedId_++));
+        } while (index_.count(id));
+        return id;
     }
 
     static bool layoutFixedStack(Element &element) {
@@ -2465,6 +2535,11 @@ private:
     StateStore stateStore_;
     std::vector<std::string> releasedStateScopes_;
     std::string focusRequest_;
+    struct RootUpdate {
+        std::string id;
+        std::function<void(Ui&, const Screen&)> children;
+        bool conflict = false;
+    } pendingRoot_;
     std::string generatedFocusRingOwner_;
     std::size_t generatedId_ = 0;
 };
@@ -2484,9 +2559,7 @@ LoaderBuilder& LoaderBuilder::content(Fn&& compose) {
         return *this;
     }
 
-    ui_->pushScope(id_);
-    std::forward<Fn>(compose)();
-    ui_->popScope();
+    ui_->scope(id_, std::forward<Fn>(compose));
     return *this;
 }
 
@@ -2494,8 +2567,11 @@ template <typename Derived>
 template <typename Fn>
 Derived& BuilderBase<Derived>::content(Fn&& compose) {
     ui_->push(element_);
+    struct Restore {
+        Ui* ui;
+        ~Restore() { ui->pop(); }
+    } restore{ui_};
     std::forward<Fn>(compose)();
-    ui_->pop();
     return self();
 }
 

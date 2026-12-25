@@ -15,7 +15,7 @@ struct MenuBarMenu {
 };
 
 /** @brief 客户区菜单栏；screen 使用 compose 的逻辑尺寸，默认放在窗口左上角。 */
-class MenuBarBuilder : public ComponentLayout<MenuBarBuilder> {
+class [[nodiscard]] MenuBarBuilder : public ComponentLayout<MenuBarBuilder> {
 public:
     /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     MenuBarBuilder(core::dsl::Ui& ui, std::string id) : ui_(ui), id_(std::move(id)) {}
@@ -39,6 +39,7 @@ public:
     MenuBarBuilder& onSelect(std::function<void(int, const std::vector<int>&)> value) { onSelect_ = std::move(value); return *this; }
     /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
+        buildCheck_.built();
         auto& state = ui_.state<State>(id_ + ".menuState");
         if (state.open >= static_cast<int>(menus_.size())) state.open = -1;
         const float width = std::max(0.0f, screenWidth_ - x_);
@@ -99,6 +100,7 @@ private:
     struct State { int open = -1; };
     core::dsl::Ui& ui_;
     std::string id_;
+    core::dsl::detail::BuildCheck buildCheck_{id_};
     std::vector<MenuBarMenu> menus_;
     theme::ThemeColorTokens tokens_ = theme::dark();
     std::function<void(int, const std::vector<int>&)> onSelect_;

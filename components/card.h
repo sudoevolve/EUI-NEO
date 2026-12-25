@@ -43,7 +43,7 @@ struct CardStyle {
 };
 
 /** @brief 卡片容器声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
-class CardBuilder : public ComponentLayout<CardBuilder> {
+class [[nodiscard]] CardBuilder : public ComponentLayout<CardBuilder> {
 public:
     /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     CardBuilder(core::dsl::Ui& ui, std::string id)
@@ -105,6 +105,7 @@ public:
 
     /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
+        buildCheck_.built();
         const bool fixedWidth = width_.mode == core::SizeMode::Fixed;
         const bool fixedHeight = height_.mode == core::SizeMode::Fixed;
         const float contentWidth = fixedWidth ? std::max(0.0f, width_.value - style_.inset * 2.0f) : 0.0f;
@@ -150,6 +151,7 @@ public:
 private:
     core::dsl::Ui& ui_;
     std::string id_;
+    core::dsl::detail::BuildCheck buildCheck_{id_};
     CardStyle style_;
     std::function<void()> content_;
     core::SizeValue width_ = core::SizeValue::fixed(320.0f);

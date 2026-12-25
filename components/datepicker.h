@@ -59,7 +59,7 @@ struct DatePickerStyle {
 };
 
 /** @brief 日期选择器声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
-class DatePickerBuilder {
+class [[nodiscard]] DatePickerBuilder {
     struct DateDraft;
 
 public:
@@ -72,7 +72,7 @@ public:
     /** @brief 双向绑定弹层开关；Signal 必须在回调期间有效。 */
     DatePickerBuilder& bindOpen(eui::Signal<bool>& signal) {
         open(signal.get());
-        onOpenChange([&signal](bool value) { signal.set(value); });
+        onOpenChange_.bind([&signal](bool value) { signal.set(value); });
         return *this;
     }
     /** @brief 提供屏幕逻辑宽高，用于把浮层约束在窗口内。 */
@@ -101,10 +101,11 @@ public:
     /** @brief 绑定控件业务值变化通知；受控用法需在回调中更新页面状态。 */
     DatePickerBuilder& onChange(std::function<void(int, int, int)> callback) { onChange_ = std::move(callback); return *this; }
     /** @brief 绑定弹层展开或关闭通知；受控用法需同步保存新值。 */
-    DatePickerBuilder& onOpenChange(std::function<void(bool)> callback) { onOpenChange_ = std::move(callback); return *this; }
+    DatePickerBuilder& onOpenChange(std::function<void(bool)> callback) { onOpenChange_.observe(std::move(callback)); return *this; }
 
     /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
+        buildCheck_.built();
         const float panelWidth = std::min(width_, std::max(0.0f, screenWidth_ - metrics_.spacing.overlay));
         const float panelHeight = std::min(height_, std::max(0.0f, screenHeight_ - metrics_.spacing.overlay));
         const float panelX = std::max(metrics_.spacing.panel, (screenWidth_ - panelWidth) * 0.5f);
@@ -112,7 +113,7 @@ public:
         const float visible = open_ ? 1.0f : 0.0f;
         const float panelScale = open_ ? 1.0f : 0.965f;
         const float panelOffsetY = open_ ? 0.0f : 14.0f;
-        const std::function<void(bool)> onOpenChange = onOpenChange_;
+        const std::function<void(bool)> onOpenChange = onOpenChange_.callback();
         DateDraft* draft = &ui_.state<DateDraft>(id_ + ".draft");
         syncDraft(*draft, open_, year_, month_, day_);
 
@@ -305,7 +306,7 @@ private:
         const float monthWidth = std::max(118.0f, (width - pad * 2.0f - gap * 2.0f) * 0.44f);
         const float dayWidth = std::max(68.0f, (width - pad * 2.0f - gap * 2.0f) * 0.22f);
         const float yearWidth = std::max(86.0f, width - pad * 2.0f - gap * 2.0f - monthWidth - dayWidth);
-        const std::function<void(bool)> onOpenChange = onOpenChange_;
+        const std::function<void(bool)> onOpenChange = onOpenChange_.callback();
         const std::function<void(int, int, int)> onChange = onChange_;
         const int committedYear = year_;
         const int committedMonth = month_;
@@ -471,11 +472,12 @@ private:
 
     core::dsl::Ui& ui_;
     std::string id_;
+    core::dsl::detail::BuildCheck buildCheck_{id_};
     DatePickerStyle style_;
     theme::ThemeMetricTokens metrics_;
     core::Transition transition_ = core::Transition::make(0.16f, core::Ease::OutCubic);
     std::function<void(int, int, int)> onChange_;
-    std::function<void(bool)> onOpenChange_;
+    eui::detail::BoundCallback<bool> onOpenChange_;
     int year_ = 2026;
     int month_ = 4;
     int day_ = 28;

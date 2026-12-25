@@ -69,7 +69,7 @@ struct CarouselStyle {
 };
 
 /** @brief 轮播视图声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
-class CarouselBuilder : public ComponentLayout<CarouselBuilder> {
+class [[nodiscard]] CarouselBuilder : public ComponentLayout<CarouselBuilder> {
 public:
     /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     CarouselBuilder(core::dsl::Ui& ui, std::string id)
@@ -84,7 +84,7 @@ public:
     /** @brief 读取 Signal 当前值并绑定变化写回；Signal 必须比控件回调活得更久。 */
     CarouselBuilder& bind(eui::Signal<float>& signal) {
         index(signal.get());
-        onChange([&signal](float value) { signal.set(value); });
+        onChange_.bind([&signal](float value) { signal.set(value); });
         return *this;
     }
     /** @brief 指定轮播卡片宽度相对组件宽度的比例。 */
@@ -109,10 +109,11 @@ public:
         return *this;
     }
     /** @brief 绑定控件业务值变化通知；受控用法需在回调中更新页面状态。 */
-    CarouselBuilder& onChange(std::function<void(float)> callback) { onChange_ = std::move(callback); return *this; }
+    CarouselBuilder& onChange(std::function<void(float)> callback) { onChange_.observe(std::move(callback)); return *this; }
 
     /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
+        buildCheck_.built();
         const int count = static_cast<int>(items_.size());
         const float safeWidth = std::max(1.0f, width_);
         const float safeHeight = std::max(1.0f, height_);
@@ -145,7 +146,7 @@ public:
             activeCenterX = firstCenterX + (lastCenterX - firstCenterX) * lastBlend;
         }
         const float dragStep = std::max(80.0f, sideStep);
-        const std::function<void(float)> onChange = onChange_;
+        const std::function<void(float)> onChange = onChange_.callback();
         const core::Transition cardTransition = state.directMotion ? core::Transition::none() : transition_;
         const auto emitIndex = [&state, count, onChange](float next, bool directMotion) {
             if (count <= 1) {
@@ -436,11 +437,12 @@ private:
 
     core::dsl::Ui& ui_;
     std::string id_;
+    core::dsl::detail::BuildCheck buildCheck_{id_};
     std::vector<CarouselItem> items_;
     CarouselStyle style_;
     theme::ThemeMetricTokens metrics_;
     core::Transition transition_ = core::Transition::make(0.24f, core::Ease::OutCubic);
-    std::function<void(float)> onChange_;
+    eui::detail::BoundCallback<float> onChange_;
     float width_ = 720.0f;
     float height_ = 260.0f;
     float index_ = 0.0f;

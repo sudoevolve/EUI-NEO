@@ -62,7 +62,7 @@ struct BarChartStyle {
 };
 
 /** @brief 柱状图声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
-class BarChartBuilder : public ComponentLayout<BarChartBuilder> {
+class [[nodiscard]] BarChartBuilder : public ComponentLayout<BarChartBuilder> {
     struct TooltipItem {
         std::string sourceId;
         std::string text;
@@ -98,6 +98,7 @@ public:
 
     /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
+        buildCheck_.built();
         if (values_.empty()) {
             values_ = {0.92f, 0.36f, 0.68f, 0.52f};
         }
@@ -222,6 +223,7 @@ private:
 
     core::dsl::Ui& ui_;
     std::string id_;
+    core::dsl::detail::BuildCheck buildCheck_{id_};
     std::string title_ = "BarChart";
     std::vector<float> values_;
     std::vector<std::string> labels_;
