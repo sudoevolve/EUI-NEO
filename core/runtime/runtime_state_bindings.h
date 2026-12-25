@@ -51,17 +51,17 @@ inline float addScrollImpulse(float velocity, float distance) {
 }
 
 struct ScrollMotionStep {
-    float offset = 0.0f;
+    double offset = 0.0;
     float velocity = 0.0f;
     bool active = false;
 };
 
-inline ScrollMotionStep advanceScrollMotion(float offset,
-                                            float maxOffset,
+inline ScrollMotionStep advanceScrollMotion(double offset,
+                                            double maxOffset,
                                             float velocity,
                                             float deltaSeconds) {
-    maxOffset = std::max(0.0f, maxOffset);
-    offset = std::clamp(offset, 0.0f, maxOffset);
+    maxOffset = std::max(0.0, maxOffset);
+    offset = std::clamp(offset, 0.0, maxOffset);
     if (maxOffset <= 0.0f || !scrollMotionActive(velocity)) {
         return {offset, 0.0f, false};
     }
@@ -73,9 +73,9 @@ inline ScrollMotionStep advanceScrollMotion(float offset,
 
     const float friction = scrollInertiaFriction();
     const float decay = std::exp(-friction * dt);
-    const float distance = velocity * (1.0f - decay) / friction;
-    const float unclampedOffset = offset + distance;
-    const float nextOffset = std::clamp(unclampedOffset, 0.0f, maxOffset);
+    const double distance = static_cast<double>(velocity) * (1.0f - decay) / friction;
+    const double unclampedOffset = offset + distance;
+    const double nextOffset = std::clamp(unclampedOffset, 0.0, maxOffset);
     const bool hitBoundary = unclampedOffset < 0.0f || unclampedOffset > maxOffset;
     float nextVelocity = hitBoundary ? 0.0f : velocity * decay;
     if (!scrollMotionActive(nextVelocity)) {
@@ -85,21 +85,25 @@ inline ScrollMotionStep advanceScrollMotion(float offset,
 }
 
 inline void syncOwnedScrollState(const Element& element, runtime::ScrollStateInstance& instance) {
-    instance.maxOffset = std::max(0.0f, element.scrollMaxOffset);
+    instance.maxOffset = std::max(0.0, element.scrollMaxOffset);
     instance.step = std::max(1.0f, element.scrollStep);
     instance.dirtyRect = {element.frame.x, element.frame.y, element.frame.width, element.frame.height};
     instance.hasDirtyRect = true;
-    const float requested = std::clamp(element.scrollOffset, 0.0f, instance.maxOffset);
+    const double requested = std::clamp(element.scrollOffset, 0.0, instance.maxOffset);
+    const bool floatEcho = element.onScrollOffsetChanged && !element.onPreciseScrollOffsetChanged &&
+                           element.scrollOffset == static_cast<float>(instance.offset);
     if (!instance.initialized || element.scrollOffset != instance.configuredOffset) {
         // A new requested offset is a programmatic jump. An onChange echo of
         // the current position must not stop in-progress wheel inertia.
-        if (!instance.initialized || requested != instance.offset) {
+        if (!instance.initialized || (requested != instance.offset && !floatEcho)) {
             instance.offset = requested;
             instance.velocity = 0.0f;
+        } else if (floatEcho) {
+            instance.offset = std::min(instance.offset, instance.maxOffset);
         }
         instance.initialized = true;
     } else {
-        instance.offset = std::clamp(instance.offset, 0.0f, instance.maxOffset);
+        instance.offset = std::clamp(instance.offset, 0.0, instance.maxOffset);
     }
     instance.configuredOffset = element.scrollOffset;
     if (instance.maxOffset <= 0.0f ||
@@ -167,7 +171,7 @@ inline Transform scrollTransformForElement(const Element& element,
     if (!element.scrollContentSourceId.empty()) {
         const auto state = scrollStates.find(element.scrollContentSourceId);
         if (state != scrollStates.end() && state->second.maxOffset > 0.0f) {
-            float offset = state->second.offset;
+            float offset = static_cast<float>(state->second.offset - element.scrollContentOrigin);
             if (std::fabs(offset) <= scrollTransformMinActiveOffset()) {
                 offset = scrollTransformMinActiveOffset();
             }
@@ -177,7 +181,8 @@ inline Transform scrollTransformForElement(const Element& element,
     if (!element.scrollThumbSourceId.empty()) {
         const auto state = scrollStates.find(element.scrollThumbSourceId);
         if (state != scrollStates.end() && state->second.maxOffset > 0.0f) {
-            const float normalized = std::clamp(state->second.offset / state->second.maxOffset, 0.0f, 1.0f);
+            const float normalized = static_cast<float>(std::clamp(
+                state->second.offset / state->second.maxOffset, 0.0, 1.0));
             transform.translate.y += element.scrollThumbTravel * normalized;
         }
     }

@@ -45,11 +45,17 @@ public:
     /** @brief 指定表格或列表每行的逻辑高度。 */
     VirtualListBuilder& rowHeight(float value) { rowHeight_ = std::max(1.0f, value); return *this; }
     /** @brief 设置纵向逻辑滚动偏移；0 表示顶部。 */
-    VirtualListBuilder& offset(float value) { offset_ = std::max(0.0f, value); return *this; }
+    VirtualListBuilder& offset(double value) { offset_ = std::max(0.0, value); return *this; }
     /** @brief 读取 Signal 当前值并绑定变化写回；Signal 必须比控件回调活得更久。 */
     VirtualListBuilder& bind(eui::Signal<float>& signal) {
         offset(signal.get());
         onChange([&signal](float value) { signal.set(value); });
+        return *this;
+    }
+    /** @brief 以双精度 Signal 保存超长列表偏移，保留末尾亚行像素精度。 */
+    VirtualListBuilder& bind(eui::Signal<double>& signal) {
+        offset(signal.get());
+        onPreciseChange([&signal](double value) { signal.set(value); });
         return *this;
     }
     /** @brief 设置数值变化的步长。 */
@@ -87,6 +93,11 @@ public:
         onChange_ = std::move(callback);
         return *this;
     }
+    /** @brief 设置双精度滚动偏移变化通知。 */
+    VirtualListBuilder& onPreciseChange(std::function<void(double)> callback) {
+        onPreciseChange_ = std::move(callback);
+        return *this;
+    }
     /** @brief 创建横向布局构建器；id 在页面作用域内唯一且稳定。 */
     VirtualListBuilder& row(RowCompose compose) {
         row_ = std::move(compose);
@@ -99,9 +110,10 @@ public:
         const float viewportHeight = std::max(0.0f, height_);
         const float rowHeight = std::max(1.0f, rowHeight_);
         const double totalHeightValue = static_cast<double>(itemCount_) * static_cast<double>(rowHeight);
-        const float totalHeight = static_cast<float>(totalHeightValue);
-        const float maxOffset = std::max(0.0f, totalHeight - viewportHeight);
-        const float currentOffset = std::clamp(offset_, 0.0f, maxOffset);
+        const float scrollbarContentHeight = static_cast<float>(totalHeightValue);
+        const double maxOffset = std::max(0.0, totalHeightValue - static_cast<double>(viewportHeight));
+        const double currentOffset = std::clamp(offset_, 0.0, maxOffset);
+        const double scrollOrigin = std::floor(currentOffset / static_cast<double>(rowHeight)) * rowHeight;
         const bool scrollable = maxOffset > 0.0f;
         const float scrollbarWidth = scrollbarWidth_ >= 0.0f ? scrollbarWidth_ : metrics_.control.scrollbar;
         const float scrollbarGap = scrollbarGap_ >= 0.0f ? scrollbarGap_ : metrics_.spacing.section;
@@ -110,6 +122,7 @@ public:
         const float scrollInset = std::min(scrollbarInset_, viewportHeight * 0.5f);
         const float contentWidth = std::max(0.0f, viewportWidth - scrollWidth - scrollGap);
         const std::function<void(float)> onChange = onChange_;
+        const std::function<void(double)> onPreciseChange = onPreciseChange_;
         const float scrollStep = step_ > 0.0f ? step_ : metrics_.spacing.overlay;
 
         const float overscanPixels = viewportHeight * overscanViewports_;
@@ -131,7 +144,7 @@ public:
                   itemCount_)
             : 0;
         const std::int64_t itemCount = itemCount_;
-        const auto firstIndexForOffset = [rowHeight, overscanPixels, itemCount](float offset) {
+        const auto firstIndexForOffset = [rowHeight, overscanPixels, itemCount](double offset) {
             const double totalHeight = static_cast<double>(itemCount) * static_cast<double>(rowHeight);
             const double firstPixel = std::max(0.0, static_cast<double>(offset) - static_cast<double>(overscanPixels));
             if (itemCount <= 0 || totalHeight <= 0.0) {
@@ -147,17 +160,18 @@ public:
             .zIndex(zIndex_)
             .clip()
             .composeOnScrollOffsetChange(composeOnScroll_)
-            .scrollState(id_, currentOffset, maxOffset, scrollStep)
-            .onScrollOffsetChanged([onChange, firstIndex, firstIndexForOffset](float value) {
-                if (onChange) {
-                    onChange(value);
-                }
-                // Runtime can move the content window every frame. Recompose
-                // only when the visible slot range changes.
-                if (firstIndexForOffset(value) != firstIndex) {
-                    core::platform::requestUiUpdate();
-                }
-            });
+            .scrollState(id_, currentOffset, maxOffset, scrollStep);
+        const auto notify = [onChange, onPreciseChange, firstIndex, firstIndexForOffset](double value) {
+            if (onPreciseChange) onPreciseChange(value);
+            if (onChange) onChange(static_cast<float>(value));
+            // The runtime translates the window until the visible slots change.
+            if (firstIndexForOffset(value) != firstIndex) core::platform::requestUiUpdate();
+        };
+        if (onChange && !onPreciseChange) {
+            root.onScrollOffsetChanged(notify);
+        } else {
+            root.onPreciseScrollOffsetChanged(notify);
+        }
         if (hasX_) {
             root.x(x_);
         }
@@ -167,7 +181,7 @@ public:
         root.content([&] {
                 ui_.stack(id_ + ".window")
                     .size(contentWidth, viewportHeight)
-                    .scrollContentFrom(id_)
+                    .scrollContentFrom(id_, scrollOrigin)
                     .dirtyKey(id_ + ".virtual")
                     .content([&] {
                         if (!row_) {
@@ -178,7 +192,7 @@ public:
                             const std::string rowId = id_ + ".slot." + std::to_string(slot);
                             const double absoluteY = static_cast<double>(index) * static_cast<double>(rowHeight);
                             ui_.stack(rowId)
-                                .y(static_cast<float>(absoluteY))
+                                .y(static_cast<float>(absoluteY - scrollOrigin))
                                 .size(contentWidth, rowHeight)
                                 .content([&] {
                                     row_(ui_, rowId, index, contentWidth, rowHeight);
@@ -198,8 +212,8 @@ public:
                         .y(scrollInset)
                         .size(scrollWidth, std::max(0.0f, viewportHeight - 2.0f * scrollInset))
                         .viewport(viewportHeight)
-                        .content(totalHeight)
-                        .offset(currentOffset)
+                        .content(scrollbarContentHeight)
+                        .offset(static_cast<float>(currentOffset))
                         .step(scrollStep)
                         .zIndex(zIndex_ + 1)
                         .transition(transition_)
@@ -217,12 +231,13 @@ private:
     theme::ThemeColorTokens tokens_ = theme::dark();
     core::Transition transition_ = core::Transition::make(0.12f, core::Ease::OutCubic);
     std::function<void(float)> onChange_;
+    std::function<void(double)> onPreciseChange_;
     RowCompose row_;
     std::int64_t itemCount_ = 0;
     float width_ = 320.0f;
     float height_ = 220.0f;
     float rowHeight_ = 36.0f;
-    float offset_ = 0.0f;
+    double offset_ = 0.0;
     float step_ = 0.0f;
     float overscanViewports_ = 1.0f;
     float scrollbarWidth_ = -1.0f;

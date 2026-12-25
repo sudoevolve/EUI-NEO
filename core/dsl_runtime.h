@@ -45,6 +45,11 @@ public:
     template <typename ComposeFn>
     void compose(const std::string& pageId, float logicalWidth, float logicalHeight, ComposeFn&& composeFn);
 
+    // Rebuild only the children of an independent top-level container.
+    // The callback runs synchronously. Other roots retain their callbacks.
+    template <typename ComposeFn>
+    bool recomposeRoot(const std::string& id, ComposeFn&& children);
+
     bool update(core::window::Handle window, float deltaSeconds, float pointerScale, float dpiScale, bool inputEnabled = true);
 
     bool isAnimating() const;
@@ -70,7 +75,10 @@ private:
     template <typename Fn>
     static void forEachElement(const Element& element, Fn&& fn);
 
-    std::vector<runtime::ElementSnapshot> collectElementStructure() const;
+    std::vector<runtime::ElementSnapshot> collectElementStructure(const Element* root = nullptr) const;
+    std::vector<const Element*> changedRoots_;
+    void finishComposition(const Screen& screen, Element* changed,
+                           const std::vector<runtime::ElementSnapshot>& previous);
 
     void applyCursor(core::window::Handle window);
 
@@ -270,7 +278,7 @@ private:
 
     void addSliderDirtyRect(const runtime::SliderStateInstance& instance);
 
-    void setScrollOffset(const std::string& stateId, float offset);
+    void setScrollOffset(const std::string& stateId, double offset);
 
     void applyRuntimeScroll(const Element& element, float delta);
 

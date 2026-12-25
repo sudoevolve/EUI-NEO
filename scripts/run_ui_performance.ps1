@@ -6,7 +6,8 @@ param(
     [int]$Frames = 120,
     [string]$Only = '',
     [switch]$Resume,
-    [switch]$IncludeDiagnostics
+    [switch]$IncludeDiagnostics,
+    [switch]$OptimizationCheck
 )
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
@@ -32,11 +33,23 @@ $cases = @(
     @{scene='virtual';count=10000000;width=1920;height=1080}
 )
 if($IncludeDiagnostics){$cases+=@(@{scene='empty';count=1;pace=120},@{scene='hover_instant';count=10000})}
+if($OptimizationCheck) {
+    $cases = @(
+        @{scene='input';count=1000}, @{scene='input_local';count=1000},
+        @{scene='mixed';count=5000;uncached=$true}, @{scene='text';count=5000;uncached=$true},
+        @{scene='virtual_jump';count=10000000}
+    )
+    foreach($build in $BuildDirs) {
+        $probe = Join-Path $root "$build/runtime_optimization_probe.exe"
+        & $probe
+        if($LASTEXITCODE -ne 0){throw "Rendering probe failed in $build"}
+    }
+}
 if($Only) { $cases = @($cases | Where-Object { $_.scene -match $Only }) }
 $meta = [ordered]@{
     schema=1; timestamp=(Get-Date -Format o); commit=(& git -C $root rev-parse HEAD); repeats=$Repeats;seconds=$Seconds;minimum_frames=$Frames
     cpu=@(Get-CimInstance Win32_Processor | Select-Object Name,NumberOfCores,NumberOfLogicalProcessors)
-    gpu=@(Get-CimInstance Win32_VideoController | Select-Object Name,DriverVersion)
+    gpu=@(Get-CimInstance Win32_VideoController | Select-Object Name,DriverVersion,CurrentRefreshRate)
     os=(Get-CimInstance Win32_OperatingSystem | Select-Object Caption,Version,TotalVisibleMemorySize)
     power_scheme=(& powercfg /getactivescheme | Out-String).Trim()
 }
@@ -63,13 +76,28 @@ for($repeat=1;$repeat -le $Repeats;$repeat++) {
             if(!$p.WaitForExit(240000)) {$p.Kill();throw "Timed out: $file"}
             if($p.ExitCode -ne 0){throw "Benchmark failed ($($p.ExitCode)): $file"}
             $result=Get-Content -LiteralPath $temporary -Raw | ConvertFrom-Json
-            if($result.schema -notin @(2,3)){throw "Unexpected benchmark schema: $file"}
+            if($result.schema -notin @(2,3,4)){throw "Unexpected benchmark schema: $file"}
             if($case.scene -eq 'text_dynamic' -and $result.schema -lt 3){throw "Dynamic text requires schema 3: $file"}
             if($case.scene -eq 'text_dynamic' -and $result.backend -eq 'opengl' -and !$result.dynamic_pixels_changed){throw "Dynamic glyph pixels did not change: $file"}
             if($result.frames -lt $Frames -or $result.elapsed_ms -lt $Seconds*1000){throw "Insufficient samples: $file"}
             if($case.uncached -and $case.scene -eq 'rects' -and $result.rect_draws_per_frame -lt $case.count*.99){throw "Raw rectangle case hit a cache: $file"}
             if($case.scene -match '^(click|virtual|list|markdown)$' -and $result.callbacks -eq 0){throw "Input did not reach its target: $file"}
-            if($case.scene -eq 'input' -and $result.input_bytes -le 9){throw "Text input did not reach its target: $file"}
+            if($case.scene -in @('input','input_local') -and $result.input_bytes -le 9){throw "Text input did not reach its target: $file"}
+            if($OptimizationCheck) {
+                if($result.schema -ne 4){throw "Optimization checks require schema 4"}
+                if($case.scene -eq 'mixed' -and ($result.mixed_rects_per_frame -lt 4900 -or $result.text_batches_per_frame -gt 100)){
+                    throw "Lost ordered mixed batches in $file"
+                }
+                if($case.scene -in @('mixed','text')) {
+                    $expected = ($result.text_vertices_per_frame / 6 + $result.mixed_rects_per_frame) * 80
+                    if($result.text_vertices_per_frame -lt 30000 -or [math]::Abs($result.text_batch_upload_bytes_per_frame - $expected) -gt 1){
+                        throw "Unexpected glyph upload in $file"
+                    }
+                }
+                if($result.backend -eq 'vulkan' -and $result.vulkan_fence_wait_ms.n -ne $result.painted_frames){
+                    throw "Missing Vulkan frame timing in $file"
+                }
+            }
             if($case.scene -eq 'input' -and $result.painted_frames -eq 0){throw "Text input was not painted: $file"}
             if($case.scene -notin @('idle','empty') -and $result.painted_frames -eq 0){throw "Active scene was not painted: $file"}
             if($case.scene -eq 'drag' -and [math]::Abs($result.slider_value-.5) -lt .00001){throw "Slider did not move: $file"}

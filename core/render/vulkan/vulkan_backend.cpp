@@ -13,6 +13,7 @@
 #endif
 
 #include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <cstring>
 #include <limits>
@@ -21,6 +22,7 @@
 namespace core::render::vulkan {
 
 namespace {
+
 
 bool hasExtension(const std::vector<VkExtensionProperties>& extensions, const char* name) {
     return std::any_of(extensions.begin(), extensions.end(), [&](const VkExtensionProperties& extension) {
@@ -85,6 +87,11 @@ bool platformSupportsIncrementalPresent() {
 #else
     return true;
 #endif
+}
+
+double elapsedMilliseconds(std::chrono::steady_clock::time_point start,
+                           std::chrono::steady_clock::time_point finish) {
+    return std::chrono::duration<double, std::milli>(finish - start).count();
 }
 
 } // namespace
@@ -301,13 +308,36 @@ void VulkanRenderBackend::beginFrame(const RenderSurface& surface) {
         return;
     }
 
-    vkWaitForFences(device_, 1, &inFlight_, VK_TRUE, UINT64_MAX);
+    const auto fenceWaitStart = std::chrono::steady_clock::now();
+    const VkResult fenceWaitResult = vkWaitForFences(device_, 1, &inFlight_, VK_TRUE, UINT64_MAX);
+    frameFenceWaitMs_ = elapsedMilliseconds(fenceWaitStart, std::chrono::steady_clock::now());
+    if (fenceWaitResult != VK_SUCCESS) {
+        return;
+    }
+#if defined(EUI_ENABLE_VULKAN_TIMESTAMPS)
+    timestampResultAvailable_ = false;
+    if (timestampFrameActive_ && timestampQueryPool_ != VK_NULL_HANDLE) {
+        std::uint64_t timestamps[2]{};
+        const VkResult queryResult = vkGetQueryPoolResults(device_, timestampQueryPool_, 0, 2,
+            sizeof(timestamps), timestamps, sizeof(std::uint64_t), VK_QUERY_RESULT_64_BIT);
+        if (queryResult == VK_SUCCESS) {
+            const std::uint32_t validBits = std::min<std::uint32_t>(timestampValidBits_, 64);
+            const std::uint64_t validMask = validBits >= 64 ? UINT64_MAX : ((std::uint64_t{1} << validBits) - 1);
+            const std::uint64_t ticks = (timestamps[1] - timestamps[0]) & validMask;
+            timestampRenderMs_ = static_cast<double>(ticks) * timestampPeriod_ / 1.0e6;
+            timestampResultAvailable_ = true;
+        }
+    }
+    timestampFrameActive_ = false;
+#endif
     releasePendingTextureDeletes();
     releasePendingUploads();
     releasePendingShaderToyPipelines();
     releasePendingShaderToys();
 
+    const auto acquireStart = std::chrono::steady_clock::now();
     const VkResult acquire = vkAcquireNextImageKHR(device_, swapchain_, UINT64_MAX, imageAvailable_, VK_NULL_HANDLE, &currentImage_);
+    frameAcquireMs_ = elapsedMilliseconds(acquireStart, std::chrono::steady_clock::now());
     if (acquire == VK_ERROR_OUT_OF_DATE_KHR) {
         recreateSwapchain(surface);
         return;
@@ -322,6 +352,21 @@ void VulkanRenderBackend::beginFrame(const RenderSurface& surface) {
     if (vkBeginCommandBuffer(commandBuffers_[currentImage_], &beginInfo) != VK_SUCCESS) {
         return;
     }
+#if defined(EUI_ENABLE_VULKAN_TIMESTAMPS)
+    if (timestampValidBits_ > 0) {
+        VkQueryPoolCreateInfo queryInfo{};
+        queryInfo.sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO;
+        queryInfo.queryType = VK_QUERY_TYPE_TIMESTAMP;
+        queryInfo.queryCount = 2;
+        if (timestampQueryPool_ != VK_NULL_HANDLE ||
+            vkCreateQueryPool(device_, &queryInfo, nullptr, &timestampQueryPool_) == VK_SUCCESS) {
+            vkCmdResetQueryPool(commandBuffers_[currentImage_], timestampQueryPool_, 0, 2);
+            vkCmdWriteTimestamp(commandBuffers_[currentImage_], VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
+                                timestampQueryPool_, 0);
+            timestampFrameActive_ = true;
+        }
+    }
+#endif
     frameActive_ = true;
     frameRecorded_ = false;
     // Reuse is enabled only after this frame's damage analysis proves safety.
@@ -338,7 +383,10 @@ void VulkanRenderBackend::beginFrame(const RenderSurface& surface) {
     roundedRectBatchWindowWidth_ = 0;
     roundedRectBatchWindowHeight_ = 0;
     polygonEdges_.used = 0;
-    textVertices_.used = 0;
+    for (MappedBuffer& page : textVertexBuffers_) {
+        page.used = 0;
+    }
+    activeTextVertexBuffer_ = 0;
     imageVertices_.used = 0;
 }
 
@@ -353,6 +401,12 @@ void VulkanRenderBackend::present() {
     }
     endActiveRenderPass();
     transitionSwapchainImage(VK_IMAGE_LAYOUT_PRESENT_SRC_KHR);
+#if defined(EUI_ENABLE_VULKAN_TIMESTAMPS)
+    if (timestampFrameActive_ && timestampQueryPool_ != VK_NULL_HANDLE) {
+        vkCmdWriteTimestamp(commandBuffers_[currentImage_], VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
+                            timestampQueryPool_, 1);
+    }
+#endif
     vkEndCommandBuffer(commandBuffers_[currentImage_]);
 
     const VkPipelineStageFlags waitStage =
@@ -367,7 +421,17 @@ void VulkanRenderBackend::present() {
     submitInfo.signalSemaphoreCount = 1;
     submitInfo.pSignalSemaphores = &renderFinishedSemaphores_[currentImage_];
     vkResetFences(device_, 1, &inFlight_);
-    if (vkQueueSubmit(graphicsQueue_, 1, &submitInfo, inFlight_) != VK_SUCCESS) {
+    const auto submitStart = std::chrono::steady_clock::now();
+    const VkResult submitResult = vkQueueSubmit(graphicsQueue_, 1, &submitInfo, inFlight_);
+    stats.backendSubmitMs = elapsedMilliseconds(submitStart, std::chrono::steady_clock::now());
+    if (submitResult != VK_SUCCESS) {
+#if defined(EUI_ENABLE_VULKAN_TIMESTAMPS)
+        if (timestampQueryPool_ != VK_NULL_HANDLE) {
+            vkDestroyQueryPool(device_, timestampQueryPool_, nullptr);
+            timestampQueryPool_ = VK_NULL_HANDLE;
+        }
+        timestampFrameActive_ = false;
+#endif
         vkDestroyFence(device_, inFlight_, nullptr);
         VkFenceCreateInfo fenceInfo{};
         fenceInfo.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
@@ -421,7 +485,15 @@ void VulkanRenderBackend::present() {
         stats.backendPresentPixels += static_cast<std::uint64_t>(swapchainExtent_.width) *
                                       static_cast<std::uint64_t>(swapchainExtent_.height);
     }
+    const auto presentStart = std::chrono::steady_clock::now();
     const VkResult presentResult = vkQueuePresentKHR(presentQueue_, &presentInfo);
+    stats.backendPresentWaitMs = elapsedMilliseconds(presentStart, std::chrono::steady_clock::now());
+    stats.backendFenceWaitMs = frameFenceWaitMs_;
+    stats.backendAcquireMs = frameAcquireMs_;
+#if defined(EUI_ENABLE_VULKAN_TIMESTAMPS)
+    stats.backendGpuTimingAvailable = timestampResultAvailable_;
+    stats.backendGpuRenderMs = timestampRenderMs_;
+#endif
     ++stats.backendPresents;
     presentDirtyRects_.clear();
     if (presentResult == VK_ERROR_OUT_OF_DATE_KHR || presentResult == VK_SUBOPTIMAL_KHR) {
@@ -465,6 +537,11 @@ void VulkanRenderBackend::clear(const core::Color& color) {
 }
 
 void VulkanRenderBackend::setScissor(bool enabled, const core::Rect& rect, int) {
+    if (enabled == scissorEnabled_ && (!enabled ||
+        (rect.x == scissorRect_.x && rect.y == scissorRect_.y &&
+         rect.width == scissorRect_.width && rect.height == scissorRect_.height))) {
+        return;
+    }
     flushRoundedRectBatch();
     scissorEnabled_ = enabled;
     scissorRect_ = rect;
@@ -559,6 +636,12 @@ bool VulkanRenderBackend::pickDevice() {
                 physicalDevice_ = device;
                 graphicsFamily_ = i;
                 presentFamily_ = i;
+#if defined(EUI_ENABLE_VULKAN_TIMESTAMPS)
+                timestampValidBits_ = queues[i].timestampValidBits;
+                VkPhysicalDeviceProperties properties{};
+                vkGetPhysicalDeviceProperties(device, &properties);
+                timestampPeriod_ = properties.limits.timestampPeriod;
+#endif
                 return true;
             }
         }
@@ -1046,6 +1129,12 @@ void VulkanRenderBackend::destroy() {
     releasePendingUploads();
     destroyUploadBuffer();
     if (device_ != VK_NULL_HANDLE) {
+#if defined(EUI_ENABLE_VULKAN_TIMESTAMPS)
+        if (timestampQueryPool_ != VK_NULL_HANDLE) {
+            vkDestroyQueryPool(device_, timestampQueryPool_, nullptr);
+            timestampQueryPool_ = VK_NULL_HANDLE;
+        }
+#endif
         vkDestroyDevice(device_, nullptr);
         device_ = VK_NULL_HANDLE;
     }

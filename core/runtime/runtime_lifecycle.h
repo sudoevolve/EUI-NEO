@@ -14,14 +14,44 @@ inline bool Runtime::initialize(core::window::Handle window) {
 template <typename ComposeFn>
 inline void Runtime::compose(const std::string& pageId, float logicalWidth, float logicalHeight, ComposeFn&& composeFn) {
     focusComposePending_ = false;
-    const std::vector<runtime::ElementSnapshot> previousStructure = std::move(elementStructure_);
+    changedRoots_.clear();
+    const auto previousStructure = std::move(elementStructure_);
     const Screen screen{logicalWidth, logicalHeight};
     ui_.begin(pageId);
     ui_.setFocusedId(focusedId_);
     ui_.setFocusVisible(focusVisible_);
     composeFn(ui_, screen);
+    finishComposition(screen, nullptr, previousStructure);
+}
+
+template <typename ComposeFn>
+inline bool Runtime::recomposeRoot(const std::string& id, ComposeFn&& children) {
+    Element* root = ui_.find(id);
+    const auto& roots = ui_.orderedRoots();
+    if (!root || std::find(roots.begin(), roots.end(), root) == roots.end() ||
+        !ui_.stack_.empty() || (root->kind != ElementKind::Stack && root->kind != ElementKind::Row &&
+        root->kind != ElementKind::Column && root->kind != ElementKind::Flow)) return false;
+    const auto previous = collectElementStructure(root);
+    forEachElement(*root, [&](const Element& e) {
+        if (&e != root) ui_.index_.erase(e.id);
+    });
+    root->orderedChildren.clear();
+    root->children.clear();
+    ui_.push(root);
+    children(ui_, Screen{logicalWidth_, logicalHeight_});
+    ui_.pop();
+    finishComposition({logicalWidth_, logicalHeight_}, root, previous);
+    return true;
+}
+
+inline void Runtime::finishComposition(const Screen& screen, Element* changed,
+                                       const std::vector<runtime::ElementSnapshot>& previousStructure) {
+    const float logicalWidth = screen.width, logicalHeight = screen.height;
+    // end() can replace the focus ring in a different root.
+    bool global = !changed || !ui_.generatedFocusRingOwner_.empty() || focusVisible_ || focusComposePending_ ||
+                  logicalWidth_ != logicalWidth || logicalHeight_ != logicalHeight;
     ui_.end();
-    ui_.layout(screen);
+    ui_.layoutRoots(logicalWidth, logicalHeight, global ? nullptr : changed);
     const auto composedFocus = focusedId_;
     synchronizeFocusScope();
     if (!ui_.focusRequest_.empty()) {
@@ -33,10 +63,12 @@ inline void Runtime::compose(const std::string& pageId, float logicalWidth, floa
     if (focusedId_ != composedFocus) {
         // 焦点依赖的内容在本次 compose 中仍看到旧焦点；保留下一轮组合请求，直到实际执行。
         focusComposePending_ = true;
+        global = true;
         ui_.end();
         ui_.layout(screen);
     }
-    elementStructure_ = collectElementStructure();
+    const bool structureChanged = changed && collectElementStructure(changed) != previousStructure;
+    if (!changed || global || structureChanged) elementStructure_ = collectElementStructure();
     syncScrollStateBindings();
     for (const std::string& scope : ui_.consumeReleasedStateScopes()) {
         const std::string childPrefix = scope + ".";
@@ -49,7 +81,7 @@ inline void Runtime::compose(const std::string& pageId, float logicalWidth, floa
         setFocusedId({});
     }
 
-    if (elementStructure_ != previousStructure) {
+    if (changed ? (structureChanged || global) : elementStructure_ != previousStructure) {
         paintRequested_ = true;
         fullPaintRequested_ = true;
         pruneInstancesRequested_ = true;
@@ -59,7 +91,12 @@ inline void Runtime::compose(const std::string& pageId, float logicalWidth, floa
         paintRequested_ = true;
         fullPaintRequested_ = true;
     }
-    fullTreeUpdateRequested_ = true;
+    fullTreeUpdateRequested_ |= global || structureChanged;
+    if (changed) {
+        hoverTargetCacheValid_ = false;
+        changedRoots_.push_back(changed);
+        paintRequested_ = true;
+    }
     logicalWidth_ = logicalWidth;
     logicalHeight_ = logicalHeight;
 }
@@ -180,6 +217,7 @@ inline bool Runtime::update(core::window::Handle window, float deltaSeconds, flo
         pruneInstancesRequested_ = false;
     }
     fullTreeUpdateRequested_ = false;
+    changedRoots_.clear();
     previousFrameAnimating_ = animating_;
 
     const bool result = paintRequested_;

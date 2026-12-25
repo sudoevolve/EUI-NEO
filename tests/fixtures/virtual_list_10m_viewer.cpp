@@ -13,7 +13,7 @@ constexpr std::int64_t kRowCount = 10000000;
 constexpr float kRowHeight = 32.0f;
 
 struct ViewerState {
-    eui::Signal<float> scroll{0.0f};
+    eui::Signal<double> scroll{0.0};
 };
 
 ViewerState& state() {
@@ -138,7 +138,7 @@ void compose(eui::Ui& ui, const eui::Screen& screen) {
     const float listW = std::max(520.0f, screen.width - margin * 2.0f);
     const float listH = std::max(260.0f, screen.height - listY - 34.0f);
     const float listX = (screen.width - listW) * 0.5f;
-    const std::int64_t firstApprox = static_cast<std::int64_t>(std::max(0.0f, viewer.scroll.get()) / kRowHeight);
+    const std::int64_t firstApprox = static_cast<std::int64_t>(std::max(0.0, viewer.scroll.get()) / kRowHeight);
 
     ui.stack("root")
         .size(screen.width, screen.height)

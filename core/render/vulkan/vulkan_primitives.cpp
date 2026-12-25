@@ -156,6 +156,18 @@ void VulkanRenderBackend::drawRoundedRect(const RoundedRectDrawCommand& command,
     if (!frameActive_ || windowWidth <= 0 || windowHeight <= 0 || !roundedRectHasVisibleContent(command)) {
         return;
     }
+    if (textBatchCount_ && textBatchWindowWidth_ == windowWidth && textBatchWindowHeight_ == windowHeight) {
+        auto& page = textVertexBuffers_[textBatchBuffer_];
+        TextQuad quad;
+        if (page.used + sizeof(quad) <= page.capacity && quad.solidRect(command)) {
+            static_cast<TextQuad*>(page.mapped)[page.used / sizeof(quad)] = quad;
+            page.used += sizeof(quad);
+            ++textBatchCount_;
+            ++currentRenderFrameStats().mixedRectInstances;
+            currentRenderFrameStats().textBatchUploadBytes += sizeof(quad);
+            return;
+        }
+    }
     flushTextBatch();
     const bool needsBackdrop = !command.shadowPass && command.backdropBlur > 0.001f;
     if (!frameRecorded_) {

@@ -268,9 +268,9 @@ inline void Runtime::forEachElement(const Element& element, Fn&& fn) {
     }
 }
 
-inline std::vector<runtime::ElementSnapshot> Runtime::collectElementStructure() const {
+inline std::vector<runtime::ElementSnapshot> Runtime::collectElementStructure(const Element* root) const {
     std::vector<runtime::ElementSnapshot> result;
-    forEachElement([&](const Element& element) {
+    const auto collect = [&](const Element& element) {
         result.push_back({
             element.id,
             element.kind,
@@ -279,7 +279,9 @@ inline std::vector<runtime::ElementSnapshot> Runtime::collectElementStructure() 
             element.children.size(),
             element.stackingContext
         });
-    });
+    };
+    if (root) forEachElement(*root, collect);
+    else forEachElement(collect);
     return result;
 }
 
@@ -426,7 +428,7 @@ inline void Runtime::syncScrollStateElement(const Element& element) {
         return;
     }
 
-    const float previousOffset = instance.offset;
+    const double previousOffset = instance.offset;
     syncOwnedScrollState(element, instance);
     if (previousOffset != instance.offset) {
         addScrollDirtyRect(instance);
@@ -447,10 +449,13 @@ inline void Runtime::syncSliderStateElement(const Element& element) {
 }
 
 inline void Runtime::syncScrollStateBindings() {
-    forEachElement([&](const Element& element) {
+    const auto visit = [&](const auto& self, const Element& element) -> void {
+        if (!element.subtreeHasBindings) return;
         syncScrollStateElement(element);
         syncSliderStateElement(element);
-    });
+        for (const auto* child : element.orderedChildren) self(self, *child);
+    };
+    for (const auto* root : ui_.orderedRoots()) visit(visit, *root);
 }
 
 inline float Runtime::scrollStepFor(const Element& element) const {
@@ -473,15 +478,15 @@ inline void Runtime::addSliderDirtyRect(const runtime::SliderStateInstance& inst
     }
 }
 
-inline void Runtime::setScrollOffset(const std::string& stateId, float offset) {
+inline void Runtime::setScrollOffset(const std::string& stateId, double offset) {
     auto state = instances_.scrollStates.find(stateId);
     if (state == instances_.scrollStates.end()) {
         return;
     }
 
     runtime::ScrollStateInstance& instance = state->second;
-    const float next = std::clamp(offset, 0.0f, instance.maxOffset);
-    if (closeEnough(next, instance.offset)) {
+    const double next = std::clamp(offset, 0.0, instance.maxOffset);
+    if (next == instance.offset) {
         return;
     }
 
@@ -489,7 +494,10 @@ inline void Runtime::setScrollOffset(const std::string& stateId, float offset) {
     addScrollDirtyRect(instance);
     if (const Element* owner = ui_.find(stateId)) {
         if (owner->onScrollOffsetChanged && !owner->disabled) {
-            owner->onScrollOffsetChanged(instance.offset);
+            owner->onScrollOffsetChanged(static_cast<float>(instance.offset));
+        }
+        if (owner->onPreciseScrollOffsetChanged && !owner->disabled) {
+            owner->onPreciseScrollOffsetChanged(instance.offset);
         }
         if (owner->composeOnScrollOffsetChange && !owner->disabled) {
             composeRequested_ = true;
@@ -529,7 +537,7 @@ inline void Runtime::updateScrollMotion(float deltaSeconds) {
             instance.velocity,
             deltaSeconds);
         instance.velocity = motion.velocity;
-        if (!closeEnough(motion.offset, instance.offset)) {
+        if (motion.offset != instance.offset) {
             setScrollOffset(entry.first, motion.offset);
         }
         animating_ = animating_ || motion.active;
@@ -557,9 +565,9 @@ inline void Runtime::updateRuntimeScrollDrag(const Element& element, double drag
         return;
     }
     state->second.velocity = 0.0f;
-    const float logicalDeltaY = static_cast<float>(dragDeltaY) / std::max(0.001f, dpiScale);
-    const float next = state->second.dragStartOffset +
-                       logicalDeltaY * (state->second.maxOffset / element.scrollDragTravel);
+    const double logicalDeltaY = dragDeltaY / std::max(0.001f, dpiScale);
+    const double next = state->second.dragStartOffset +
+                        logicalDeltaY * (state->second.maxOffset / element.scrollDragTravel);
     setScrollOffset(element.scrollDragSourceId, next);
 }
 
@@ -626,7 +634,8 @@ inline void Runtime::updateElementTree(
     const RenderTransform identity;
     const std::vector<const Element*>& roots = ui_.orderedRoots();
     for (const Element* root : roots) {
-        updateElementTree(*root, event, deltaSeconds, dpiScale, hoverTargetId, identity, false, false);
+        const bool changed = std::find(changedRoots_.begin(), changedRoots_.end(), root) != changedRoots_.end();
+        updateElementTree(*root, event, deltaSeconds, dpiScale, hoverTargetId, identity, changed, false);
     }
 }
 

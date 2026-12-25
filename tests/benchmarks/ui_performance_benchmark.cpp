@@ -109,13 +109,13 @@ static std::size_t nodeCount(const core::dsl::Element& e) {
     std::size_t n=1; for(const auto& c:e.children) n+=nodeCount(*c); return n;
 }
 struct Scene {
-    std::string name; int count; float width,height,offset=0; int frame=0,callbacks=0,rows=0;
+    std::string name; int count; float width,height; double offset=0; int frame=0,callbacks=0,rows=0;
     eui::Signal<float> slider{.5f}; eui::Signal<std::string> input{std::string("benchmark")};
     std::string markdown; core::dsl::Ui* current=nullptr; bool uncached=false;
     Scene(std::string n,int c,float w,float h,bool bypass):name(std::move(n)),count(c),width(w),height(h),uncached(bypass) {
         if(name=="markdown") for(int i=0;i<count;++i)
             markdown+="# Section "+std::to_string(i)+"\n\nEnglish and 中文文本 **bold** `code` wrapped paragraph with repeated words and numbers 0123456789.\n\n- list item\n- another entry\n\n";
-        if(name=="virtual_jump") offset=float(double(count)*32*.9);
+        if(name=="virtual_jump") offset=double(count)*32*.9;
     }
     void label(core::dsl::Ui& ui,const std::string& id,float x,float y,float w,const std::string& s,bool alt=false) {
         const std::string key = !uncached ? "" : name=="text_dynamic" ? "benchmark.dynamic."+std::to_string(frame) : "benchmark.dynamic";
@@ -127,6 +127,10 @@ struct Scene {
         b.build();
     }
     void compose(core::dsl::Runtime& rt) {
+        const auto editor = [&](auto& ui, const auto&) {
+            components::input(ui,"input").position(20,20).size(width-40,40).bind(input).transition(0).build();
+        };
+        if(name=="input_local" && current && rt.recomposeRoot("editor",editor)) return;
         rows=0;
         rt.compose("benchmark",width,height,[&](auto& ui,const auto&) {
             current=&ui;
@@ -135,7 +139,7 @@ struct Scene {
                     // Context/observer baseline with no UI primitives.
                 } else if(name=="virtual" || name=="virtual_jump") {
                     components::virtualList(ui,"list").size(width,height).itemCount(count).rowHeight(32).offset(offset)
-                        .overscanViewports(1).transition(0).onChange([this](float v){offset=v;++callbacks;})
+                        .overscanViewports(1).transition(0).onPreciseChange([this](double v){offset=v;++callbacks;})
                         .row([&](auto& u,const auto& id,std::int64_t i,float w,float h){
                             ++rows; rect(u,id+".bg",0,0,w,h-2);
                             label(u,id+".label",8,4,w-16,"Row "+std::to_string(i)+" / 中文列表");
@@ -170,12 +174,15 @@ struct Scene {
                     if(name=="input") components::input(ui,"input").position(20,20).size(width-40,40).bind(input).transition(0).build();
                 }
             }).build();
+            if(name=="input_local") ui.stack("editor").size(width,height).clip().content([&]{
+                editor(ui,core::dsl::Screen{width,height});
+            }).build();
         });
     }
     bool forceCompose() const { return name=="recompose"||name=="text_dynamic"||name=="virtual_jump"; }
     bool fullPaint() const { return name=="rects"||name.rfind("text",0)==0||name=="mixed"||name=="grouped"||name=="polygon"; }
     void inject(core::window::Handle window) {
-        if(name=="virtual_jump") offset=float(double(count)*32*(.1+.8*((frame%101)/100.)));
+        if(name=="virtual_jump") offset=double(count)*32*(.1+.8*((frame%101)/100.));
         else if(name=="virtual"||name=="list"||name=="markdown") {
             core::queuePointerMotion(window,width*.5,height*.5,{},{});
             core::queueScrollInput(window,0,(frame%400<200)?-1:1);
@@ -192,7 +199,7 @@ struct Scene {
             core::PointerButtons buttons; buttons.set(core::PointerButton::Left,true);
             core::queuePointerMotion(window,30+(frame%120)*(width-60)/120,40,buttons,{});
             if(frame%120==119) core::queuePointerButton(window,width-30,40,core::PointerButton::Left,core::PointerAction::Release,{});
-        } else if(name=="input") {
+        } else if(name=="input"||name=="input_local") {
             if(frame==0) {
                 core::queuePointerButton(window,60,40,core::PointerButton::Left,core::PointerAction::Press,{});
                 core::queuePointerButton(window,60,40,core::PointerButton::Left,core::PointerAction::Release,{});
@@ -211,19 +218,19 @@ int main(int argc,char** argv) {
         else if(a=="--width") width=std::stoi(value()); else if(a=="--height") height=std::stoi(value()); else if(a=="--pace") pace=std::stoi(value());
         else if(a=="--hidden") visible=false; else if(a=="--uncached") uncached=true; else {std::cerr<<"unknown argument "<<a;return 2;}
     }
-    const std::vector<std::string> scenes={"empty","rects","recompose","idle","hover","hover_instant","click","polygon","text","text_color","text_dynamic","mixed","grouped","virtual","virtual_jump","list","markdown","drag","input"};
+    const std::vector<std::string> scenes={"empty","rects","recompose","idle","hover","hover_instant","click","polygon","text","text_color","text_dynamic","mixed","grouped","virtual","virtual_jump","list","markdown","drag","input","input_local"};
     if(count<1||width<64||height<64||minFrames<1||warmup<0||seconds<0||pace<0||std::find(scenes.begin(),scenes.end(),name)==scenes.end()) return 2;
     core::render::initializeRenderBackendLoader();
 #if defined(EUI_WINDOW_BACKEND_SDL2)
     SDL_SetMainReady(); if(SDL_Init(SDL_INIT_VIDEO)!=0) return 3;
 #else
-    if(!glfwInit()) return 3;
+    if(!glfwInit()) {std::cerr<<"window library initialization failed\n";return 3;}
 #endif
     core::window::WindowCreateRequest request; request.width=width;request.height=height;request.title="EUI performance benchmark";
     request.visible=visible;request.highDpi=false;request.renderApi=core::render::windowRenderApi();
     auto window=core::window::createWindow(request);
-    if(!window) return 3;
-    auto backend=core::render::createRenderBackend(window); if(!backend||!backend->initialize()) return 3;
+    if(!window) {std::cerr<<"window creation failed\n";return 3;}
+    auto backend=core::render::createRenderBackend(window); if(!backend||!backend->initialize()) {std::cerr<<"render backend initialization failed\n";return 3;}
     backend->makeCurrent();
 #if defined(EUI_RENDER_BACKEND_OPENGL)
 #if defined(EUI_WINDOW_BACKEND_SDL2)
@@ -256,9 +263,10 @@ int main(int argc,char** argv) {
     Scene scene(name,count,float(width),float(height),uncached);
     auto cold=Clock::now();scene.compose(runtime);double coldCompose=ms(cold,Clock::now());
     std::vector<double> compose,update,render,present,work,gpuMs,pacing,totalFrame;
+    std::vector<double> vkFenceWait,vkAcquire,vkSubmit,vkQueuePresent;
     std::vector<std::vector<double>> raw; // rows: compose,update,render,present,total (without pacing)
     std::uint64_t dynamicPrevious=0,dynamicLast=0; int dynamicChecks=0;
-    double rectDraws=0,textDraws=0,textBatches=0,vertices=0,dirtyPixels=0,fullPaints=0,painted=0,composed=0,polygons=0,layerHits=0,layerRebuilds=0;
+    double rectDraws=0,textDraws=0,textBatches=0,vertices=0,mixedRects=0,textUploadBytes=0,dirtyPixels=0,fullPaints=0,painted=0,composed=0,polygons=0,layerHits=0,layerRebuilds=0;
 #if defined(EUI_RENDER_BACKEND_OPENGL)
     constexpr int queryCount=16; GLuint queries[queryCount]{};bool pending[queryCount]{};
     bool gpuTimers=glGenQueries&&glGetQueryObjectui64v; if(gpuTimers) glGenQueries(queryCount,queries);
@@ -307,6 +315,12 @@ int main(int argc,char** argv) {
             t4=Clock::now();backend->present();t5=Clock::now();
             if(measured){const auto& s=core::render::currentRenderFrameStats();
                 rectDraws+=s.rectDraws;textDraws+=s.textDraws;textBatches+=s.textBatchFlushes;vertices+=s.textBatchVertices;
+                mixedRects+=s.mixedRectInstances;textUploadBytes+=static_cast<double>(s.textBatchUploadBytes);
+#if defined(EUI_RENDER_BACKEND_VULKAN)
+                vkFenceWait.push_back(s.backendFenceWaitMs);vkAcquire.push_back(s.backendAcquireMs);
+                vkSubmit.push_back(s.backendSubmitMs);vkQueuePresent.push_back(s.backendPresentWaitMs);
+                if(s.backendGpuTimingAvailable)gpuMs.push_back(s.backendGpuRenderMs);
+#endif
                 dirtyPixels+=s.dirtyPixels;fullPaints+=s.fullPaint;polygons+=s.polygonDraws;
                 layerHits+=s.retainedLayerHits;layerRebuilds+=s.retainedLayerRebuilds;++painted;}
         }
@@ -342,7 +356,7 @@ int main(int argc,char** argv) {
 #endif
     const double elapsed=ms(start,Clock::now()),cpu=cpuSeconds()-cpuStart;memorySample(true);
     std::size_t nodes=0;for(const auto& root:scene.current->roots())nodes+=nodeCount(*root);
-    out<<std::fixed<<std::setprecision(6)<<"{\"schema\":3,\"scene\":\""<<name<<"\",\"count\":"<<count<<",\"backend\":\""<<api<<"\",\"window\":\""<<windowApi
+    out<<std::fixed<<std::setprecision(6)<<"{\"schema\":4,\"scene\":\""<<name<<"\",\"count\":"<<count<<",\"backend\":\""<<api<<"\",\"window\":\""<<windowApi
        <<"\",\"renderer\":\""<<escaped(renderer)<<"\",\"width\":"<<width<<",\"height\":"<<height<<",\"visible\":"<<(visible?"true":"false")
        <<",\"uncached\":"<<(uncached?"true":"false")<<",\"pace_hz\":"<<pace<<",\"warmup_frames\":"<<warmup<<",\"frames\":"<<frames<<",\"elapsed_ms\":"<<elapsed<<",\"cpu_seconds\":"<<cpu
        <<",\"cpu_one_core_percent\":"<<cpu/(elapsed/1000)*100<<",\"logical_processors\":"<<std::max(1u,std::thread::hardware_concurrency())
@@ -351,12 +365,15 @@ int main(int argc,char** argv) {
        <<",\"callbacks\":"<<scene.callbacks<<",\"offset\":"<<scene.offset<<",\"slider_value\":"<<scene.slider.get()<<",\"input_bytes\":"<<scene.input.get().size()
        <<",\"painted_frames\":"<<painted<<",\"composed_frames\":"<<composed<<",\"rect_draws_per_frame\":"<<rectDraws/frames
        <<",\"polygon_draws_per_frame\":"<<polygons/frames<<",\"text_draws_per_frame\":"<<textDraws/frames<<",\"text_batches_per_frame\":"<<textBatches/frames
-       <<",\"text_vertices_per_frame\":"<<vertices/frames<<",\"dirty_pixels_per_frame\":"<<dirtyPixels/frames<<",\"full_paints\":"<<fullPaints
+       <<",\"mixed_rects_per_frame\":"<<mixedRects/frames
+       <<",\"text_vertices_per_frame\":"<<vertices/frames<<",\"text_batch_upload_bytes_per_frame\":"<<textUploadBytes/frames
+       <<",\"dirty_pixels_per_frame\":"<<dirtyPixels/frames<<",\"full_paints\":"<<fullPaints
        <<",\"layer_hits_per_frame\":"<<layerHits/frames<<",\"layer_rebuilds_per_frame\":"<<layerRebuilds/frames;
     out<<",\"simulation_step_ms\":"<<1000./120<<",\"dynamic_pixel_checks\":"<<dynamicChecks<<",\"dynamic_pixels_changed\":";
     if(dynamicChecks>=2)out<<(dynamicPrevious!=dynamicLast?"true":"false");else out<<"null";
     auto field=[&](const char* key,const auto& values){out<<",\""<<key<<"\":";summary(out,values);};
     field("compose_ms",compose);field("update_ms",update);field("render_submit_ms",render);field("present_ms",present);field("work_ms",work);
+    field("vulkan_fence_wait_ms",vkFenceWait);field("vulkan_acquire_ms",vkAcquire);field("vulkan_submit_ms",vkSubmit);field("vulkan_queue_present_ms",vkQueuePresent);
     field("frame_with_pacing_ms",totalFrame);field("gpu_render_ms",gpuMs);field("gpu_engine_max_percent",telemetry.gpu);
     field("working_set_bytes",telemetry.working);field("private_bytes",telemetry.privateBytes);field("gpu_dedicated_bytes",telemetry.dedicated);field("gpu_shared_bytes",telemetry.shared);
     auto matrix=[&](const char* key,const auto& data){out<<",\""<<key<<"\":[";for(std::size_t i=0;i<data.size();++i){if(i)out<<',';out<<'[';for(std::size_t j=0;j<data[i].size();++j){if(j)out<<',';out<<data[i][j];}out<<']';}out<<']';};

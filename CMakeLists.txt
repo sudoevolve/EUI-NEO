@@ -299,6 +299,9 @@ target_compile_definitions(eui_neo INTERFACE
 eui_apply_compile_options(eui_neo)
 
 if(EUI_RESOLVED_RENDER_BACKEND STREQUAL "vulkan")
+    if(EUI_BUILD_BENCHMARKS)
+        target_compile_definitions(eui_neo PRIVATE EUI_ENABLE_VULKAN_TIMESTAMPS=1)
+    endif()
     add_executable(eui_shadertoy_wrap
         scripts/shadertoy_wrap.cpp
         core/render/shadertoy.cpp
@@ -725,7 +728,7 @@ if(EUI_BUILD_TEST_FIXTURES)
         if(probe_name STREQUAL "linux_touch_probe" OR probe_name STREQUAL "windows_touch_probe")
             set_tests_properties(${probe_name} PROPERTIES SKIP_RETURN_CODE 77)
         endif()
-        if(probe_name STREQUAL "markdown_viewport_probe" OR probe_name STREQUAL "runtime_optimization_probe")
+        if(probe_name STREQUAL "markdown_viewport_probe")
             set_tests_properties(${probe_name} PROPERTIES SKIP_RETURN_CODE 77)
         endif()
         if(probe_name STREQUAL "gpu_image_probe")

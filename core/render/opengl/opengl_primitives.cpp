@@ -777,6 +777,14 @@ void OpenGLRenderBackend::drawRoundedRect(const RoundedRectDrawCommand& command,
         return;
     }
 
+    TextQuad quad;
+    if (!textQuads_.empty() && textQuads_.size() < textPageQuads &&
+        textBatchWindowWidth_ == windowWidth && textBatchWindowHeight_ == windowHeight &&
+        quad.solidRect(command)) {
+        textQuads_.push_back(quad);
+        ++currentRenderFrameStats().mixedRectInstances;
+        return;
+    }
     flushTextBatch();
 
     if (command.backdropBlur <= 0.001f && command.vertices.size() == 6) {

@@ -10,7 +10,7 @@ namespace core::render::vulkan {
 
 namespace {
 
-constexpr std::size_t kTextVertexFloatCapacity = 9u * (262144u / 5u);
+constexpr std::size_t kTextVertexByteCapacity = textPageQuads * sizeof(TextQuad);
 
 struct TextPushConstants {
     float windowSize[4] = {};
@@ -34,7 +34,8 @@ void VulkanRenderBackend::flushTextBatch() {
     textBatchWindowHeight_ = 0;
 
     if (!frameActive_ || !renderPassActive_ || textPipeline_ == VK_NULL_HANDLE ||
-        textVertices_.buffer == VK_NULL_HANDLE || !textDescriptorSet_ ||
+        textBatchBuffer_ >= textVertexBuffers_.size() ||
+        textVertexBuffers_[textBatchBuffer_].buffer == VK_NULL_HANDLE || !textDescriptorSet_ ||
         !applyDrawViewportAndScissor(windowWidth, windowHeight)) {
         return;
     }
@@ -42,9 +43,8 @@ void VulkanRenderBackend::flushTextBatch() {
     TextPushConstants constants{};
     constants.windowSize[0] = static_cast<float>(windowWidth);
     constants.windowSize[1] = static_cast<float>(windowHeight);
-    writeColor(constants.color, textBatchColor_);
 
-    const VkDeviceSize offset = static_cast<VkDeviceSize>(batchStart * sizeof(float));
+    const VkDeviceSize offset = static_cast<VkDeviceSize>(batchStart);
     VkCommandBuffer commandBuffer = currentCommandBuffer();
     vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, textPipeline_);
     vkCmdBindDescriptorSets(commandBuffer,
@@ -55,17 +55,16 @@ void VulkanRenderBackend::flushTextBatch() {
                             &textDescriptorSet_,
                             0,
                             nullptr);
-    vkCmdBindVertexBuffers(commandBuffer, 0, 1, &textVertices_.buffer, &offset);
+    vkCmdBindVertexBuffers(commandBuffer, 0, 1, &textVertexBuffers_[textBatchBuffer_].buffer, &offset);
     vkCmdPushConstants(commandBuffer,
                        textPipelineLayout_,
                        VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
                        0,
                        sizeof(constants),
                        &constants);
-    vkCmdDraw(commandBuffer, static_cast<std::uint32_t>(batchCount / 9), 1, 0, 0);
+    vkCmdDraw(commandBuffer, 6, static_cast<std::uint32_t>(batchCount), 0, 0);
     auto& stats = core::render::currentRenderFrameStats();
     ++stats.textBatchFlushes;
-    stats.textBatchVertices += static_cast<std::uint64_t>(batchCount / 9);
     invalidateBackdropCapture();
 }
 
@@ -75,7 +74,7 @@ void VulkanRenderBackend::drawText(const TextDrawCommand& command, int windowWid
         return;
     }
 
-    if (roundedRectBatchCount_ > 0) {
+    if (roundedRectBatchCount_ > 0 && textBatchCount_ == 0) {
         flushRoundedRectBatch();
     }
     if (!ensureTextPipeline()) {
@@ -116,43 +115,30 @@ void VulkanRenderBackend::drawText(const TextDrawCommand& command, int windowWid
     if (!renderPassActive_ || !ensureTextDescriptor()) {
         return;
     }
-    const auto outputFloatCount = command.vertexFloatCount / 5 * 9;
-    if (!ensureTextVertexBuffer(outputFloatCount)) {
-        if (textBatchCount_ == 0) {
-            return;
+    const std::size_t total = command.vertexFloatCount / 5;
+    if (!applyDrawViewportAndScissor(windowWidth, windowHeight)) return;
+    for (std::size_t i = 0; i + 3 <= total;) {
+        if (!ensureTextVertexBuffer(sizeof(TextQuad))) return;
+        if (textBatchCount_ && textBatchBuffer_ != activeTextVertexBuffer_) flushTextBatch();
+        auto& page = textVertexBuffers_[activeTextVertexBuffer_];
+        if (!textBatchCount_) {
+            textBatchBuffer_ = activeTextVertexBuffer_;
+            textBatchStart_ = page.used;
+            textBatchWindowWidth_ = windowWidth;
+            textBatchWindowHeight_ = windowHeight;
+            textBatchGrayGeneration_ = command.grayAtlas.generation;
+            textBatchColorGeneration_ = command.colorAtlas.generation;
         }
-        flushTextBatch();
-        if (!renderPassActive_ || !ensureTextVertexBuffer(outputFloatCount)) {
-            return;
+        auto* output = static_cast<TextQuad*>(page.mapped) + page.used / sizeof(TextQuad);
+        while (i + 3 <= total && page.used + sizeof(TextQuad) <= page.capacity) {
+            const auto count = output++->glyph(command.vertices + i * 5, total - i, command.color);
+            currentRenderFrameStats().textBatchVertices += count;
+            currentRenderFrameStats().textBatchUploadBytes += sizeof(TextQuad);
+            page.used += sizeof(TextQuad);
+            ++textBatchCount_;
+            i += count;
         }
     }
-
-    if (textBatchCount_ == 0) {
-        textBatchStart_ = textVertices_.used;
-        textBatchWindowWidth_ = windowWidth;
-        textBatchWindowHeight_ = windowHeight;
-        textBatchGrayGeneration_ = command.grayAtlas.generation;
-        textBatchColorGeneration_ = command.colorAtlas.generation;
-        textBatchColor_ = command.color;
-    }
-    const std::size_t floatOffset = textVertices_.used;
-    auto* mappedTextVertices = static_cast<float*>(textVertices_.mapped);
-    float *output = mappedTextVertices + floatOffset;
-    for (std::size_t i = 0; i < command.vertexFloatCount; i += 5) {
-        std::memcpy(output, command.vertices + i, 5 * sizeof(float));
-        output[5] = command.color.r;
-        output[6] = command.color.g;
-        output[7] = command.color.b;
-        output[8] = command.color.a;
-        output += 9;
-    }
-    textVertices_.used += outputFloatCount;
-
-    if (!applyDrawViewportAndScissor(windowWidth, windowHeight)) {
-        return;
-    }
-
-    textBatchCount_ += outputFloatCount;
 }
 
 bool VulkanRenderBackend::ensureTextPipeline() {
@@ -205,26 +191,15 @@ bool VulkanRenderBackend::ensureTextPipeline() {
 
     VkVertexInputBindingDescription binding{};
     binding.binding = 0;
-    binding.stride = sizeof(float) * 9;
-    binding.inputRate = VK_VERTEX_INPUT_RATE_VERTEX;
+    binding.stride = sizeof(TextQuad);
+    binding.inputRate = VK_VERTEX_INPUT_RATE_INSTANCE;
 
-    std::array<VkVertexInputAttributeDescription, 4> attributes{};
-    attributes[0].binding = 0;
-    attributes[0].location = 0;
-    attributes[0].format = VK_FORMAT_R32G32_SFLOAT;
-    attributes[0].offset = 0;
-    attributes[1].binding = 0;
-    attributes[1].location = 1;
-    attributes[1].format = VK_FORMAT_R32G32_SFLOAT;
-    attributes[1].offset = sizeof(float) * 2;
-    attributes[2].binding = 0;
-    attributes[2].location = 2;
-    attributes[2].format = VK_FORMAT_R32_SFLOAT;
-    attributes[2].offset = sizeof(float) * 4;
-    attributes[3].binding = 0;
-    attributes[3].location = 3;
-    attributes[3].format = VK_FORMAT_R32G32B32A32_SFLOAT;
-    attributes[3].offset = sizeof(float) * 5;
+    std::array<VkVertexInputAttributeDescription, 6> attributes{};
+    for (std::uint32_t i = 0; i < 4; ++i) {
+        attributes[i] = {i, 0, VK_FORMAT_R32G32B32A32_SFLOAT, i * 16};
+    }
+    attributes[4] = {4, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(TextQuad, shape)};
+    attributes[5] = {5, 0, VK_FORMAT_R8G8B8A8_UNORM, offsetof(TextQuad, color)};
 
     VkPipelineVertexInputStateCreateInfo vertexInput{};
     vertexInput.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
@@ -512,23 +487,31 @@ bool VulkanRenderBackend::ensureTextDescriptor() {
     return true;
 }
 
-bool VulkanRenderBackend::ensureTextVertexBuffer(std::size_t floatCount) {
-    if (floatCount == 0 || floatCount > kTextVertexFloatCapacity) {
+bool VulkanRenderBackend::ensureTextVertexBuffer(std::size_t byteCount) {
+    if (byteCount == 0 || byteCount > kTextVertexByteCapacity || device_ == VK_NULL_HANDLE) {
         return false;
     }
-    if (textVertices_.buffer == VK_NULL_HANDLE) {
-        const VkDeviceSize size = static_cast<VkDeviceSize>(kTextVertexFloatCapacity * sizeof(float));
+    while (activeTextVertexBuffer_ < textVertexBuffers_.size() &&
+           textVertexBuffers_[activeTextVertexBuffer_].used + byteCount > textVertexBuffers_[activeTextVertexBuffer_].capacity) {
+        if (textBatchCount_ > 0 && textBatchBuffer_ == activeTextVertexBuffer_) {
+            flushTextBatch();
+        }
+        ++activeTextVertexBuffer_;
+    }
+    if (activeTextVertexBuffer_ == textVertexBuffers_.size()) {
+        MappedBuffer page{};
+        const VkDeviceSize size = static_cast<VkDeviceSize>(kTextVertexByteCapacity);
         VkBufferCreateInfo bufferInfo{};
         bufferInfo.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
         bufferInfo.size = size;
         bufferInfo.usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT;
         bufferInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
-        if (vkCreateBuffer(device_, &bufferInfo, nullptr, &textVertices_.buffer) != VK_SUCCESS) {
+        if (vkCreateBuffer(device_, &bufferInfo, nullptr, &page.buffer) != VK_SUCCESS) {
             return false;
         }
 
         VkMemoryRequirements memoryRequirements{};
-        vkGetBufferMemoryRequirements(device_, textVertices_.buffer, &memoryRequirements);
+        vkGetBufferMemoryRequirements(device_, page.buffer, &memoryRequirements);
 
         VkMemoryAllocateInfo allocInfo{};
         allocInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
@@ -536,15 +519,19 @@ bool VulkanRenderBackend::ensureTextVertexBuffer(std::size_t floatCount) {
         allocInfo.memoryTypeIndex = findMemoryType(memoryRequirements.memoryTypeBits,
                                                    VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
         if (allocInfo.memoryTypeIndex == std::numeric_limits<std::uint32_t>::max() ||
-            vkAllocateMemory(device_, &allocInfo, nullptr, &textVertices_.memory) != VK_SUCCESS ||
-            vkBindBufferMemory(device_, textVertices_.buffer, textVertices_.memory, 0) != VK_SUCCESS ||
-            vkMapMemory(device_, textVertices_.memory, 0, size, 0, &textVertices_.mapped) != VK_SUCCESS) {
-            destroyTextResources();
+            vkAllocateMemory(device_, &allocInfo, nullptr, &page.memory) != VK_SUCCESS ||
+            vkBindBufferMemory(device_, page.buffer, page.memory, 0) != VK_SUCCESS ||
+            vkMapMemory(device_, page.memory, 0, size, 0, &page.mapped) != VK_SUCCESS) {
+            if (page.mapped != nullptr) vkUnmapMemory(device_, page.memory);
+            if (page.buffer != VK_NULL_HANDLE) vkDestroyBuffer(device_, page.buffer, nullptr);
+            if (page.memory != VK_NULL_HANDLE) vkFreeMemory(device_, page.memory, nullptr);
             return false;
         }
-        textVertices_.capacity = kTextVertexFloatCapacity;
+        page.capacity = kTextVertexByteCapacity;
+        textVertexBuffers_.push_back(page);
     }
-    return textVertices_.mapped != nullptr && textVertices_.used + floatCount <= textVertices_.capacity;
+    const MappedBuffer& page = textVertexBuffers_[activeTextVertexBuffer_];
+    return page.mapped != nullptr && page.used + byteCount <= page.capacity;
 }
 
 void VulkanRenderBackend::destroyTextPipeline() {
@@ -570,30 +557,31 @@ void VulkanRenderBackend::destroyTextPipeline() {
 
 void VulkanRenderBackend::destroyTextResources() {
     if (device_ == VK_NULL_HANDLE) {
-        textVertices_.buffer = VK_NULL_HANDLE;
-        textVertices_.memory = VK_NULL_HANDLE;
-        textVertices_.mapped = nullptr;
-        textVertices_.capacity = 0;
-        textVertices_.used = 0;
+        textVertexBuffers_.clear();
+        activeTextVertexBuffer_ = 0;
+        textBatchBuffer_ = 0;
         textGrayAtlas_ = {};
         textColorAtlas_ = {};
         textDescriptorDirty_ = true;
         return;
     }
-    if (textVertices_.memory != VK_NULL_HANDLE && textVertices_.mapped != nullptr) {
-        vkUnmapMemory(device_, textVertices_.memory);
-        textVertices_.mapped = nullptr;
+    for (MappedBuffer& page : textVertexBuffers_) {
+        if (page.memory != VK_NULL_HANDLE && page.mapped != nullptr) {
+            vkUnmapMemory(device_, page.memory);
+            page.mapped = nullptr;
+        }
+        if (page.buffer != VK_NULL_HANDLE) {
+            vkDestroyBuffer(device_, page.buffer, nullptr);
+            page.buffer = VK_NULL_HANDLE;
+        }
+        if (page.memory != VK_NULL_HANDLE) {
+            vkFreeMemory(device_, page.memory, nullptr);
+            page.memory = VK_NULL_HANDLE;
+        }
     }
-    if (textVertices_.buffer != VK_NULL_HANDLE) {
-        vkDestroyBuffer(device_, textVertices_.buffer, nullptr);
-        textVertices_.buffer = VK_NULL_HANDLE;
-    }
-    if (textVertices_.memory != VK_NULL_HANDLE) {
-        vkFreeMemory(device_, textVertices_.memory, nullptr);
-        textVertices_.memory = VK_NULL_HANDLE;
-    }
-    textVertices_.capacity = 0;
-    textVertices_.used = 0;
+    textVertexBuffers_.clear();
+    activeTextVertexBuffer_ = 0;
+    textBatchBuffer_ = 0;
     destroyTextureResource(textGrayAtlas_);
     destroyTextureResource(textColorAtlas_);
     textDescriptorDirty_ = true;

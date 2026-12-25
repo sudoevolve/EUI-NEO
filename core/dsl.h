@@ -341,6 +341,8 @@ struct Element {
     std::function<void(const FileDropEvent&, const Rect&)> onFileDrop;
     /** @brief 绑定 Runtime 滚动偏移变化通知。 */
     std::function<void(float)> onScrollOffsetChanged;
+    /** @brief 绑定双精度 Runtime 滚动偏移变化通知。 */
+    std::function<void(double)> onPreciseScrollOffsetChanged;
     /** @brief 绑定拖动回调；捕获按钮与增量由事件携带。 */
     std::function<void(const DragEvent&)> onDrag;
     /** @brief 绑定定时触发回调；间隔使用秒。 */
@@ -359,6 +361,8 @@ struct Element {
     std::string scrollStateId;
     /** @brief 驱动内容平移的滚动状态 id。 */
     std::string scrollContentSourceId;
+    /** @brief 虚拟内容全局坐标原点；先与大偏移相减再转为绘制坐标。 */
+    double scrollContentOrigin = 0.0;
     /** @brief 接收拖动输入的滚动状态 id。 */
     std::string scrollDragSourceId;
     /** @brief 驱动滚动条滑块位置的状态 id。 */
@@ -390,9 +394,9 @@ struct Element {
     /** @brief 是否由指针驱动平移。 */
     Vec2 pointerRuntimeTranslate = {0.0f, 0.0f};
     /** @brief 当前纵向逻辑滚动偏移。 */
-    float scrollOffset = 0.0f;
+    double scrollOffset = 0.0;
     /** @brief 允许的最大纵向逻辑滚动偏移。 */
-    float scrollMaxOffset = 0.0f;
+    double scrollMaxOffset = 0.0;
     /** @brief 滚动一步对应的逻辑距离。 */
     float scrollStep = 48.0f;
     /** @brief 拖动映射可移动逻辑距离。 */
@@ -428,6 +432,7 @@ struct Element {
     std::function<void()> onOutsidePress;
     /** @brief 子树是否需要 Runtime 更新。 */
     bool subtreeNeedsUpdate = true;
+    bool subtreeHasBindings = false;
     /** @brief 子树是否依赖外部视觉状态。 */
     bool subtreeHasDependentVisuals = false;
     /** @brief 子树是否含背景模糊。 */
@@ -1091,6 +1096,13 @@ public:
         return self();
     }
 
+    /** @brief 绑定双精度滚动偏移通知，适用于超长内容。 */
+    Derived& onPreciseScrollOffsetChanged(std::function<void(double)> callback) {
+        element_->interactive = true;
+        element_->onPreciseScrollOffsetChanged = std::move(callback);
+        return self();
+    }
+
     /** @brief 指定滚动位置变化是否请求重新组合子内容。 */
     Derived& composeOnScrollOffsetChange(bool value = true) {
         element_->composeOnScrollOffsetChange = value;
@@ -1131,9 +1143,9 @@ public:
     /** @brief 让 Runtime 从指定指针区域计算倾斜反馈。 */
     Derived& runtimePointerTiltFrom(const std::string& id, float maxTiltRadians, float hoverScale = 1.0f);
     /** @brief 声明 Runtime 管理的滚动偏移、上限与步长。 */
-    Derived& scrollState(const std::string& id, float offset, float maxOffset, float step = 48.0f);
+    Derived& scrollState(const std::string& id, double offset, double maxOffset, float step = 48.0f);
     /** @brief 让内容位置跟随指定 Runtime 滚动状态。 */
-    Derived& scrollContentFrom(const std::string& id);
+    Derived& scrollContentFrom(const std::string& id, double origin = 0.0);
     /** @brief 将指针拖动映射为指定滚动状态的偏移。 */
     Derived& scrollDragFrom(const std::string& id, float travel);
     /** @brief 让滚动条滑块位置跟随指定 Runtime 状态；travel 为可移动逻辑距离。 */
@@ -2021,7 +2033,13 @@ public:
 
     /** @brief 按给定逻辑宽高完成测量与定位，更新元素的 frame。 */
     void layout(float width, float height) {
+        layoutRoots(width, height, nullptr);
+    }
+
+private:
+    void layoutRoots(float width, float height, Element* changed) {
         for (const auto& root : roots_) {
+            if (changed && root.get() != changed) continue;
             if (layoutFixedStack(*root))
                 continue;
             std::vector<std::pair<Element*, Node*>> links;
@@ -2032,9 +2050,10 @@ public:
                 link.first->frame = link.second->frame();
             }
         }
-        rebuildOrderedElements();
+        rebuildOrderedElements(changed);
     }
 
+public:
     /** @brief 按给定逻辑宽高完成测量与定位，更新元素的 frame。 */
     void layout(const Screen& screen) {
         layout(screen.width, screen.height);
@@ -2301,14 +2320,14 @@ private:
         return node;
     }
 
-    void rebuildOrderedElements() {
+    void rebuildOrderedElements(Element* changed) {
         orderedRoots_.clear();
         orderedRoots_.reserve(roots_.size());
         hasDependentVisuals_ = false;
         hasBackdropBlur_ = false;
         for (const auto& root : roots_) {
             orderedRoots_.push_back(root.get());
-            rebuildOrderedChildren(*root);
+            if (!changed || root.get() == changed) rebuildOrderedChildren(*root);
             hasDependentVisuals_ = hasDependentVisuals_ || root->subtreeHasDependentVisuals;
             hasBackdropBlur_ = hasBackdropBlur_ || root->subtreeHasBackdropBlur;
         }
@@ -2323,6 +2342,7 @@ private:
         element.orderedChildren.clear();
         element.orderedChildren.reserve(element.children.size());
         element.subtreeNeedsUpdate = elementNeedsUpdate(element);
+        element.subtreeHasBindings = !element.scrollStateId.empty() || !element.sliderStateId.empty();
         element.subtreeMaxZIndex = element.zIndex;
         element.subtreeHasDependentVisuals = elementHasDependentVisuals(element);
         element.subtreeHasBackdropBlur = elementHasBackdropBlur(element);
@@ -2334,6 +2354,7 @@ private:
                 element.subtreeMaxZIndex = std::max(element.subtreeMaxZIndex, child->subtreeMaxZIndex);
             }
             element.subtreeNeedsUpdate = element.subtreeNeedsUpdate || child->subtreeNeedsUpdate;
+            element.subtreeHasBindings = element.subtreeHasBindings || child->subtreeHasBindings;
             element.subtreeHasDependentVisuals = element.subtreeHasDependentVisuals || child->subtreeHasDependentVisuals;
             element.subtreeHasBackdropBlur = element.subtreeHasBackdropBlur || child->subtreeHasBackdropBlur;
             element.subtreeBlocksRetainedLayer = element.subtreeBlocksRetainedLayer || child->subtreeBlocksRetainedLayer;
@@ -2358,6 +2379,7 @@ private:
                element.onTextInput ||
                element.onScroll ||
                element.onScrollOffsetChanged ||
+               element.onPreciseScrollOffsetChanged ||
                element.onDrag ||
                element.onFileDrop ||
                element.onTimer ||
@@ -2408,6 +2430,7 @@ private:
                element.onTextInput ||
                element.onScroll ||
                element.onScrollOffsetChanged ||
+               element.onPreciseScrollOffsetChanged ||
                element.onDrag ||
                element.onFileDrop ||
                element.onTimer ||
@@ -2526,18 +2549,19 @@ Derived& BuilderBase<Derived>::runtimePointerTiltFrom(const std::string& id, flo
 }
 
 template <typename Derived>
-Derived& BuilderBase<Derived>::scrollState(const std::string& id, float offset, float maxOffset, float step) {
+Derived& BuilderBase<Derived>::scrollState(const std::string& id, double offset, double maxOffset, float step) {
     element_->scrollStateId = ui_->resolveId(id);
-    element_->scrollOffset = std::max(0.0f, offset);
-    element_->scrollMaxOffset = std::max(0.0f, maxOffset);
+    element_->scrollOffset = std::max(0.0, offset);
+    element_->scrollMaxOffset = std::max(0.0, maxOffset);
     element_->scrollStep = std::max(1.0f, step);
     element_->interactive = true;
     return self();
 }
 
 template <typename Derived>
-Derived& BuilderBase<Derived>::scrollContentFrom(const std::string& id) {
+Derived& BuilderBase<Derived>::scrollContentFrom(const std::string& id, double origin) {
     element_->scrollContentSourceId = ui_->resolveId(id);
+    element_->scrollContentOrigin = origin;
     return self();
 }
 

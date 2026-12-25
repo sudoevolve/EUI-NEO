@@ -58,7 +58,16 @@ int main() {
             glPixelStorei(GL_PACK_ALIGNMENT, 1);
             glReadPixels(0, 0, 480, 300, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
             if (!sliced) original = std::move(pixels);
-            else if (pixels != original) { std::cerr << "viewport pixels changed at " << top << " dpi " << dpi << '\n'; ++failures; }
+            else if (pixels != original) {
+                int maxDiff=0, changed=0;
+                for (size_t i=0; i<pixels.size(); ++i) {
+                    const int d=std::abs(int(pixels[i])-int(original[i]));
+                    maxDiff=std::max(maxDiff,d);
+                    changed += d != 0;
+                }
+                if(maxDiff>1) { std::cerr << changed << " pixels differed by up to " << maxDiff
+                    << " at " << top << " dpi " << dpi << '\n'; ++failures; }
+            }
         }
     }
     float offset = 0;

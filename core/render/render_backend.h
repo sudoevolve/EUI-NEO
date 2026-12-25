@@ -47,6 +47,59 @@ struct TextDrawCommand {
     TextAtlasPageData colorAtlas{};
 };
 
+// One instance expands to corners 012,023. Non-quad triangles use 012,022.
+struct TextQuad {
+    float corners[4][4]; // screen xy, atlas uv or local xy
+    float shape[3];     // glyph flags per triangle, or negative radius tag and half size
+    std::uint8_t color[4];
+
+    void setColor(const Color& c) {
+        const auto byte = [](float v) {
+            return static_cast<std::uint8_t>(std::min(1.f, std::max(0.f, v)) * 255.f + .5f);
+        };
+        color[0] = byte(c.r);
+        color[1] = byte(c.g);
+        color[2] = byte(c.b);
+        color[3] = byte(c.a);
+    }
+
+    // Consume two triangles only when the shared corners and atlas agree.
+    std::size_t glyph(const float* v, std::size_t remaining, const Color& tint) {
+        const bool quad = remaining >= 6 && v[4] == v[9] && v[4] == v[14] && v[4] == v[29] &&
+                          std::equal(v, v + 5, v + 15) && std::equal(v + 10, v + 15, v + 20);
+        for (int i = 0; i < 3; ++i) {
+            std::copy_n(v + i * 5, 4, corners[i]);
+            shape[i] = v[i * 5 + 4];
+        }
+        std::copy_n(v + (quad ? 25 : 10), 4, corners[3]);
+        setColor(tint);
+        return quad ? 6 : 3;
+    }
+
+    bool solidRect(const RoundedRectDrawCommand& c) {
+        if (c.vertices.size() != 6 || c.gradient.enabled || c.shadowPass || c.border.width > 0 ||
+            c.backdropBlur > 0 || c.radius < 0) return false;
+        const int indices[] = {0, 1, 2, 5};
+        shape[0] = -1.f - c.radius;
+        shape[1] = c.rect.width * .5f;
+        shape[2] = c.rect.height * .5f;
+        for (int i = 0; i < 4; ++i) {
+            const auto& v = c.vertices[indices[i]];
+            if (v.screen.z != 1.f) return false;
+            corners[i][0] = v.screen.x;
+            corners[i][1] = v.screen.y;
+            corners[i][2] = v.local.x - (c.rect.x + shape[1]);
+            corners[i][3] = v.local.y - (c.rect.y + shape[2]);
+        }
+        Color fill = c.fillColor;
+        fill.a *= c.opacity;
+        setColor(fill);
+        return true;
+    }
+};
+static_assert(sizeof(TextQuad) == 80, "Unexpected instance layout");
+constexpr std::size_t textPageQuads = 8192;
+
 struct RenderFrameStats {
     bool rendered = false;
     bool fullPaint = false;
@@ -70,8 +123,16 @@ struct RenderFrameStats {
     int backendIncrementalPresents = 0;
     int backendIncrementalPresentSupported = 0;
     int backendResolveDraws = 0;
+    std::uint64_t mixedRectInstances = 0;
     int textBatchFlushes = 0;
     std::uint64_t textBatchVertices = 0;
+    std::uint64_t textBatchUploadBytes = 0;
+    double backendFenceWaitMs = 0.0;
+    double backendAcquireMs = 0.0;
+    double backendSubmitMs = 0.0;
+    double backendPresentWaitMs = 0.0;
+    double backendGpuRenderMs = 0.0;
+    bool backendGpuTimingAvailable = false;
     int backdropCaptures = 0;
     int backdropCaptureReuses = 0;
     int rectDraws = 0;

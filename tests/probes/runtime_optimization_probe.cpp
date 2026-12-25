@@ -2,6 +2,7 @@
 #include "core/window/window_backend.h"
 #if defined(EUI_RENDER_BACKEND_OPENGL)
 #include <glad/glad.h>
+#endif
 #if defined(EUI_WINDOW_BACKEND_SDL2)
 #define SDL_MAIN_HANDLED
 #include <SDL.h>
@@ -18,22 +19,66 @@ int main() {
     if (SDL_Init(SDL_INIT_VIDEO) != 0)
         return 1;
 #else
-    if (!glfwInit())
+    if (!glfwInit()) {
+        std::cerr << "GLFW initialization failed\n";
         return 1;
+    }
 #endif
     core::window::WindowCreateRequest request;
     request.width = 640;
     request.height = 480;
     request.visible = false;
+    request.renderApi = core::render::windowRenderApi();
     auto window = core::window::createWindow(request);
     auto backend = core::render::createRenderBackend(window);
-    if (!window || !backend || !backend->initialize())
-        return 1;
+    if (!window) { std::cerr << "Window creation failed\n"; return 4; }
+    if (!backend) { std::cerr << "Backend creation failed\n"; return 5; }
+    if (!backend->initialize()) { std::cerr << "Backend initialization failed\n"; return 6; }
     backend->makeCurrent();
     core::render::ScopedRenderBackend scope(*backend);
     core::TextPrimitive::setDefaultFontFiles(
         std::string(EUI_TEST_SOURCE_DIR) + "/assets/JingNanJunJunTi-JinNanJunJunTi-Bold-2.ttf", {});
     int failures = 0;
+    unsigned char atlas[] = {255, 255, 255, 255};
+    unsigned char rgba[] = {0,255,0,255};
+    std::vector<float> stream;
+    for (int i = 0; i < 17000; ++i) {
+        float x = float(i % 200), y = float(i / 200);
+        stream.insert(stream.end(), {x,y,0,0,1, x+1,y,1,0,1, x+1,y+1,1,1,1,
+                                     x,y,0,0,1, x+1,y+1,1,1,1, x,y+1,0,1,1});
+    }
+    core::render::TextDrawCommand glyphs;
+    glyphs.vertices = stream.data();
+    glyphs.vertexFloatCount = stream.size();
+    glyphs.color = {1,0,0,1};
+    glyphs.grayAtlas = {core::render::TextAtlasPageKind::Gray, 2,2,2,2,1,999,atlas};
+    glyphs.colorAtlas = {core::render::TextAtlasPageKind::Color, 1,1,1,1,4,998,rgba};
+    for (int frame = 0; frame < 3; ++frame) {
+        core::render::beginRenderFrameStats(640,480);
+        backend->beginFrame({window,core::window::nativeWindowInfo(window),640,480,1});
+        backend->clear({0,0,0,1});
+        backend->drawText(glyphs,640,480);
+        backend->setScissor(true,{0,0,639,479},480);
+        backend->setScissor(false,{},480);
+#if defined(EUI_RENDER_BACKEND_OPENGL)
+        unsigned char pixel[4]{};
+        glReadPixels(199,395,1,1,GL_RGBA,GL_UNSIGNED_BYTE,pixel);
+        if (pixel[1] != 255 || pixel[0]) {
+            std::cerr << "atlas color sample mismatch " << int(pixel[0]) << "," << int(pixel[1]) << "," << int(pixel[2]) << "," << int(pixel[3]) << "\n";
+            ++failures;
+        }
+#endif
+        backend->present();
+        const auto& stats = core::render::currentRenderFrameStats();
+        if (stats.textBatchVertices != 102000 || stats.textBatchFlushes != 3 ||
+            stats.textBatchUploadBytes != 17000 * 80) {
+            std::cerr << "incomplete paged glyph stream vertices=" << stats.textBatchVertices
+                      << " flushes=" << stats.textBatchFlushes
+                      << " bytes=" << stats.textBatchUploadBytes << "\n";
+            ++failures;
+        }
+    }
+#if defined(EUI_RENDER_BACKEND_OPENGL)
     const auto pixels = [&] {
         std::vector<unsigned char> p(640 * 480 * 4);
         glFinish();
@@ -96,8 +141,8 @@ int main() {
         return pixels();
     };
     compare(drawRects(true), drawRects(false), "instanced rectangle reference");
-    unsigned char atlas[] = {255, 255, 255, 255};
     const auto drawText = [&](bool reference) {
+        core::render::beginRenderFrameStats(640,480);
         backend->beginFrame({window, core::window::nativeWindowInfo(window), 640, 480, 1});
         backend->beginRenderCacheFrame(640, 480);
         backend->clear({0, 0, 0, 1});
@@ -113,8 +158,23 @@ int main() {
             if (reference)
                 backend->setScissor(i % 2 == 0, {0, 0, 640, 480}, 480);
             backend->drawText(c, 640, 480);
+            if (reference) backend->setScissor(i % 2 != 0, {0,0,640,480},480);
+            core::render::RoundedRectDrawCommand overlay;
+            overlay.rect = {x+9,y+9,38,36};
+            overlay.radius = 5;
+            overlay.fillColor = {1,0,0,128.f/255};
+            if (reference) overlay.border = {1, overlay.fillColor};
+            const auto vertices = core::render::roundedRectGeometryVertices(
+                overlay.rect, {}, {}, false, overlay.rect);
+            overlay.vertices.assign(vertices.begin(), vertices.end());
+            backend->drawRoundedRect(overlay,640,480);
         }
         backend->setScissor(false, {}, 480);
+        const auto merged = core::render::currentRenderFrameStats().mixedRectInstances;
+        if (merged != (reference ? 0 : 80)) {
+            std::cerr << "mixed rectangle instances " << merged << " reference=" << reference << "\n";
+            ++failures;
+        }
         backend->endRenderCacheFrame();
         backend->blitRenderCache(640, 480);
         return pixels();
@@ -174,6 +234,7 @@ int main() {
         }
         runtime.shutdown();
     }
+#endif
     backend.reset();
     core::releaseInputQueue(window);
     core::window::destroyWindow(window);
@@ -182,8 +243,5 @@ int main() {
 #else
     glfwTerminate();
 #endif
-    return failures ? 1 : 0;
+    return failures ? 10 + failures : 0;
 }
-#else
-int main() { return 77; }
-#endif

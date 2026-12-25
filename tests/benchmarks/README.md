@@ -40,7 +40,19 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/summarize_ui_perform
 - 交互直接注入框架输入队列，走实际命中、回调、状态和绘制流程。未覆盖 OS 输入投递、真实手指/鼠标硬件延迟、IME 或显示出光。脚本验证点击、滚动、输入和拖动确实改变状态。
 - `--pace` 使用基准自己的 `std::this_thread::sleep_until`，目标频率不保证达到；它不代表应用自身 FramePacing 的输出上限。
 - `idle` 目标每秒调用 120 次 Runtime 更新，是轮询基准；真实应用的事件等待可进一步降低空闲 CPU。因此不能把其占用直接称为应用静置功耗。
-- OpenGL 使用异步 `GL_TIME_ELAPSED`，范围为 Runtime 渲染，包含队列空洞/驱动调度影响，不包含 Present。最多 16 个查询在途，结果按可用性回收。Vulkan 没有插入设备时间戳，`gpu_render_ms=null`；两后端都有 Windows GPU 利用率和显存计数器，不以 CPU 提交耗时冒充 GPU 时间。
+- OpenGL 使用异步 `GL_TIME_ELAPSED`，范围为 Runtime 渲染，包含队列空洞和驱动调度影响，不包含 Present。最多 16 个查询在途，结果按可用性回收。Vulkan 基准构建在图形队列支持时间戳时记录命令缓冲起止时间，在下一帧 fence 完成后读回，按设备有效位和周期换算。首个样本可能来自预热，最后一帧的结果未读回。无可用样本时 `gpu_render_ms` 为 null。
+- Schema 4 的 `vulkan_fence_wait_ms`、`vulkan_acquire_ms`、`vulkan_submit_ms`、`vulkan_queue_present_ms` 分别统计四个 API 调用的墙钟耗时，仅包含绘制帧。它们已计入工作时间，各阶段 P95 不可相加。
+- `text_vertices_per_frame` 统计源字形顶点，`mixed_rects_per_frame` 统计进入同一实例流的矩形。每个标准字形和混排矩形各占 80 字节。`text_batch_upload_bytes_per_frame` 包含两者，不含图集和独立形状缓冲。
+
+### 后续优化回归
+
+构建时启用基准和测试，生成 `ui_performance_benchmark` 与 `runtime_optimization_probe`。在仓库根目录运行
+
+```powershell
+./scripts/run_ui_performance.ps1 -OptimizationCheck -BuildDirs build-pr130-fix-glfw-opengl,build-pr130-fix-glfw-vulkan,build-pr130-fix-sdl2-opengl,build-pr130-fix-sdl2-vulkan -OutputDir build/followup -Repeats 1 -Frames 60 -Seconds 0
+```
+
+脚本先运行绘制探针，再执行 input、input_local、mixed、text、virtual_jump。input_local 在独立顶层容器中重建输入框，保留背景，和 input 使用相同的输入注入与重绘条件。门禁检查输入到达、绘制、合批、上传量和 Vulkan 计时覆盖。墙钟时间由机器、驱动及呈现模式影响，单轮结果仅用于诊断。
 - GPU 利用率每约 500 ms 取样，匹配当前 PID 后取最忙引擎；不是所有引擎简单相加，也不是整机 GPU 百分比。没有有效计数器时为 `null`，不补零。GPU 内存是驱动记账值；集成 GPU 主要使用共享内存。
 - CPU 为 `GetProcessTimes` 增量，`cpu_one_core_percent` 的 100% 是一个逻辑处理器等效占用；`cpu_machine_percent` 再除以逻辑处理器数。它含驱动线程和计数器采集开销，不含初始化/预热。
 - CPU 区间到测量末尾 GPU drain 为止，最终一次遥测在区间外。CPU/GPU 确有重叠，不能把渲染提交时间与 GPU 时间直接相加。

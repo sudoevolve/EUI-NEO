@@ -1,4 +1,5 @@
 #include "components/components.h"
+#include "core/dsl_runtime.h"
 #include "eui/dsl_app.h"
 #include "eui/detail/window_size.h"
 
@@ -195,6 +196,50 @@ void knownScrollHeight() {
             "invalid explicit height must restore automatic measurement");
 }
 
+void preciseVirtualListOffset() {
+    core::dsl::Ui ui;
+    eui::Signal<double> offset{319999799.5};
+    std::string lastRow;
+    ui.begin("precision");
+    components::virtualList(ui, "list").size(320, 200).itemCount(10000000).rowHeight(32)
+        .bind(offset).row([&](auto&, const auto& id, std::int64_t index, float, float) {
+            if (index == 9999999) lastRow = id;
+        }).build();
+    ui.end();
+    ui.layout(320, 200);
+    auto* list = ui.find("precision.list");
+    auto* content = ui.find("precision.list.window");
+    const auto* row = ui.find(lastRow);
+    require(list && list->scrollOffset == 319999799.5,
+            "10-million-row virtual list loses subpixel scroll offset");
+    require(content && content->scrollContentOrigin == 319999776.0,
+            "virtual content origin does not stay on the nearest row boundary");
+    require(row && row->frame.y == 192, "last row must use local coordinates");
+    if (list && list->onPreciseScrollOffsetChanged) list->onPreciseScrollOffsetChanged(319999799.75);
+    require(offset.get() == 319999799.75, "quarter pixel lost in callback");
+}
+
+void localRootRecomposition() {
+    core::dsl::Runtime runtime;
+    int fixedBuilds = 0;
+    int value = 0;
+    runtime.compose("local", 400, 200, [&](auto& ui, const auto&) {
+        ui.stack("dynamic").size(100, 80).content([&] {
+            ui.text("value").position(2, 2).size(90, 24).text("before").build();
+        }).build();
+        ui.stack("fixed").size(100, 80).content([&] {
+            ++fixedBuilds;
+            ui.rect("background").size(100, 80).build();
+        }).build();
+    });
+    const bool accepted = runtime.recomposeRoot("local.dynamic", [&](auto& ui, const auto&) {
+        ui.text("value").position(2, 2).size(90, 24).text("after").build();
+        ++value;
+    });
+    require(accepted && value == 1, "local root composition callback did not run");
+    require(fixedBuilds == 1, "local root recomposition rebuilt a sibling");
+}
+
 void menu() {
     core::dsl::Ui ui;
     int called = 0;
@@ -218,4 +263,4 @@ void menu() {
 }
 }
 
-int main() { formAndPopup(); sliderRange(); componentLayout(); sizing(); knownScrollHeight(); menu(); return failures ? 1 : 0; }
+int main() { formAndPopup(); sliderRange(); componentLayout(); sizing(); knownScrollHeight(); preciseVirtualListOffset(); localRootRecomposition(); menu(); return failures ? 1 : 0; }

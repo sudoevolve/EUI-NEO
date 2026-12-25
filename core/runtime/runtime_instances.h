@@ -154,12 +154,12 @@ struct LayoutInstance {
 };
 
 struct ScrollStateInstance {
-    float offset = 0.0f;
-    float configuredOffset = 0.0f;
-    float maxOffset = 0.0f;
+    double offset = 0.0;
+    double configuredOffset = 0.0;
+    double maxOffset = 0.0;
     float step = 48.0f;
     float velocity = 0.0f;
-    float dragStartOffset = 0.0f;
+    double dragStartOffset = 0.0;
     Rect dirtyRect;
     bool hasDirtyRect = false;
     bool initialized = false;
