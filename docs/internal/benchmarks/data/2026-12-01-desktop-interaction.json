@@ -1,6 +1,6 @@
 {
   "environment": "Windows / Intel Arc Graphics / GLFW OpenGL / MSVC Release / 1600x1000",
-  "method": "Actual Evolution app composition and layout, followed by Runtime update/render/glFinish; six table offsets advance by 84 logical units, controlled selection contains sensor-record-1. Diagnostic samples, not percentile measurements.",
+  "method": "Application composition and layout, followed by Runtime update/render/glFinish. Six table offsets advance by 84 logical units, controlled selection contains sensor-record-1. Diagnostic samples only.",
   "before": [
     {
       "stage": "table_cold",

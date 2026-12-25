@@ -651,19 +651,17 @@ components::scrollView(ui, "page.body")
 `virtualList` 是固定行高的纵向虚拟列表。它用 `itemCount * rowHeight` 作为总滚动高度，但只 compose 当前 viewport 和 overscan 范围内的可见 slot，适合几千到几百万行的列表。行回调里的 `index` 是真实数据行号，`rowId` 是可复用的可见 slot id；业务状态应该按真实 index 或数据 key 存在页面层，不要绑在 slot id 上。
 
 ```cpp
-float listOffset = 0.0f;
+// 放在页面状态中，随页面一起存活。
+eui::Signal<double> listOffset{0.0};
 
 components::virtualList(ui, "logs.virtual")
     .theme(tokens)
     .size(520.0f, 300.0f)
     .itemCount(1000000)
     .rowHeight(32.0f)
-    .offset(listOffset)
+    .bind(listOffset)
     .step(64.0f)
     .overscanViewports(1.0f)
-    .onChange([&](float value) {
-        listOffset = value;
-    })
     .row([&](eui::Ui& rowUi, const std::string& rowId, auto index, float rowWidth, float rowHeight) {
         rowUi.text(rowId + ".text")
             .size(rowWidth, rowHeight)
@@ -676,7 +674,9 @@ components::virtualList(ui, "logs.virtual")
     .build();
 ```
 
-支持 `x`、`y`、`position`、`size`、`itemCount`、`rowHeight`、`offset`、`bind`、`step`、`overscanViewports`、`scrollbarWidth`、`scrollbarGap`、`scrollbarInset`、`composeOnScrollOffsetChange`、`zIndex`、`style`、`theme`、`transition`、`onChange`、`row(...)`。
+支持 `x`、`y`、`position`、`size`、`itemCount`、`rowHeight`、`offset`、`bind`、`step`、`overscanViewports`、`scrollbarWidth`、`scrollbarGap`、`scrollbarInset`、`composeOnScrollOffsetChange`、`zIndex`、`style`、`theme`、`transition`、`onChange`、`onPreciseChange`、`row(...)`。
+
+超长列表建议用 `Signal<double>` 保存偏移，或使用 `.offset(double)` 配合 `.onPreciseChange([](double value) { ... })`。这样在列表末端也能保留小数位移。原有的 `Signal<float>` 和 `onChange(float)` 仍可用。
 
 `scrollbarInset` 为滚动条上下留白，不改变数据视口。行绘制依赖视口坐标时可启用 `composeOnScrollOffsetChange(true)`，在每次 offset 更新后重建可见槽位；默认只在跨槽位时重建。
 
