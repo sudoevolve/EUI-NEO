@@ -18,7 +18,7 @@
 namespace components {
 
 /** @brief 虚拟瀑布流声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
-class [[nodiscard]] VirtualMasonryBuilder : public ComponentLayout<VirtualMasonryBuilder> {
+class VirtualMasonryBuilder : public ComponentLayout<VirtualMasonryBuilder> {
 public:
     /** @brief 返回数据项目逻辑高度的测量回调。 */
     using ItemHeight = std::function<float(std::int64_t, float)>;
@@ -28,6 +28,8 @@ public:
     /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     VirtualMasonryBuilder(core::dsl::Ui& ui, std::string id)
         : ui_(ui), id_(std::move(id)) {}
+    ~VirtualMasonryBuilder() noexcept(false) { if (buildCheck_.automatic()) build(); }
+    void cancel() { buildCheck_.start(); }
 
     /** @brief 指定相对父容器的横向逻辑坐标；流式布局仍由父容器定位。 */
     VirtualMasonryBuilder& x(float value) { x_ = value; hasX_ = true; return *this; }
@@ -111,7 +113,8 @@ public:
 
     /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
-        buildCheck_.built();
+        if (!buildCheck_.start()) return;
+        ui_.markComponent(id_);
         const float viewportWidth = std::max(0.0f, width_);
         const float viewportHeight = std::max(0.0f, height_);
         const float scrollbarWidth = scrollbarWidth_ >= 0.0f ? scrollbarWidth_ : metrics_.control.scrollbar;
@@ -260,7 +263,7 @@ private:
 
     core::dsl::Ui& ui_;
     std::string id_;
-    core::dsl::detail::BuildCheck buildCheck_{id_};
+    core::dsl::detail::ComponentBuild buildCheck_ = ui_.componentBuild();
     ScrollStyle scrollStyle_;
     theme::ThemeMetricTokens metrics_;
     theme::ThemeColorTokens tokens_ = theme::dark();

@@ -36,6 +36,8 @@ bool focusProbe = false;
 bool requestEditorFocus = false;
 bool focusedOverlay = false;
 bool darkMode = false;
+eui::Signal<int> pageCount{0}, localCount{0};
+int pageValue = -1, localValue = -1, localBuilds = 0;
 #if defined(_WIN32)
 WNDPROC previousWindowProc = nullptr;
 std::vector<WPARAM> nonClientActivationEvents;
@@ -67,6 +69,12 @@ const DslAppConfig& dslAppConfig() {
 
 void compose(eui::Ui& ui, const eui::Screen&) {
     ++composes;
+    pageValue = pageCount.get();
+    ui.stack("counter").position(210, 0).size(100, 32).reactiveContent([](eui::Ui& body) {
+        ++localBuilds;
+        localValue = localCount.get();
+        body.text("counter.value").size(100,32).text(std::to_string(localValue));
+    });
     startBeforeFirstCompose = starts == 1;
     ui.text("lifecycle.probe").text("ready").build();
     ui.rect("theme.toggle").size(100, 30).onClick([] { darkMode = !darkMode; }).build();
@@ -201,6 +209,18 @@ int main() {
             if (!require(composes == stableComposes, "focus-dependent composition did not settle")) {
                 result = 1;
             }
+            const int before = localBuilds;
+            localCount = 1;
+            localCount = 2;
+            app::update(window, .016f, 320, 240, 1, 1, false);
+            if (!require(localValue == 2 && localBuilds == before + 1 && composes == stableComposes,
+                         "local signal failed to batch independently")) result = 1;
+            pageCount.set(3);
+            app::update(window, .016f, 320, 240, 1, 1, false);
+            pageCount.set(3);
+            app::update(window, .016f, 320, 240, 1, 1, false);
+            if (!require(pageValue == 3 && composes == stableComposes + 1,
+                         "page signal did not wake or repeated equal assignment")) result = 1;
             app::shutdown();
             initialized = false;
             if (!require(shutdowns == 1, "onShutdown did not pair with onStart"))

@@ -47,6 +47,10 @@ struct Color {
 
     /** @brief 默认不透明白色，保留原有 RGBA 数值初始化语义。 */
     constexpr Color() = default;
+    constexpr bool operator==(const Color& other) const {
+        return r == other.r && g == other.g && b == other.b && a == other.a;
+    }
+    constexpr bool operator!=(const Color& other) const { return !(*this == other); }
     /** @brief 直接保存浮点 RGBA 分量，不钳制数值；省略的分量默认为 1。 */
     constexpr Color(float red, float green = 1.0f, float blue = 1.0f, float alpha = 1.0f)
         : r(red), g(green), b(blue), a(alpha) {}

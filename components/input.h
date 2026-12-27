@@ -55,11 +55,13 @@ struct InputStyle {
 };
 
 /** @brief 文本输入框声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
-class [[nodiscard]] InputBuilder : public ComponentLayout<InputBuilder> {
+class InputBuilder : public ComponentLayout<InputBuilder> {
 public:
     /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     InputBuilder(core::dsl::Ui& ui, std::string id)
         : ui_(ui), id_(std::move(id)) {}
+    ~InputBuilder() noexcept(false) { if (buildCheck_.automatic()) build(); }
+    void cancel() { buildCheck_.start(); }
 
     /** @brief 指定相对父容器的横向逻辑坐标；流式布局仍由父容器定位。 */
     InputBuilder& x(float value) { x_ = value; hasX_ = true; return *this; }
@@ -129,7 +131,8 @@ public:
 
     /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
-        buildCheck_.built();
+        if (!buildCheck_.start()) return;
+        ui_.markComponent(id_);
         const std::string hitId = id_ + ".hit";
         const bool focused = ui_.isFocused(hitId);
         const float inset = inset_ >= 0.0f ? inset_ : metrics_.spacing.content;
@@ -554,7 +557,7 @@ private:
 
     core::dsl::Ui& ui_;
     std::string id_;
-    core::dsl::detail::BuildCheck buildCheck_{id_};
+    core::dsl::detail::ComponentBuild buildCheck_ = ui_.componentBuild();
     std::string accessibleName_;
     std::size_t undoByteBudget_ = 8u * 1024u * 1024u;
     InputStyle style_;

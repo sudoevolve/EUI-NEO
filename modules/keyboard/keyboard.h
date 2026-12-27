@@ -228,6 +228,8 @@ public:
     /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     KeyboardBuilder(core::dsl::Ui& ui, std::string id)
         : ui_(ui), id_(std::move(id)) {}
+    ~KeyboardBuilder() noexcept(false) { if (buildCheck_.automatic()) build(); }
+    void cancel() { buildCheck_.start(); }
 
     /** @brief 指定宽高；UI 几何尺寸使用逻辑单位。 */
     KeyboardBuilder& size(float width, float height) { width_ = width; height_ = height; return *this; }
@@ -261,6 +263,8 @@ public:
 
     /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
+        if (!buildCheck_.start()) return;
+        ui_.markComponent(id_);
         const auto rows = mode_ == KeyboardMode::Letters
             ? letterRows()
             : mode_ == KeyboardMode::Symbols ? symbolRows() : moreSymbolRows();
@@ -520,6 +524,7 @@ private:
 
     core::dsl::Ui& ui_;
     std::string id_;
+    core::dsl::detail::ComponentBuild buildCheck_ = ui_.componentBuild();
     KeyboardStyle style_ = KeyboardStyle::night();
     core::Transition transition_ = core::Transition::make(0.10f, core::Ease::OutCubic);
     std::function<void(const std::string&)> onText_;

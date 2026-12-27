@@ -2,6 +2,24 @@
 
 布局系统位于 `core/layout.h`，是 header-only 的纯计算模块，不依赖 OpenGL。DSL 中的 `Row / Column / Stack / Flow` 最终都会转换成 `core::Node` 进行 measure 和 layout。
 
+## 布局调试器
+
+在需要调试的窗口中，每次组合都调用 `ui.enableLayoutInspector()`。Gallery 已默认启用。
+
+```cpp
+void compose(eui::Ui& ui, const eui::Screen&) {
+    ui.enableLayoutInspector();
+    ui.row("tools").size(320, 80).padding(12).content([&] {
+        components::button(ui, "inspect").text("检查布局")
+            .onClick([&ui] { ui.openLayoutInspector(); });
+    });
+}
+```
+
+1. 按 **F12** 或点击示例按钮。移动鼠标预览命中区域，单击锁定组件。检查期间会拦截页面点击和键盘输入，避免误触。鼠标放在滚动视口上时仍可用滚轮浏览。
+2. 青色框显示位置和尺寸，橙色框显示外边距范围，蓝紫色框显示扣除内边距后的区域。面板坐标与宽高使用逻辑单位，Margin 和 Padding 按左、上、右、下排列。旋转后的轮廓显示轴对齐包围框。
+3. **Parent** 和 **Child** 沿命中路径切换层级。**Copy ID** 复制含页面和作用域前缀的完整 ID。用 **Pick** 重新拾取，按 **Esc** 或 **F12** 关闭。
+
 ## 容器类型
 
 ```cpp

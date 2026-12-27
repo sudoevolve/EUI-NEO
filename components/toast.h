@@ -46,11 +46,13 @@ struct ToastStyle {
 };
 
 /** @brief 短时提示声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
-class [[nodiscard]] ToastBuilder {
+class ToastBuilder {
 public:
     /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     ToastBuilder(core::dsl::Ui& ui, std::string id)
         : ui_(ui), id_(std::move(id)) {}
+    ~ToastBuilder() noexcept(false) { if (buildCheck_.automatic()) build(); }
+    void cancel() { buildCheck_.start(); }
 
     /** @brief 设置控件可见性，不改变业务内容。 */
     ToastBuilder& visible(bool value = true) { visible_ = value; return *this; }
@@ -94,7 +96,8 @@ public:
 
     /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
-        buildCheck_.built();
+        if (!buildCheck_.start()) return;
+        ui_.markComponent(id_);
         const float edgeInset = metrics_.spacing.section;
         const float width = std::min(width_, std::max(0.0f, screenWidth_ - edgeInset * 2.0f));
         const float height = std::min(height_, std::max(0.0f, screenHeight_ - edgeInset * 2.0f));
@@ -201,7 +204,7 @@ public:
 private:
     core::dsl::Ui& ui_;
     std::string id_;
-    core::dsl::detail::BuildCheck buildCheck_{id_};
+    core::dsl::detail::ComponentBuild buildCheck_ = ui_.componentBuild();
     ToastStyle style_;
     theme::ThemeMetricTokens metrics_;
     core::Transition transition_ = core::Transition::make(0.16f, core::Ease::OutCubic);

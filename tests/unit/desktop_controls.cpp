@@ -12,7 +12,7 @@ int failures = 0;
 void require(bool value, const char* message) {
     if (!value) { std::cerr << message << '\n'; ++failures; }
 }
-bool near(float a, float b) { return std::fabs(a - b) < .01f; }
+bool near(double a, double b) { return std::fabs(a - b) < .01; }
 
 void formAndPopup() {
     core::dsl::Ui ui;
@@ -158,6 +158,126 @@ void sizing() {
     require(config.logicalWindowSizeValue && config.uiScaleValue == 1, "logical config/invalid UI scale");
     config.windowSize(640, 480);
     require(!config.logicalWindowSizeValue, "native size must reset unit mode");
+}
+
+void automaticComponents() {
+    core::dsl::Ui ui;
+    ui.begin("automatic");
+    components::checkbox(ui, "plain");
+    components::input(ui, "email").size(130, 35);
+    ui.stack("container").size(180, 90).content([&] {
+        components::button(ui, "nested").text("Save");
+    });
+    {
+        auto named = components::checkbox(ui, "copied").checked(true);
+        named.size(120, 36);
+        require(!ui.find("copied"), "a chained temporary built before its copy");
+    }
+    {
+        auto named = components::button(ui, "once");
+        named.build();
+        named.build();
+        require(ui.find("once") != nullptr, "explicit build must be immediate");
+    }
+    components::button(ui, "cancel").cancel();
+    try {
+        auto failed = components::button(ui, "failed");
+        throw std::runtime_error("abort declaration");
+    } catch (const std::runtime_error&) {}
+    bool rejected = false;
+    try { components::checkbox(ui, "plain"); }
+    catch (const std::invalid_argument&) { rejected = true; }
+    ui.end(); ui.layout(400, 200);
+    require(ui.find("plain.hit") && ui.find("email.hit") && ui.find("nested.bg") &&
+        ui.find("container")->children.size() == 1 && near(ui.find("copied")->frame.width,120),
+        "implicit chain missing from its layout");
+    require(rejected && !ui.find("cancel") && !ui.find("failed"), "component cancellation or duplicate");
+}
+
+void reactiveSignals() {
+    using namespace core::dsl;
+    Runtime first, second;
+    eui::Signal<int> count{0}, other{1};
+    eui::Signal<bool> useCount{true};
+    Ui* view = nullptr;
+    int builds = 0, fixed = 0;
+    const auto page = [&](Ui& ui, const Screen&) {
+        view = &ui;
+        ui.scope("left", [&] {
+            ui.stack("region").size(120, 60).reactiveContent([&](Ui& body) {
+                ++builds;
+                const int value = useCount.get() ? count.value() : other.get();
+                body.text("label").size(90, 30).text(std::to_string(value));
+                components::checkbox(body, "switch").bind(useCount);
+            });
+        });
+        ui.stack("fixed").size(60, 60).content([&] { ++fixed; });
+    };
+    first.compose("page", 300, 200, page);
+    second.compose("second", 300, 200, [&](Ui&, const Screen&) { (void)count.get(); (void)other.peek(); });
+    count.set(0);
+    other = 2;
+    require(!first.composeRequested() && !second.composeRequested(), "equal writes or unused signals triggered a refresh");
+    count = 3;
+    count.set(7);
+    require(first.composeRequested() && second.composeRequested() && !second.applyRootUpdate(),
+            "readers must wake across windows and page-level reads must recompose");
+    require(first.applyRootUpdate() && !first.composeRequested() && builds == 2 && fixed == 1 &&
+            view->find("left.label")->text == "7" && view->find("left.switch.hit"), "local batch or scope lost");
+    second.compose("second", 300, 200, [](Ui&, const Screen&) {});
+    useCount = false;
+    require(first.applyRootUpdate() && builds == 3, "branch switch");
+    count = 9;
+    require(!first.composeRequested() && !second.composeRequested(), "stale read survived composition");
+    other.get() += 3;
+    other.notify();
+    require(first.applyRootUpdate() && view->find("left.label")->text == "5", "in-place notification");
+    eui::Signal<int> copy = other;
+    copy = 8;
+    require(!first.composeRequested(), "copied signal inherited subscribers");
+    other = copy;
+    require(first.composeRequested(), "signal assignment lost subscribers");
+    first.compose("next", 300, 200, [](Ui&, const Screen&) {});
+    other = 17;
+    require(!first.composeRequested(), "removed page retained subscriptions");
+    struct Row { int number; };
+    eui::Signal<std::vector<Row>> rows;
+    first.compose("list", 300, 200, [&](Ui&, const Screen&) { (void)rows.get(); });
+    rows.set({Row{1}});
+    require(first.composeRequested(), "non-comparable vector did not notify");
+}
+
+void reactiveFanout() {
+    using namespace core::dsl;
+    for (int readers : {1, 2}) {
+        Runtime runtime;
+        eui::Signal<int> count;
+        int calls = 0;
+        Ui* view = nullptr;
+        runtime.compose("grid", 800, 300, [&](Ui& ui, const Screen&) {
+            view = &ui;
+            for (int i = 0; i < 100; ++i) {
+                ui.stack("region" + std::to_string(i)).size(80, 30)
+                    .reactiveContent([&, i](Ui& body) {
+                        ++calls;
+                        body.text("value" + std::to_string(i)).size(75, 24)
+                            .text(std::to_string(i < readers ? count.get() : i));
+                    });
+            }
+        });
+        require(calls == 100, "initial composition skipped a region");
+        calls = 0;
+        for (int n = 1; n <= 20; ++n) {
+            count = 2*n - 1;
+            count = 2*n;
+            require(runtime.applyRootUpdate() && !runtime.composeRequested(), "batch did not settle");
+        }
+        require(calls == 20 * readers, "unrelated regions recomposed");
+        for (int i = 0; i < 100; ++i) {
+            const auto* label = view->find("value" + std::to_string(i));
+            require(label && label->text == std::to_string(i < readers ? 40 : i), "wrong region value");
+        }
+    }
 }
 
 void bindingAndScope() {
@@ -360,6 +480,9 @@ void menu() {
 }
 
 int main() {
+    automaticComponents();
+    reactiveSignals();
+    reactiveFanout();
     bindingAndScope();
     componentFocus();
     formAndPopup();

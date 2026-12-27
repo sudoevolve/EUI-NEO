@@ -844,13 +844,15 @@ inline std::shared_ptr<const MarkdownDocument> cachedMarkdownDocument(const std:
 } // namespace detail
 
 /** @brief Markdown 文档视图声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
-class [[nodiscard]] MarkdownBuilder : public ComponentLayout<MarkdownBuilder> {
+class MarkdownBuilder : public ComponentLayout<MarkdownBuilder> {
     struct ViewportLayout;
 
   public:
     /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     MarkdownBuilder(core::dsl::Ui& ui, std::string id)
         : ui_(ui), id_(std::move(id)) {}
+    ~MarkdownBuilder() noexcept(false) { if (buildCheck_.automatic()) build(); }
+    void cancel() { buildCheck_.start(); }
 
     /** @brief 按文档、样式和可用宽度估算完整 Markdown 高度。 */
     static float estimateHeight(const std::string& markdown,
@@ -923,7 +925,8 @@ class [[nodiscard]] MarkdownBuilder : public ComponentLayout<MarkdownBuilder> {
 
     /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
-        buildCheck_.built();
+        if (!buildCheck_.start()) return;
+        ui_.markComponent(id_);
         if (viewportEnabled_) {
             buildViewport();
             return;
@@ -1902,7 +1905,7 @@ private:
     const PositionedBlock* activeBlock_ = nullptr;
     core::dsl::Ui& ui_;
     std::string id_;
-    core::dsl::detail::BuildCheck buildCheck_{id_};
+    core::dsl::detail::ComponentBuild buildCheck_ = ui_.componentBuild();
     std::string markdown_;
     MarkdownStyle style_;
     float width_ = 420.0f;

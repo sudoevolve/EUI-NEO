@@ -9,6 +9,7 @@
 #include <functional>
 #include <vector>
 #include <string>
+#include "gallery_source.h"
 
 namespace app {
 
@@ -393,9 +394,11 @@ void composeContent(eui::Ui& ui, float width, float height) {
                         .alignItems(eui::Align::CENTER)
                         .content([&] {
                             const bool showWorkshopLink = selectedPage == 0;
-                            const float moreWidth = showWorkshopLink ? 64.0f : 0.0f;
+                            const float moreWidth = showWorkshopLink ? 54.0f : 0.0f;
+                            const float inspectWidth = innerWidth < 400 ? 76.0f : 156.0f;
                             ui.text("page.title")
-                                .size(std::max(0.0f, innerWidth - moreWidth), 46.0f)
+                                .size(std::max(0.0f, innerWidth - moreWidth - inspectWidth), 46.0f)
+                                .overflow(core::overflow::Ellipsis)
                                 .text(pageTitle())
                                 .fontSize(compact ? 30.0f : 38.0f)
                                 .lineHeight(44.0f)
@@ -419,6 +422,11 @@ void composeContent(eui::Ui& ui, float width, float height) {
                                     })
                                     .build();
                             }
+                            components::button(ui, "gallery.inspect")
+                                .theme(themeColors())
+                                .size(inspectWidth, 34)
+                                .text(innerWidth < 400 ? "Inspect" : "Inspect / Copy C++")
+                                .onClick([&ui] { ui.openLayoutInspector(); });
                         })
                         .build();
 
@@ -501,6 +509,7 @@ const DslAppConfig& dslAppConfig() {
 }
 
 void compose(eui::Ui& ui, const eui::Screen& screen) {
+    ui.enableLayoutInspector(gallery::sourceFor, gallery::starterFor);
     applyGlobalAnimationSpeed();
     const bool compactShell = screen.width < 980.0f;
     const float sidebarWidth = compactShell ? kCompactSidebarWidth : kSidebarWidth;

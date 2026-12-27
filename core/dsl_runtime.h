@@ -298,6 +298,12 @@ private:
     void updateRuntimeSlider(const Element& element, double pointerX, float dpiScale, bool dragging);
 
     Ui ui_;
+    void composeInspector(const Screen& screen);
+    void inspectPointer(const PointerEvent& event, float scale, core::window::Handle window);
+    bool pickLayout(const Element&, const PointerEvent&, float, const RenderTransform&, bool);
+    bool hasWindow_ = false;
+    std::shared_ptr<eui::detail::SignalObserver> pageReads_;
+    bool signalsChanged() const;
     runtime::InstanceStore instances_;
     std::vector<runtime::ElementSnapshot> elementStructure_;
     std::vector<runtime::LogicalDirtyRect> dirtyRects_;
@@ -338,6 +344,7 @@ private:
 } // namespace core::dsl
 
 #include "core/runtime/runtime_render.h"
+#include "core/runtime/runtime_inspector.h"
 #include "core/runtime/runtime_lifecycle.h"
 #include "core/runtime/runtime_input.h"
 #include "core/runtime/runtime_update.h"

@@ -219,10 +219,12 @@ inline void fitWidths(std::vector<float>& widths, float available, float minimum
 } // namespace table_detail
 
 /** @brief 固定行高虚拟表格；共享数据源只有在 identity/revision、筛选或排序改变时重建索引。 */
-class [[nodiscard]] DataTableBuilder : public ComponentLayout<DataTableBuilder> {
+class DataTableBuilder : public ComponentLayout<DataTableBuilder> {
 public:
     /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     DataTableBuilder(core::dsl::Ui& ui, std::string id) : ui_(ui), id_(std::move(id)) {}
+    ~DataTableBuilder() noexcept(false) { if (buildCheck_.automatic()) build(); }
+    void cancel() { buildCheck_.start(); }
     /** @brief 指定宽高；UI 几何尺寸使用逻辑单位。 */
     DataTableBuilder& size(float w, float h) { width_ = std::max(0.0f, w); height_ = std::max(0.0f, h); return *this; }
     /** @brief 指定列布局或表格列定义。 */
@@ -314,7 +316,8 @@ public:
 
     /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
-        buildCheck_.built();
+        if (!buildCheck_.start()) return;
+        ui_.markComponent(id_);
         auto& state = ui_.state<table_detail::State>(id_ + ".tableState");
         const auto count = columns_.size();
         const float bodyWidth = std::max(0.0f, width_ - 2.0f);
@@ -508,7 +511,7 @@ public:
 private:
     core::dsl::Ui& ui_;
     std::string id_;
-    core::dsl::detail::BuildCheck buildCheck_{id_};
+    core::dsl::detail::ComponentBuild buildCheck_ = ui_.componentBuild();
     std::vector<std::string> columns_;
     std::shared_ptr<const DataTableRows> data_;
     std::uint64_t revision_ = 0;

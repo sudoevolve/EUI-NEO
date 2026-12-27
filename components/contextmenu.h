@@ -114,11 +114,13 @@ inline float childMenuX(float parentX, float parentWidth, float childWidth, floa
 } // namespace context_menu_detail
 
 /** @brief 级联上下文菜单声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
-class [[nodiscard]] ContextMenuBuilder {
+class ContextMenuBuilder {
 public:
     /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     ContextMenuBuilder(core::dsl::Ui& ui, std::string id)
         : ui_(ui), id_(std::move(id)) {}
+    ~ContextMenuBuilder() noexcept(false) { if (buildCheck_.automatic()) build(); }
+    void cancel() { buildCheck_.start(); }
 
     /** @brief 设置弹层展开状态；受控用法需保存 onOpenChange 通知的新值。 */
     ContextMenuBuilder& open(bool value = true) { open_ = value; return *this; }
@@ -174,7 +176,8 @@ public:
 
     /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
-        buildCheck_.built();
+        if (!buildCheck_.start()) return;
+        ui_.markComponent(id_);
         if (items_.empty()) {
             return;
         }
@@ -436,7 +439,7 @@ private:
 
     core::dsl::Ui& ui_;
     std::string id_;
-    core::dsl::detail::BuildCheck buildCheck_{id_};
+    core::dsl::detail::ComponentBuild buildCheck_ = ui_.componentBuild();
     std::vector<ContextMenuItem> items_;
     ContextMenuStyle style_;
     theme::ThemeMetricTokens metrics_;

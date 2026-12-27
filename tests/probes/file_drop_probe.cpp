@@ -91,13 +91,16 @@ void verifySdl(SDL_Window* window) {
     };
     const bool global = core::detail::sdlFileDropHasGlobalPosition(SDL_GetCurrentVideoDriver());
     int savedX = 0, savedY = 0, windowX = 0, windowY = 0;
-    bool warped = false;
+    int dropX = 0, dropY = 0;
     if (global) {
         SDL_GetGlobalMouseState(&savedX, &savedY);
         SDL_GetWindowPosition(window, &windowX, &windowY);
         SDL_WarpMouseInWindow(window, 15, 20);
         // Move the OS cursor without pumping SDL: its cached position stays old.
-        warped = SDL_WarpMouseGlobal(windowX + 175, windowY + 120) == 0;
+        SDL_WarpMouseGlobal(windowX + 175, windowY + 120);
+        // A locked desktop may report success without actually moving the cursor.
+        // Compare with the observed global position, including when warping failed.
+        SDL_GetGlobalMouseState(&dropX, &dropY);
     }
     send(SDL_DROPBEGIN);
     send(SDL_DROPFILE, "first.txt");
@@ -108,7 +111,8 @@ void verifySdl(SDL_Window* window) {
         "SDL must aggregate and own the complete path batch");
     if (drops.size() == 1) {
         require(drops[0].hasPosition == global, "SDL position capability was not preserved");
-        if (warped) require(std::abs(drops[0].x - 350.0) < 1.0 && std::abs(drops[0].y - 240.0) < 1.0,
+        if (global) require(std::abs(drops[0].x - 2.0 * (dropX - windowX)) < 1.0 &&
+                            std::abs(drops[0].y - 2.0 * (dropY - windowY)) < 1.0,
             "SDL used its stale mouse cache instead of target-window global coordinates");
     }
     if (global) SDL_WarpMouseGlobal(savedX, savedY);

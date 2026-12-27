@@ -15,10 +15,12 @@ struct MenuBarMenu {
 };
 
 /** @brief 客户区菜单栏；screen 使用 compose 的逻辑尺寸，默认放在窗口左上角。 */
-class [[nodiscard]] MenuBarBuilder : public ComponentLayout<MenuBarBuilder> {
+class MenuBarBuilder : public ComponentLayout<MenuBarBuilder> {
 public:
     /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     MenuBarBuilder(core::dsl::Ui& ui, std::string id) : ui_(ui), id_(std::move(id)) {}
+    ~MenuBarBuilder() noexcept(false) { if (buildCheck_.automatic()) build(); }
+    void cancel() { buildCheck_.start(); }
     /** @brief 提供屏幕逻辑宽高，用于把浮层约束在窗口内。 */
     MenuBarBuilder& screen(float w, float h) { screenWidth_ = std::max(0.0f, w); screenHeight_ = std::max(0.0f, h); return *this; }
     /** @brief 指定逻辑坐标；Stack 中覆盖自动对齐位置。 */
@@ -39,7 +41,8 @@ public:
     MenuBarBuilder& onSelect(std::function<void(int, const std::vector<int>&)> value) { onSelect_ = std::move(value); return *this; }
     /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
-        buildCheck_.built();
+        if (!buildCheck_.start()) return;
+        ui_.markComponent(id_);
         auto& state = ui_.state<State>(id_ + ".menuState");
         if (state.open >= static_cast<int>(menus_.size())) state.open = -1;
         const float width = std::max(0.0f, screenWidth_ - x_);
@@ -100,7 +103,7 @@ private:
     struct State { int open = -1; };
     core::dsl::Ui& ui_;
     std::string id_;
-    core::dsl::detail::BuildCheck buildCheck_{id_};
+    core::dsl::detail::ComponentBuild buildCheck_ = ui_.componentBuild();
     std::vector<MenuBarMenu> menus_;
     theme::ThemeColorTokens tokens_ = theme::dark();
     std::function<void(int, const std::vector<int>&)> onSelect_;

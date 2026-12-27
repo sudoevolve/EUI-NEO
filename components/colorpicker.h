@@ -60,13 +60,15 @@ struct ColorPickerStyle {
 };
 
 /** @brief 颜色选择器声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
-class [[nodiscard]] ColorPickerBuilder {
+class ColorPickerBuilder {
     struct ColorDraft;
 
 public:
     /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     ColorPickerBuilder(core::dsl::Ui& ui, std::string id)
         : ui_(ui), id_(std::move(id)) {}
+    ~ColorPickerBuilder() noexcept(false) { if (buildCheck_.automatic()) build(); }
+    void cancel() { buildCheck_.start(); }
 
     /** @brief 设置弹层展开状态；受控用法需保存 onOpenChange 通知的新值。 */
     ColorPickerBuilder& open(bool value = true) { open_ = value; return *this; }
@@ -110,7 +112,8 @@ public:
 
     /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
-        buildCheck_.built();
+        if (!buildCheck_.start()) return;
+        ui_.markComponent(id_);
         const float panelWidth = std::min(width_, std::max(0.0f, screenWidth_ - metrics_.spacing.overlay));
         const float panelHeight = std::min(height_, std::max(0.0f, screenHeight_ - metrics_.spacing.overlay));
         const float panelX = std::max(metrics_.spacing.panel, (screenWidth_ - panelWidth) * 0.5f);
@@ -453,7 +456,7 @@ private:
 
     core::dsl::Ui& ui_;
     std::string id_;
-    core::dsl::detail::BuildCheck buildCheck_{id_};
+    core::dsl::detail::ComponentBuild buildCheck_ = ui_.componentBuild();
     ColorPickerStyle style_;
     theme::ThemeMetricTokens metrics_;
     theme::ThemeColorTokens tokens_ = theme::dark();

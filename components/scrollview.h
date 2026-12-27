@@ -17,11 +17,13 @@
 namespace components {
 
 /** @brief 按内容测量的滚动视图声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
-class [[nodiscard]] ScrollViewBuilder : public ComponentLayout<ScrollViewBuilder> {
+class ScrollViewBuilder : public ComponentLayout<ScrollViewBuilder> {
 public:
     /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     ScrollViewBuilder(core::dsl::Ui& ui, std::string id)
         : ui_(ui), id_(std::move(id)) {}
+    ~ScrollViewBuilder() noexcept(false) { if (buildCheck_.automatic()) build(); }
+    void cancel() { buildCheck_.start(); }
 
     /** @brief 指定相对父容器的横向逻辑坐标；流式布局仍由父容器定位。 */
     ScrollViewBuilder& x(float value) { x_ = value; hasX_ = true; return *this; }
@@ -107,7 +109,8 @@ public:
 
     /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
-        buildCheck_.built();
+        if (!buildCheck_.start()) return;
+        ui_.markComponent(id_);
         MeasureCache* cache = contentHeight_ >= 0 || contentKey_.empty() ? nullptr : &ui_.state<MeasureCache>(id_ + ".measure");
         const float scrollWidth = scrollbarWidth_ >= 0.0f ? scrollbarWidth_ : metrics_.control.scrollbar;
         const float scrollbarGap = scrollbarGap_ >= 0.0f ? scrollbarGap_ : metrics_.spacing.section;
@@ -233,7 +236,7 @@ private:
 
     core::dsl::Ui& ui_;
     std::string id_;
-    core::dsl::detail::BuildCheck buildCheck_{id_};
+    core::dsl::detail::ComponentBuild buildCheck_ = ui_.componentBuild();
     ScrollStyle scrollStyle_;
     theme::ThemeMetricTokens metrics_;
     theme::ThemeColorTokens tokens_ = theme::dark();

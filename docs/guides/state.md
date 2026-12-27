@@ -6,7 +6,7 @@ EUI-NEO 使用显式状态和单向数据流。可以把它理解成：
 
 组件通常不拥有业务真相。页面或上层业务对象传入当前值，组件交互时通过 `onChange` 等回调给出新值，页面接受或修正后，下一次 compose 再把结果传回组件。
 
-当前实现不是 React/Vue 式自动响应系统，也没有内置全局 Store。状态变了不一定自动刷新 UI；状态放在哪里、由谁拥有、如何触发 compose，需要开发者明确选择。
+在组合期间读取 `Signal<T>` 会自动订阅变化。之后在 UI 线程写入新值，相关窗口会自动刷新。普通 C++ 字段仍依赖事件或显式更新请求。
 
 ## 先看结论：什么时候用什么
 
@@ -30,7 +30,7 @@ hover、pressed、滚动、拖动、动画     -> Runtime 状态和 Runtime bind
 | 单个页面的选中项、开关、筛选条件 | `ui.state<PageState>("page")` | 文件级可变全局变量 |
 | 输入框光标、拖拽草稿、picker draft | 组件内部 `ui.state<T>(id)` | 页面替组件管理所有细节 |
 | slider、checkbox、dialog 的业务值 | 受控属性 + `onChange` | 组件内部复制一份业务真相 |
-| 简单双向绑定 | `Signal<T>` + `.bind(...)` | 把 `Signal` 当自动响应式 Store |
+| 自动刷新与双向绑定 | `Signal<T>` + `.bind(...)` | 在后台线程直接写入 Signal |
 | 高频 hover、pointer-follow、滚动 | Runtime binding | 每次移动都修改页面状态并 compose |
 | 多页面共享的登录用户、文档模型 | app/domain 对象 | `ui.state`、组件静态变量 |
 | 配置落盘、会话恢复 | 业务对象 + 序列化 | 期待 `ui.state` 自动持久化 |
@@ -274,7 +274,7 @@ Dropdown 未提供 `onOpenChange` 时，开关状态保存在组件内部，`def
 
 ## Signal<T>
 
-`Signal<T>` 当前只是一个显式值容器，也是受控组件 `.bind(...)` 的语法糖：
+`Signal<T>` 保存可观察的值。下面的滑块和文字会随音量一起更新。把它们放在 `compose` 里即可。
 
 ```cpp
 struct PageState {
@@ -283,12 +283,13 @@ struct PageState {
 
 PageState* state = &ui.state<PageState>("page");
 
-components::slider(ui, "volume")
-    .bind(state->volume)
-    .build();
+ui.column("audio").size(320, 100).content([&] {
+    components::slider(ui, "volume").size(280, 32).bind(state->volume);
+    ui.text("percent").text(std::to_string(int(state->volume.get() * 100)) + "%");
+});
 ```
 
-大致等价于：
+滑块的 `.bind(state->volume)` 大致等价于以下调用。
 
 ```cpp
 .value(state->volume.get())
@@ -309,10 +310,11 @@ components::slider(ui, "volume")
 | `open(...)` | `bindOpen(signal)` | `open(signal.get()).onOpenChange(...)` |
 | `visible(...)` | `bindVisible(signal)` | `visible(signal.get()).onDismiss(...)` |
 
-重要限制：
+### 哪些写入会刷新
 
-- `Signal::set()` 不会自动订阅依赖，也不会自行请求 compose。
-- `Signal` 没有观察者列表、派生值、批处理或事务语义。
+- 在组合期间用 `get()`、`value()` 或 `.bind(...)` 读取时，Runtime 记录依赖。每次重新组合会重新记录，条件分支不再读取的值会自动解绑。多个窗口读取同一个 Signal 时，各自收到更新。
+- 在 UI 线程调用 `state->volume.set(0.8f)` 或 `state->volume = 0.8f`，下次更新会读取最新值。连续写入合并为一次请求。可比较的值相等时跳过通知。避免在组合中反复改写刚读取的值。
+- 只取快照可用 `peek()`，它不会订阅。直接改动 `get()` 或 `value()` 返回的可写引用后要调用 `notify()`，例如 `items.get().push_back(item)` 后调用 `items.notify()`。
 - 在 compose 中临时创建 `Signal`，下一次 compose 仍会被重新创建。
 - `Signal` 不是线程安全容器。
 - `bind(...)` 和 `onChange(...)` 可以按任意顺序组合。交互发生时先写回 Signal，再通知回调。多次设置同一个绑定或回调时，各自以最后一次为准。`bindOpen`、`bindVisible` 和 `bindSelection` 遵循同一规则。
@@ -335,7 +337,33 @@ if (focusBilling) ui.requestFocus("billing.email");
 
 焦点请求在组合结束后生效。容器会选择内部第一个可见、启用、允许 Tab 停留且位于当前焦点范围内的控件。旧的具体节点 ID 仍可用。声明后可用 `ui.isFocused("billing.email")` 查询子树是否有焦点。只在需要切换时请求一次，避免每帧抢回焦点。
 
-自带组件需要调用 `.build()` 才会生成节点。调试构建下，丢弃未构建的链式声明会在标准错误输出中提示组件 ID。原生 DSL 在创建构建器时立即声明节点。
+自带组件的临时构建器在语句结束时自动生成节点。命名构建器的执行顺序见[组件](components.md)。原生 DSL 创建构建器时即声明节点。
+
+### 让 Signal 只刷新一个区域
+
+默认情况下，Signal 变化会重新组合读取它的页面。若只有一个独立的顶层布局需要跟着变化，把读取放进 `reactiveContent`。下面两个控件共享音量，父容器的尺寸保持不变。
+
+```cpp
+void compose(eui::Ui& ui, const eui::Screen&) {
+    auto* volume = &ui.state<eui::Signal<float>>("volume");
+    ui.column("audio").size(320, 100).reactiveContent([volume](eui::Ui& body) {
+        components::slider(body, "volume.slider").size(280, 32).bind(*volume);
+        body.text("volume.label").text(std::to_string(int(volume->get() * 100)) + "%");
+    });
+}
+```
+
+回调会保留到后续更新，使用传入的 `body` 和生命周期足够长的状态。按值捕获需要的尺寸或稳定指针，避免引用局部变量。嵌套布局请用普通 `.content(...)`。若页面其他地方也读取了同一 Signal，或焦点变化等情况需要完整组合，Runtime 会更新整页。
+
+可以用区域回调执行次数衡量重组范围。以下对照使用 100 个独立顶层布局，初次组合后进行 20 轮更新，每轮连续写同一个 Signal 两次。
+
+| 组合方式 | 每轮执行的区域回调 | 20 轮总计 |
+| --- | ---: | ---: |
+| 普通页面组合 | 100 | 2,000 |
+| 1 个区域订阅 | 1 | 20 |
+| 2 个区域订阅 | 2 | 40 |
+
+局部更新覆盖用例见 `tests/unit/desktop_controls.cpp` 的 `reactiveFanout`。次数仅表示构建回调执行量，实际帧耗时还受布局和绘制影响。
 
 ### 输入后只更新一个顶层容器
 
@@ -357,7 +385,7 @@ void compose(eui::Ui& ui, const eui::Screen& screen) {
 }
 ```
 
-回调不要按引用捕获临时局部变量。相同目标使用最后一次声明，不同目标冲突、目标无效或存在待处理的焦点请求时会回退到完整组合。多个区域都读取同一状态时，应保持默认的整页组合。单独调用 `Signal::set` 仍不会自动追踪依赖。
+回调不要按引用捕获临时局部变量。相同目标使用最后一次声明，不同目标冲突、目标无效或存在待处理的焦点请求时会回退到完整组合。仅当所有变化都局限在指定区域时才手动请求局部更新。多个区域共享状态时优先使用自动刷新。
 
 ### 滚动内容只声明一次
 
@@ -447,7 +475,7 @@ public:
 
 ## 状态改变后如何刷新 UI
 
-修改变量本身不一定会自动重新 compose。刷新来源分为三类。
+在 UI 线程写入已订阅的 Signal 会自动请求更新。使用普通字段时，按下面的方式判断是否要手动刷新。
 
 ### UI 事件回调
 
@@ -496,7 +524,7 @@ const bool canSubmit = !state->name.empty() && !state->loading;
 
 ### 捕获临时 builder 的 this
 
-builder 在 `.build()` 调用结束后通常会销毁，运行期回调捕获它会形成悬空指针。回调只捕获所需值、稳定页面状态指针或生命周期明确的业务对象。
+临时构建器在语句结束后就会销毁，运行期回调捕获它会形成悬空指针。回调只捕获所需值、稳定页面状态指针或生命周期明确的业务对象。
 
 ### 用随机 id 保存状态
 
@@ -510,9 +538,9 @@ StateStore 没有线程安全保证，而且页面或 loader 释放后指针会�
 
 两个来源会逐渐不同步。组件使用受控属性，内部只保存交互草稿。
 
-### 认为 Signal.set 会自动刷新
+### 改了 Signal 内部对象，界面却没变
 
-当前 `Signal` 没有订阅/通知能力。它必须处在已有 UI 回调或显式更新流程中。
+检查组合时是否只用了 `peek()`，以及是否直接修改了引用。需要联动时用 `get()` 读取，优先使用 `set()` 替换值，原地修改后调用 `notify()`。
 
 ### 为所有 hover 和动画执行 compose
 
@@ -532,11 +560,9 @@ StateStore 没有线程安全保证，而且页面或 loader 释放后指针会�
 
 ### Signal
 
-- 只是值容器，没有 observer/subscriber。
-- `set()` 不会自动请求 compose。
-- 没有 computed/derived signal。
-- 没有批量更新、事务、去重通知或循环依赖检测。
-- 没有线程安全和生命周期订阅解绑机制。
+- 仅在 UI 线程使用。后台任务应把结果交回 UI 线程再写入。
+- 派生值在组合中计算。没有事务和循环依赖检测。
+- 订阅自动解绑，但组件绑定的 Signal 对象必须在事件处理期间保持有效。
 
 ### 页面和业务状态
 
@@ -548,10 +574,9 @@ StateStore 没有线程安全保证，而且页面或 loader 释放后指针会�
 
 ### 更新机制
 
-- 框架没有自动追踪 compose 读取了哪些状态。
 - 普通 C++ 变量变化不会自动触发刷新。
-- UI 事件一般会触发 compose，但外部状态变化需要 `app::requestUpdate()`。
-- 输入回调可显式请求顶层容器的局部更新。任意嵌套子树的自动依赖追踪尚未提供。
+- UI 事件一般会触发 compose，外部修改普通字段后可用 `app::requestUpdate()`。
+- Signal 的更新范围为页面或显式声明的顶层 `reactiveContent`，不支持任意嵌套子树的独立重组。
 
 ## 改进方案和优先级
 
@@ -569,21 +594,9 @@ StateStore 没有线程安全保证，而且页面或 loader 释放后指针会�
 
 价值：解决当前最容易出现的状态泄漏、错误复用和生命周期不可见问题，且不改变现有编程模型。
 
-### P2：让 Signal 成为可选通知源
+### P2：派生值
 
-可以在保持 `Signal<T>` 简单 API 的前提下增加：
-
-- 值变化去重。
-- 可选订阅和自动解绑 token。
-- 可选 `requestUpdate` 调度器绑定。
-- `ComputedSignal<T>` 或轻量只读派生值。
-- UI 线程批量更新，将多次 set 合并为一次 compose 请求。
-
-必须避免：
-
-- 隐式全局依赖图。
-- 无法追踪的魔法订阅。
-- Signal 自己持有页面或组件裸指针。
+若同一项昂贵的计算在多个区域重复执行，可以考虑提供只读派生值及缓存。
 
 ### P3：提供明确的页面状态宿主
 
@@ -620,9 +633,9 @@ class MyPageModel { /* business state and actions */ };
 如果性能数据证明页面级 compose 成为瓶颈，再考虑：
 
 - loader/subtree 级 compose 请求。
-- 状态读取依赖追踪。
+- 嵌套区域的独立依赖追踪。
 - keyed component scope。
-- 批量状态更新和局部脏标记。
+- 更细粒度的局部脏标记。
 
 在没有性能证据前，优先保留当前显式 compose + Runtime 高频状态的简单结构。
 

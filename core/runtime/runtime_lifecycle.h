@@ -7,6 +7,7 @@ inline bool Runtime::initialize() {
 }
 
 inline bool Runtime::initialize(core::window::Handle window) {
+    hasWindow_ = window != nullptr;
     core::window::installInputCallbacks(window);
     return true;
 }
@@ -14,6 +15,7 @@ inline bool Runtime::initialize(core::window::Handle window) {
 template <typename ComposeFn>
 inline void Runtime::compose(const std::string& pageId, float logicalWidth, float logicalHeight, ComposeFn&& composeFn) {
     focusComposePending_ = false;
+    composeRequested_ = false;
     focusChangedSinceCompose_ = false;
     changedRoots_.clear();
     const auto previousStructure = std::move(elementStructure_);
@@ -21,7 +23,14 @@ inline void Runtime::compose(const std::string& pageId, float logicalWidth, floa
     ui_.begin(pageId);
     ui_.setFocusedId(focusedId_);
     ui_.setFocusVisible(focusVisible_);
-    composeFn(ui_, screen);
+    pageReads_ = std::make_shared<eui::detail::SignalObserver>();
+    if (hasWindow_) pageReads_->wake = core::platform::requestFrame;
+    {
+        eui::detail::SignalReads reads(pageReads_);
+        composeFn(ui_, screen);
+    }
+    if (!ui_.inspector_.enabled) ui_.inspector_ = {};
+    if (ui_.inspector_.active) composeInspector(screen);
     finishComposition(screen, nullptr, previousStructure);
 }
 
@@ -34,20 +43,57 @@ inline bool Runtime::recomposeRoot(const std::string& id, ComposeFn&& children) 
         root->kind != ElementKind::Column && root->kind != ElementKind::Flow)) return false;
     const auto previous = collectElementStructure(root);
     forEachElement(*root, [&](const Element& e) {
-        if (&e != root) ui_.index_.erase(e.id);
+        if (&e != root) {
+            ui_.index_.erase(e.id);
+            if (ui_.inspector_.enabled) ui_.inspector_.components.erase(e.id);
+        }
     });
     root->orderedChildren.clear();
     root->children.clear();
-    LayoutBuilder(ui_, root).content([&] { children(ui_, Screen{logicalWidth_, logicalHeight_}); });
+    ui_.frame_ = std::make_shared<int>(0);
+    auto found = ui_.reactiveRoots_.find(root->id);
+    auto reads = pageReads_;
+    if (found != ui_.reactiveRoots_.end()) {
+        auto& region = found->second;
+        reads = region.observer = std::make_shared<eui::detail::SignalObserver>();
+        if (hasWindow_) reads->wake = core::platform::requestFrame;
+        ui_.scopeStack_ = region.scopes;
+    }
+    {
+        struct Restore { std::vector<std::string>& scopes; ~Restore() { scopes.clear(); } } restore{ui_.scopeStack_};
+        eui::detail::SignalReads track(reads);
+        LayoutBuilder(ui_, root).content([&] { children(ui_, Screen{logicalWidth_, logicalHeight_}); });
+    }
     finishComposition({logicalWidth_, logicalHeight_}, root, previous);
     return true;
 }
 
+inline bool Runtime::signalsChanged() const {
+    if (pageReads_ && pageReads_->dirty) return true;
+    for (const auto& entry : ui_.reactiveRoots_) if (entry.second.observer->dirty) return true;
+    return false;
+}
+
 inline bool Runtime::applyRootUpdate() {
     auto pending = std::exchange(ui_.pendingRoot_, {});
-    if (pending.conflict || !pending.children || focusComposePending_ || focusChangedSinceCompose_ ||
+    if (ui_.inspector_.active || pending.conflict || focusComposePending_ || focusChangedSinceCompose_ ||
         !ui_.focusRequest_.empty()) return false;
-    return recomposeRoot(pending.id, pending.children);
+    if (pageReads_ && pageReads_->dirty) {
+        // Explicit requests promise that all affected page content is in this root.
+        if (!pending.children) return false;
+        pageReads_->dirty = false;
+    }
+    bool applied = false;
+    if (pending.children) {
+        if (!recomposeRoot(pending.id, pending.children)) return false;
+        applied = true;
+    }
+    for (const auto& entry : ui_.reactiveRoots_) {
+        if (!entry.second.observer->dirty) continue;
+        if (!recomposeRoot(entry.first, [&](Ui& ui, const Screen&) { entry.second.compose(ui); })) return false;
+        applied = true;
+    }
+    return applied;
 }
 
 inline void Runtime::finishComposition(const Screen& screen, Element* changed,
@@ -135,6 +181,52 @@ inline bool Runtime::update(core::window::Handle window, float deltaSeconds, flo
     ScrollEvent scrollEvent = consumeScrollInput(window);
     std::vector<GestureEvent> gestureEvents = consumeGestureInput(window, pointerScale, &gestureSequences);
     std::vector<FileDropEvent> fileDropEvents = consumeFileDropInput(window, pointerScale);
+    composeRequested_ = focusComposePending_;
+    auto& inspector = ui_.inspector_;
+    bool inspecting = inspector.active;
+    if (inputEnabled && inspector.enabled) {
+        for (const auto& key : keyEvents) {
+            if (key.action != KeyAction::Press) continue;
+            if (key.key == InputKey::F12 || (inspector.active && key.key == InputKey::Escape)) {
+                inspector.active = !inspector.active;
+                inspector.locked = false;
+                inspector.path.clear();
+                inspector.feedback.clear();
+                inspecting = composeRequested_ = true;
+                requestFullPaint();
+            }
+        }
+        if (inspector.active) {
+            // Allow browsing viewports without dispatching application wheel actions
+            // (such as changing a stepper value) or scrolling through the panel.
+            if (scrollEvent.active()) {
+                const auto& cursor = pointerEvents.back();
+                const auto* panel = ui_.find(inspector.overlayId + ".panel");
+                if (!panel || !toPixelRect(panel->frame, dpiScale).contains(cursor.x, cursor.y)) {
+                    const auto id = hitTestScrollable(cursor, dpiScale);
+                    const auto* viewport = id.empty() ? nullptr : ui_.find(id);
+                    if (viewport && !viewport->scrollStateId.empty()) {
+                        updateScroll(scrollEvent, id, dpiScale);
+                        hoverTargetCacheValid_ = false;
+                    }
+                }
+            }
+            for (const auto& event : pointerEvents) inspectPointer(event, dpiScale, window);
+        }
+    }
+    if (inspecting) {
+        // Preserve keyboard focus and never send picker clicks to the application.
+        for (auto& event : pointerEvents) {
+            event = {};
+            event.action = PointerAction::Cancel;
+            event.x = event.y = -1000000;
+        }
+        keyEvents.clear();
+        textInputEvent = {};
+        scrollEvent = {};
+        gestureEvents.clear();
+        fileDropEvents.clear();
+    }
     for (const PointerEvent& event : pointerEvents) {
         if (event.touch && event.isPress(PointerButton::Left)) {
             touchScrollMoved_ = false;
@@ -158,7 +250,6 @@ inline bool Runtime::update(core::window::Handle window, float deltaSeconds, flo
         scrollEvent = {};
     }
     animating_ = false;
-    composeRequested_ = focusComposePending_;
     wantsHandCursor_ = false;
     if (pruneInstancesRequested_) {
         instances_.markInstancesUnseen();
@@ -240,11 +331,11 @@ inline bool Runtime::update(core::window::Handle window, float deltaSeconds, flo
 }
 
 inline bool Runtime::isAnimating() const {
-    return animating_ || focusComposePending_;
+    return animating_ || focusComposePending_ || signalsChanged();
 }
 
 inline bool Runtime::composeRequested() const {
-    return composeRequested_ || !ui_.pendingRoot_.id.empty();
+    return composeRequested_ || !ui_.pendingRoot_.id.empty() || signalsChanged();
 }
 
 inline bool Runtime::paintRequested() const {
@@ -373,6 +464,9 @@ inline void Runtime::render(int windowWidth, int windowHeight, float dpiScale) {
 }
 
 inline void Runtime::shutdown(bool releaseCachedImageTextures) {
+    ui_.inspector_ = {};
+    pageReads_.reset();
+    hasWindow_ = false;
     focusScopes_.clear();
     focusComposePending_ = false;
     focusVisible_ = false;

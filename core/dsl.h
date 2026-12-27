@@ -3,6 +3,7 @@
 #include <core/render/shadertoy.h>
 
 #include "core/layout.h"
+#include "eui/signal.h"
 #include "core/runtime/runtime_spatial_index.h"
 #include "core/animation.h"
 #include "core/accessibility.h"
@@ -26,6 +27,7 @@
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -33,22 +35,23 @@ namespace core::dsl {
 
 namespace detail {
 
-// Chained setters return references, so [[nodiscard]] alone misses a dropped chain.
-class BuildCheck {
+// Sharing only when copied keeps the common temporary builder allocation-free.
+class ComponentBuild {
 public:
-#ifndef NDEBUG
-    explicit BuildCheck(const std::string& id) : pending_(std::make_shared<std::string>(id)) {}
-    void built() { if (pending_) pending_->clear(); }
-    ~BuildCheck() {
-        if (pending_.use_count() == 1 && !pending_->empty() && !std::uncaught_exceptions())
-            std::fprintf(stderr, "EUI: component '%s' missing .build()\n", pending_->c_str());
+    explicit ComponentBuild(const std::shared_ptr<int>& frame) : frame_(frame) {}
+    ComponentBuild(const ComponentBuild& other) : frame_(other.frame_) {
+        if (!other.shared_) other.shared_ = std::make_shared<bool>(other.done_);
+        shared_ = other.shared_;
     }
+    bool automatic() const {
+        return !std::uncaught_exceptions() && !frame_.expired() &&
+               (shared_ ? shared_.use_count() == 1 && !*shared_ : !done_);
+    }
+    bool start() { return !std::exchange(shared_ ? *shared_ : done_, true); }
 private:
-    std::shared_ptr<std::string> pending_;
-#else
-    explicit BuildCheck(const std::string&) {}
-    void built() {}
-#endif
+    std::weak_ptr<int> frame_;
+    mutable std::shared_ptr<bool> shared_;
+    bool done_ = false;
 };
 
 } // namespace detail
@@ -1489,6 +1492,8 @@ class LayoutBuilder : public BuilderBase<LayoutBuilder> {
 public:
     /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     LayoutBuilder(Ui& ui, Element* element) : BuilderBase<LayoutBuilder>(ui, element) {}
+    /** @brief 顶层布局的持久内容。读取的 Signal 更新时仅重建本布局的子节点。 */
+    LayoutBuilder& reactiveContent(std::function<void(Ui&)> compose);
 };
 
 /** @brief 控制子内容是否组合，以及隐藏时保留还是销毁作用域状态。 */
@@ -1911,11 +1916,41 @@ public:
 
 };
 
+/** @brief 调试器选中的布局节点。屏幕位置和尺寸均为逻辑单位。 */
+struct LayoutSelection {
+    std::string id;
+    Rect bounds;
+    EdgeInsets margin, padding;
+    ElementKind kind{};
+    bool disabled = false;
+};
+
 /** @brief 每个 Runtime 的声明式界面构建上下文；begin/end 组织一次组合，稳定 id 用于跨帧状态复用。 */
 class Ui {
 public:
+    detail::ComponentBuild componentBuild() const { return detail::ComponentBuild(frame_); }
+    /** @brief 每次组合时启用 F12 检查器。可选的源码查询函数根据节点完整 ID 返回可复制的示例。 */
+    void enableLayoutInspector(std::function<std::string(const std::string&)> source = {},
+                               std::function<std::string(const std::string&)> starterForSource = {}) {
+        inspector_.enabled = true;
+        inspector_.source = std::move(source);
+        inspector_.starterForSource = std::move(starterForSource);
+    }
+    /** @brief 在按钮事件中打开检查器。 */
+    void openLayoutInspector() { if (inspector_.enabled) inspector_.active = true; }
+    bool layoutInspectorOpen() const { return inspector_.active; }
+    const LayoutSelection* inspectedElement() const { return inspector_.selected(); }
+    void markComponent(const std::string& id) {
+        if (inspector_.enabled) inspector_.components.insert(resolveId(id));
+    }
     /** @brief 开始一次指定页面的 UI 声明；同一页面的 id 在帧间保持稳定。 */
     void begin(const std::string& pageId = "") {
+        inspector_.enabled = false;
+        inspector_.components.clear();
+        inspector_.source = {};
+        inspector_.starterForSource = {};
+        frame_ = std::make_shared<int>(0);
+        reactiveRoots_.clear();
         pageId_ = pageId;
         roots_.clear();
         orderedRoots_.clear();
@@ -1931,6 +1966,7 @@ public:
 
     /** @brief 结束本次 UI 声明并完成作用域收尾。 */
     void end() {
+        frame_.reset();
         stack_.clear();
         if (!generatedFocusRingOwner_.empty()) {
             const auto ringId = generatedFocusRingOwner_ + ".focusRing";
@@ -2185,6 +2221,7 @@ public:
 
 private:
     friend class Runtime;
+    friend class LayoutBuilder;
     friend class LoaderBuilder;
     friend class BuilderBase<LayoutBuilder>;
     friend class BuilderBase<RectBuilder>;
@@ -2522,6 +2559,24 @@ private:
                (element.kind == ElementKind::Image && element.imageStream != nullptr);
     }
 
+    struct Inspector {
+        bool enabled = false, active = false, locked = false;
+        std::unordered_set<std::string> components;
+        std::vector<LayoutSelection> path;
+        std::size_t level = 0;
+        std::string feedback, overlayId, snippet, starter;
+        std::function<std::string(const std::string&)> source, starterForSource;
+        const LayoutSelection* selected() const {
+            return active && level < path.size() ? &path[level] : nullptr;
+        }
+    } inspector_;
+    std::shared_ptr<int> frame_ = std::make_shared<int>(0);
+    struct ReactiveRoot {
+        std::function<void(Ui&)> compose;
+        std::shared_ptr<eui::detail::SignalObserver> observer;
+        std::vector<std::string> scopes;
+    };
+    std::unordered_map<std::string, ReactiveRoot> reactiveRoots_;
     std::string pageId_;
     std::vector<std::string> scopeStack_;
     std::vector<std::unique_ptr<Element>> roots_;
@@ -2543,6 +2598,16 @@ private:
     std::string generatedFocusRingOwner_;
     std::size_t generatedId_ = 0;
 };
+
+inline LayoutBuilder& LayoutBuilder::reactiveContent(std::function<void(Ui&)> compose) {
+    if (!ui_->stack_.empty() || !compose)
+        throw std::invalid_argument("EUI: reactiveContent requires a top-level layout and a callback");
+    auto& root = ui_->reactiveRoots_[element_->id];
+    root = {std::move(compose), std::make_shared<eui::detail::SignalObserver>(), ui_->scopeStack_};
+    if (const auto& parent = eui::detail::SignalReads::current) root.observer->wake = parent->wake;
+    eui::detail::SignalReads reads(root.observer);
+    return content([&] { root.compose(*ui_); });
+}
 
 inline LoaderBuilder::LoaderBuilder(Ui& ui, std::string id)
     : ui_(&ui), id_(std::move(id)) {}

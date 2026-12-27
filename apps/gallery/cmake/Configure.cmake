@@ -1,0 +1,18 @@
+# Embed the declarations compiled into this build. No source checkout is needed at runtime.
+include_guard(DIRECTORY)
+get_filename_component(gallery_root "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
+file(GLOB gallery_sources CONFIGURE_DEPENDS "${gallery_root}/pages/*.h")
+list(APPEND gallery_sources "${gallery_root}/app.cpp" "${gallery_root}/gallery_starters.h")
+set(gallery_index "")
+foreach(source IN LISTS gallery_sources)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${source}")
+    file(RELATIVE_PATH relative "${gallery_root}" "${source}")
+    file(READ "${source}" contents)
+    # Use one literal per line to stay below MSVC's individual literal size limit.
+    string(REPLACE "\n" ")eui_src\",\nR\"eui_src(" contents "${contents}")
+    string(APPEND gallery_index "{\"${relative}\", R\"eui_src(${contents})eui_src\"},\n")
+endforeach()
+file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/gallery_index.inc" CONTENT "${gallery_index}")
+if(TARGET gallery)
+    target_include_directories(gallery PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+endif()

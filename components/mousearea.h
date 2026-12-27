@@ -62,11 +62,13 @@ struct MouseScrollEvent {
 };
 
 /** @brief 指针交互区域声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
-class [[nodiscard]] MouseAreaBuilder : public ComponentLayout<MouseAreaBuilder> {
+class MouseAreaBuilder : public ComponentLayout<MouseAreaBuilder> {
 public:
     /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     MouseAreaBuilder(core::dsl::Ui& ui, std::string id)
         : ui_(ui), id_(std::move(id)) {}
+    ~MouseAreaBuilder() noexcept(false) { if (buildCheck_.automatic()) build(); }
+    void cancel() { buildCheck_.start(); }
 
     /** @brief 指定相对父容器的横向逻辑坐标；流式布局仍由父容器定位。 */
     MouseAreaBuilder& x(float value) { x_ = value; hasX_ = true; return *this; }
@@ -142,7 +144,8 @@ public:
 
     /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
-        buildCheck_.built();
+        if (!buildCheck_.start()) return;
+        ui_.markComponent(id_);
         MouseAreaState* state = &ui_.state<MouseAreaState>(id_);
         const float safeWidth = std::max(1.0f, width_);
         const float safeHeight = std::max(1.0f, height_);
@@ -376,7 +379,7 @@ private:
 
     core::dsl::Ui& ui_;
     std::string id_;
-    core::dsl::detail::BuildCheck buildCheck_{id_};
+    core::dsl::detail::ComponentBuild buildCheck_ = ui_.componentBuild();
     core::Color color_ = {0.0f, 0.0f, 0.0f, 0.0f};
     core::CursorShape cursor_ = core::CursorShape::Hand;
     std::function<void()> onClick_;

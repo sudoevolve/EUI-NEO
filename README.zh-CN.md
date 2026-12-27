@@ -83,16 +83,17 @@ void compose(eui::Ui& ui, const eui::Screen& screen) {
         .size(screen.width, screen.height)
         .padding(32.0f)
         .content([&] {
-            ui.text("title")
-                .text("Hello EUI-NEO")
-                .fontSize(28.0f)
-                .build();
-        })
-        .build();
+            auto* count = &ui.state<eui::Signal<int>>("count");
+            ui.text("title").text("Clicks: " + std::to_string(count->get())).fontSize(28.0f);
+            components::button(ui, "add").text("+1").size(120, 40)
+                .onClick([count] { count->set(count->get() + 1); });
+        });
 }
 
 } // namespace app
 ```
+
+在 `compose` 中读取 `Signal` 后，UI 线程写入新值会自动刷新。组件链可省略 `.build()`。运行 Gallery 后按 **F12**，点击控件即可检查尺寸和边距，点 **Starter** 复制基础示例，点 **Copy C++** 复制原始声明。详见[状态模型](docs/guides/state.md)、[组件](docs/guides/components.md)和[布局调试器](docs/guides/layout.md#布局调试器)。
 
 构建：
 

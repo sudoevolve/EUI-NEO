@@ -4,6 +4,34 @@
 
 页面仍然由 `eui::Ui` 里的 `row`、`column`、`stack`、`rect`、`text`、`image`、`polygon` 等图元组成。组件内部也只声明 DSL 树，事件、hover、pressed、transition、dirty rect 和 framebuffer cache 都继续交给 内部 Runtime。
 
+## 组件什么时候生成
+
+直接写链式声明即可。框架的组件构建器在临时对象销毁时自动生成节点，通常就是这一句的分号处。
+
+```cpp
+components::button(ui, "save").text("保存").size(120, 36);
+components::button(ui, "close").text("关闭").size(120, 36);
+```
+
+原来的 `.build()` 仍可用，会立即构建一次。以下情况可以显式控制时机。
+
+```cpp
+auto button = components::button(ui, "submit");
+button.text("提交").size(120, 36);
+if (canSubmit) button.build();
+else button.cancel();
+```
+
+命名构建器默认在离开作用域时生成，多个局部对象按声明的逆序析构。若要保证排列顺序、马上查询节点，或让内容回调在局部数据销毁前执行，请在原容器内调用 `.build()`。副本共享完成状态，首次构建或取消后不会再生成节点。不要跨组合保存构建器。原生 DSL 在调用 `ui.text(...)`、`ui.row(...)` 等工厂时就会创建节点。
+
+## 从 Gallery 复制示例
+
+在 Gallery 顶部点击 **Inspect / Copy C++** 或按 **F12**，再单击想使用的组件。
+
+- **Starter** 复制可放入 `compose(eui::Ui& ui, ...)` 的基础声明。项目需包含 `eui_neo.h`，重复使用时请改成唯一的 ID。轮播图需要自行提供图片。
+- **Copy C++** 复制 Gallery 原始组件声明，首行标有文件名和行号。页面变量、回调、资源和辅助函数需要按项目补齐。
+- 若按钮为灰色，可用 **Parent** 选中外层示例。内部绘制节点并非都有独立示例。选取和边距读法见[布局调试器](layout.md#布局调试器)。
+
 ## 引入
 
 `components::text(...)` 返回同一个 TextBuilder，支持 `.overflow(eui::overflow::Ellipsis)`、`.maxLines(n)` 与 `.wrap()`；overflow 也可设为 `Visible` 或 `Clip`，传入 `TextStyle` 时会保留这些设置。用法见 [Text DSL](dsl.md#text-dsl)。
@@ -102,7 +130,7 @@
 | 层级 | `zIndex(value)` | 普通复合组件及弹层；Dropdown 的弹层另有 `popupZIndex` |
 | 弹层定位 | `anchor(...)`、`screen(width, height)` | tooltip、dialog/picker 等屏幕级弹层，具体以组件 API 为准 |
 
-`Signal<T>` 绑定是受控组件的简写：普通值使用 `.bind(signal)`，弹层开关使用 `.bindOpen(signal)`，toast 可见性使用 `.bindVisible(signal)`。需要额外副作用时继续写显式 `value/open + onChange/onOpenChange`。
+`Signal<T>` 绑定会订阅更新并写回值。普通值使用 `.bind(signal)`，弹层开关使用 `.bindOpen(signal)`，toast 可见性使用 `.bindVisible(signal)`。可再添加 `onChange` 或 `onOpenChange` 观察写入结果。
 
 上表为组件公共属性的设计规范，不代表每个组件均支持全部属性；各组件支持的方法以对应小节和头文件声明为准。
 
@@ -1073,6 +1101,10 @@ class CounterButtonBuilder {
 public:
     CounterButtonBuilder(eui::Ui& ui, std::string id)
         : ui_(ui), id_(std::move(id)) {}
+    ~CounterButtonBuilder() noexcept(false) {
+        if (buildCheck_.automatic()) build();
+    }
+    void cancel() { buildCheck_.start(); }
 
     CounterButtonBuilder& size(float width, float height) {
         width_ = width;
@@ -1091,6 +1123,8 @@ public:
     }
 
     void build() {
+        if (!buildCheck_.start()) return;
+        ui_.markComponent(id_);
         CounterButtonState& state = ui_.state<CounterButtonState>(id_ + ".state");
         const float w = std::max(1.0f, width_);
         const float h = std::max(1.0f, height_);
@@ -1127,6 +1161,7 @@ public:
 private:
     eui::Ui& ui_;
     std::string id_;
+    decltype(ui_.componentBuild()) buildCheck_ = ui_.componentBuild();
     std::string text_ = "Clicks";
     std::function<void(int)> onClick_;
     float width_ = 160.0f;
@@ -1149,8 +1184,7 @@ counterButton(ui, "demo.counter")
     .text("Counter")
     .onClick([](int clicks) {
         // 业务层只接收事件，不负责释放组件内部 click state。
-    })
-    .build();
+    });
 ```
 
 重点：

@@ -27,11 +27,13 @@ struct NavbarItem {
 };
 
 /** @brief 导航栏声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
-class [[nodiscard]] NavbarBuilder : public ComponentLayout<NavbarBuilder> {
+class NavbarBuilder : public ComponentLayout<NavbarBuilder> {
 public:
     /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     NavbarBuilder(core::dsl::Ui& ui, std::string id)
         : ui_(ui), id_(std::move(id)) {}
+    ~NavbarBuilder() noexcept(false) { if (buildCheck_.automatic()) build(); }
+    void cancel() { buildCheck_.start(); }
 
     /** @brief 指定宽高；UI 几何尺寸使用逻辑单位。 */
     NavbarBuilder& size(float width, float height) { width_ = width; height_ = height; return *this; }
@@ -74,7 +76,8 @@ public:
 
     /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
-        buildCheck_.built();
+        if (!buildCheck_.start()) return;
+        ui_.markComponent(id_);
         const theme::ThemeMetricTokens& metrics = tokens_.metrics;
         const float compactWidth = metrics.control.navigation + metrics.spacing.micro;
         const float navWidth = compact_ ? compactWidth : std::max(compactWidth, width_ - metrics.spacing.header * 2.0f);
@@ -270,7 +273,7 @@ private:
 
     core::dsl::Ui& ui_;
     std::string id_;
-    core::dsl::detail::BuildCheck buildCheck_{id_};
+    core::dsl::detail::ComponentBuild buildCheck_ = ui_.componentBuild();
     std::string title_ = "App";
     std::string subtitle_;
     std::string footerText_;

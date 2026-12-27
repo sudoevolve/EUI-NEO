@@ -38,11 +38,13 @@ struct ScrollStyle {
 };
 
 /** @brief 滚动区域声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
-class [[nodiscard]] ScrollBuilder : public ComponentLayout<ScrollBuilder> {
+class ScrollBuilder : public ComponentLayout<ScrollBuilder> {
 public:
     /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     ScrollBuilder(core::dsl::Ui& ui, std::string id)
         : ui_(ui), id_(std::move(id)) {}
+    ~ScrollBuilder() noexcept(false) { if (buildCheck_.automatic()) build(); }
+    void cancel() { buildCheck_.start(); }
 
     /** @brief 指定相对父容器的横向逻辑坐标；流式布局仍由父容器定位。 */
     ScrollBuilder& x(float value) { x_ = value; hasX_ = true; return *this; }
@@ -88,7 +90,8 @@ public:
 
     /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
-        buildCheck_.built();
+        if (!buildCheck_.start()) return;
+        ui_.markComponent(id_);
         const float width = width_ >= 0.0f ? width_ : metrics_.control.scrollbar;
         const float maxOffset = std::max(0.0f, content_ - viewport_);
         const bool scrollable = maxOffset > 0.0f && viewport_ > 0.0f && content_ > 0.0f;
@@ -136,7 +139,7 @@ public:
 private:
     core::dsl::Ui& ui_;
     std::string id_;
-    core::dsl::detail::BuildCheck buildCheck_{id_};
+    core::dsl::detail::ComponentBuild buildCheck_ = ui_.componentBuild();
     std::string stateId_;
     ScrollStyle style_;
     theme::ThemeMetricTokens metrics_;

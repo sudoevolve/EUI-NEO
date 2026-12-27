@@ -62,7 +62,7 @@ struct BarChartStyle {
 };
 
 /** @brief 柱状图声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
-class [[nodiscard]] BarChartBuilder : public ComponentLayout<BarChartBuilder> {
+class BarChartBuilder : public ComponentLayout<BarChartBuilder> {
     struct TooltipItem {
         std::string sourceId;
         std::string text;
@@ -74,6 +74,8 @@ public:
     /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     BarChartBuilder(core::dsl::Ui& ui, std::string id)
         : ui_(ui), id_(std::move(id)) {}
+    ~BarChartBuilder() noexcept(false) { if (buildCheck_.automatic()) build(); }
+    void cancel() { buildCheck_.start(); }
 
     /** @brief 指定宽高；UI 几何尺寸使用逻辑单位。 */
     BarChartBuilder& size(float width, float height) { width_ = width; height_ = height; return *this; }
@@ -98,7 +100,8 @@ public:
 
     /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
-        buildCheck_.built();
+        if (!buildCheck_.start()) return;
+        ui_.markComponent(id_);
         if (values_.empty()) {
             values_ = {0.92f, 0.36f, 0.68f, 0.52f};
         }
@@ -223,7 +226,7 @@ private:
 
     core::dsl::Ui& ui_;
     std::string id_;
-    core::dsl::detail::BuildCheck buildCheck_{id_};
+    core::dsl::detail::ComponentBuild buildCheck_ = ui_.componentBuild();
     std::string title_ = "BarChart";
     std::vector<float> values_;
     std::vector<std::string> labels_;

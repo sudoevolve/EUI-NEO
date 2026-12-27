@@ -156,6 +156,74 @@ int main() {
         require(runtime.applyRootUpdate() && localBuilds == initialBuilds + 1 && siblingBuilds == initialBuilds,
                 "input did not recompose one root");
         runtime.update(window, 0, 1, 1);
+        int pickerClicks = 0;
+        float inspectOffset = 0;
+        std::string picked;
+        eui::Signal<bool> visible{true};
+        const auto inspect = [&] {
+            runtime.compose("inspect", 800, 600, [&](auto& ui, const auto&) {
+                current = &ui;
+                ui.enableLayoutInspector([&](const std::string& id) {
+                    picked = id;
+                    return "// source of " + id;
+                });
+                ui.stack("box").size(320, 200).padding(6).content([&] {
+                    if (visible.get())
+                        components::checkbox(ui, "check").size(140, 36).margin(4)
+                            .onChange([&](bool) { ++pickerClicks; });
+                });
+                components::scrollView(ui, "viewport").y(220).size(280, 100)
+                    .offset(inspectOffset).onChange([&](float value) { inspectOffset = value; })
+                    .contentHeight(400).content([](core::dsl::Ui& body) {
+                        body.rect("spacer").size(200, 120);
+                        components::checkbox(body, "scrolled").size(160, 36);
+                    });
+            });
+        };
+        inspect();
+        runtime.update(window, 0, 1, 1);
+        core::queueKeyInput(window, {core::InputKey::F12, core::KeyAction::Press, {}});
+        runtime.update(window, 0, 1, 1);
+        require(runtime.composeRequested() && current->layoutInspectorOpen(), "F12 did not enable inspector");
+        inspect();
+        const auto select = [&](float x, float y) {
+            core::queuePointerButton(window, x, y, core::PointerButton::Left, core::PointerAction::Press, {});
+            core::queuePointerButton(window, x, y, core::PointerButton::Left, core::PointerAction::Release, {});
+            runtime.update(window, 0, 1, 1);
+            inspect();
+        };
+        const auto box = current->find("check")->frame;
+        select(box.x+10, box.y+15);
+        const auto* selection = current->inspectedElement();
+        require(selection && selection->id == "inspect.check" && selection->margin.left == 4 &&
+                selection->bounds.width == 140 && picked == selection->id && pickerClicks == 0 &&
+                current->find("__euiInspector.copy"), "inspector must pick a component without activating it");
+        if (auto* parent = current->find("__euiInspector.parent")) {
+            select(parent->frame.x+8, parent->frame.y+8);
+            selection = current->inspectedElement();
+            require(selection && selection->id == "inspect.box" && selection->padding.right == 6, "inspector parent selection");
+        } else require(false, "no parent picker");
+        core::queuePointerMotion(window, 60, 520, {}, {});
+        core::queueTouchScrollInput(window, 0, -160);
+        runtime.update(window, 0, 1, 2);
+        require(inspectOffset == 80, "inspector blocked viewport scrolling at 2x DPI");
+        inspect();
+        core::queuePointerButton(window, 60, 550, core::PointerButton::Left, core::PointerAction::Press, {});
+        core::queuePointerButton(window, 60, 550, core::PointerButton::Left, core::PointerAction::Release, {});
+        runtime.update(window, 0, 1, 2);
+        selection = current->inspectedElement();
+        require(selection && selection->id == "inspect.scrolled" && selection->bounds.width == 160 &&
+                selection->bounds.y == 260, "inspector lost scroll transform or DPI conversion");
+        inspect();
+        core::queueKeyInput(window, {core::InputKey::Escape, core::KeyAction::Press, {}});
+        runtime.update(window, 0, 1, 1);
+        inspect();
+        require(!current->layoutInspectorOpen() && !current->find("__euiInspector"), "escape must dismiss inspector");
+        runtime.update(window, 0, 1, 1);
+        visible = false;
+        require(runtime.composeRequested() && core::platform::consumeFrameRequest(), "external assignment failed to wake window");
+        inspect();
+        require(!current->find("check"), "signal did not remove component");
         int menuActions = 0;
         const auto menu = [&] {
             runtime.compose("keyboard", 800, 600, [&](auto& ui, const auto&) {

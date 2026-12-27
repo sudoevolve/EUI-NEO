@@ -64,11 +64,13 @@ struct DialogStyle {
 };
 
 /** @brief 模态对话框声明构建器；借用 Ui，build 将配置转换为本次界面节点。 */
-class [[nodiscard]] DialogBuilder {
+class DialogBuilder {
 public:
     /** @brief 借用 Ui 并保存稳定 id；构建器不拥有 Ui，二者仅在当前组合阶段使用。 */
     DialogBuilder(core::dsl::Ui& ui, std::string id)
         : ui_(ui), id_(std::move(id)) {}
+    ~DialogBuilder() noexcept(false) { if (buildCheck_.automatic()) build(); }
+    void cancel() { buildCheck_.start(); }
 
     /** @brief 设置弹层展开状态；受控用法需保存 onOpenChange 通知的新值。 */
     DialogBuilder& open(bool value = true) { open_ = value; return *this; }
@@ -114,7 +116,8 @@ public:
 
     /** @brief 把当前配置声明到 Ui；在本次 compose 中调用以生成组件节点。 */
     void build() {
-        buildCheck_.built();
+        if (!buildCheck_.start()) return;
+        ui_.markComponent(id_);
         const float width = std::min(width_, std::max(0.0f, screenWidth_ - metrics_.spacing.overlay));
         const float height = std::min(height_, std::max(0.0f, screenHeight_ - metrics_.spacing.overlay));
         const float x = std::max(metrics_.spacing.panel, (screenWidth_ - width) * 0.5f);
@@ -263,7 +266,7 @@ private:
 
     core::dsl::Ui& ui_;
     std::string id_;
-    core::dsl::detail::BuildCheck buildCheck_{id_};
+    core::dsl::detail::ComponentBuild buildCheck_ = ui_.componentBuild();
     DialogStyle style_;
     theme::ThemeMetricTokens metrics_;
     theme::ThemeColorTokens tokens_ = theme::dark();

@@ -81,16 +81,17 @@ void compose(eui::Ui& ui, const eui::Screen& screen) {
         .size(screen.width, screen.height)
         .padding(32.0f)
         .content([&] {
-            ui.text("title")
-                .text("Hello EUI-NEO")
-                .fontSize(28.0f)
-                .build();
-        })
-        .build();
+            auto* count = &ui.state<eui::Signal<int>>("count");
+            ui.text("title").text("Clicks: " + std::to_string(count->get())).fontSize(28.0f);
+            components::button(ui, "add").text("+1").size(120, 40)
+                .onClick([count] { count->set(count->get() + 1); });
+        });
 }
 
 } // namespace app
 ```
+
+Reading a `Signal` in `compose` subscribes the UI to changes on the UI thread. Component chains can omit `.build()`. In Gallery, press **F12** and click a control to inspect its size and spacing. Choose **Starter** for a standalone snippet or **Copy C++** for the original declaration.
 
 Build:
 
