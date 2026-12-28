@@ -175,8 +175,10 @@ inline bool Runtime::hitTestElement(
     }
 
     const std::vector<const Element*>& children = element.orderedChildren;
+    // A local composition can move children without changing their IDs.
+    // Their cached bounds still describe the old layout until update runs.
     const auto *candidates =
-        !fullTreeUpdateRequested_ && !pruneInstancesRequested_
+        !fullTreeUpdateRequested_ && !pruneInstancesRequested_ && changedRoots_.empty()
             ? instances_.childCandidates(
                   element, {static_cast<float>(event.x / dpiScale), static_cast<float>(event.y / dpiScale), 0, 0}, true)
             : nullptr;

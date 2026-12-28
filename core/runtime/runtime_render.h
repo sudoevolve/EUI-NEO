@@ -197,13 +197,20 @@ inline void RuntimeRenderer::prepareTextElement(
     const Rect* dirtyRect,
     bool hasScissor,
     const Rect& scissorRect) {
+    if (!element.subtreeHasText) return;
+    // This pass populates the shared glyph atlas before issuing draws. A
+    // static leaf at the same scale has already contributed its glyphs.
+    // renderText still applies the current transform, color and layer offset.
+    if (element.kind == ElementKind::Text && element.orderedChildren.empty()) {
+        const auto& text = instances_.text(element);
+        if (text.initialized && text.preparedDpiScale == dpiScale) return;
+    }
     if (dirtyRect != nullptr || hasScissor) {
-        const auto cached = instances_.paintBounds.find(element.id);
-        if (cached != instances_.paintBounds.end()) {
-            if (!cached->second.hasSubtree) {
+        if (const auto* cached = instances_.findPaintBounds(element)) {
+            if (!cached->hasSubtree) {
                 return;
             }
-            const Rect subtree = toPixelRect(cached->second.subtree, dpiScale);
+            const Rect subtree = toPixelRect(cached->subtree, dpiScale);
             if (dirtyRect != nullptr && !intersects(subtree, *dirtyRect)) {
                 return;
             }
@@ -274,12 +281,11 @@ inline void RuntimeRenderer::renderElement(
     bool hasScissor,
     const Rect& scissorRect) {
     if (dirtyRect != nullptr || hasScissor) {
-        const auto cached = instances_.paintBounds.find(element.id);
-        if (cached != instances_.paintBounds.end()) {
-            if (!cached->second.hasSubtree) {
+        if (const auto* cached = instances_.findPaintBounds(element)) {
+            if (!cached->hasSubtree) {
                 return;
             }
-            const Rect subtree = toPixelRect(cached->second.subtree, dpiScale);
+            const Rect subtree = toPixelRect(cached->subtree, dpiScale);
             if (dirtyRect != nullptr && !intersects(subtree, *dirtyRect)) {
                 return;
             }
@@ -512,6 +518,7 @@ inline bool RuntimeRenderer::isRetainedLayerCandidate(
 }
 
 inline bool RuntimeRenderer::hasUnreadyRetainedImage(const Element& element) const {
+    if (!element.subtreeHasImage) return false;
     if (element.kind == ElementKind::Image || element.kind == ElementKind::Svg) {
         const auto image = instances_.images.find(element.id);
         if (image != instances_.images.end() &&
@@ -536,11 +543,8 @@ inline bool RuntimeRenderer::isRetainedSiblingCandidate(const Element& element) 
     if (hasUnreadyRetainedImage(element)) {
         return false;
     }
-    const auto bounds = instances_.paintBounds.find(element.id);
-    return bounds != instances_.paintBounds.end() &&
-           bounds->second.hasSubtree &&
-           bounds->second.drawCost > 0 &&
-           !bounds->second.subtreeAnimating;
+    const auto* bounds = instances_.findPaintBounds(element);
+    return bounds && bounds->hasSubtree && bounds->drawCost > 0 && !bounds->subtreeAnimating;
 }
 
 inline bool RuntimeRenderer::renderRetainedSiblingRun(
@@ -568,17 +572,15 @@ inline bool RuntimeRenderer::renderRetainedSiblingRun(
     combined.seen = true;
     for (std::size_t index = begin; index < end; ++index) {
         const Element* child = children[index];
-        const auto bounds = instances_.paintBounds.find(child->id);
-        if (bounds == instances_.paintBounds.end() ||
-            !bounds->second.hasSubtree ||
-            bounds->second.subtreeAnimating) {
+        const auto* bounds = instances_.findPaintBounds(*child);
+        if (!bounds || !bounds->hasSubtree || bounds->subtreeAnimating) {
             return false;
         }
         combined.subtree = combined.hasSubtree
-            ? unionRect(combined.subtree, bounds->second.subtree)
-            : bounds->second.subtree;
+            ? unionRect(combined.subtree, bounds->subtree)
+            : bounds->subtree;
         combined.hasSubtree = true;
-        combined.drawCost += bounds->second.drawCost;
+        combined.drawCost += bounds->drawCost;
     }
 
     const Rect subtreePixels = toPixelRect(combined.subtree, dpiScale);
@@ -647,9 +649,8 @@ inline std::uint64_t RuntimeRenderer::retainedLayerSignature(const Element& elem
     const std::vector<const Element*>& children = element.orderedChildren;
     seed = mix(seed, static_cast<std::uint64_t>(children.size()));
     for (const Element* child : children) {
-        const auto childBounds = instances_.paintBounds.find(child->id);
-        if (childBounds != instances_.paintBounds.end()) {
-            seed = mix(seed, retainedLayerSignature(*child, childBounds->second, dpiScale));
+        if (const auto* childBounds = instances_.findPaintBounds(*child)) {
+            seed = mix(seed, retainedLayerSignature(*child, *childBounds, dpiScale));
         } else {
             seed = retainedElementPaintSignature(*child, seed);
         }
@@ -686,9 +687,9 @@ inline std::uint64_t RuntimeRenderer::retainedSiblingRunSignature(
     seed = mix(seed, quant(dpiScale));
     for (std::size_t index = begin; index < end; ++index) {
         const Element& child = *children[index];
-        const auto childBounds = instances_.paintBounds.find(child.id);
-        seed = mix(seed, childBounds != instances_.paintBounds.end()
-            ? retainedLayerSignature(child, childBounds->second, dpiScale)
+        const auto* childBounds = instances_.findPaintBounds(child);
+        seed = mix(seed, childBounds
+            ? retainedLayerSignature(child, *childBounds, dpiScale)
             : retainedElementPaintSignature(child, seed));
     }
     return seed;
@@ -765,6 +766,7 @@ inline std::uint64_t RuntimeRenderer::retainedElementPaintSignature(const Elemen
     seed = mix(seed, quant(element.maxWidth));
     seed = mix(seed, quant(element.lineHeight));
     seed = mix(seed, element.wrap ? 1u : 0u);
+    seed = mix(seed, static_cast<std::uint64_t>(element.maxLines));
     seed = mix(seed, static_cast<std::uint64_t>(element.horizontalAlign));
     seed = mix(seed, static_cast<std::uint64_t>(element.verticalAlign));
     seed = mix(seed, static_cast<std::uint64_t>(element.imageFit));
@@ -799,12 +801,12 @@ inline bool RuntimeRenderer::renderRetainedLayer(core::render::RenderBackend& re
     if (retainedLayerRenderDisabled_) {
         return false;
     }
-    const auto boundsIt = instances_.paintBounds.find(element.id);
-    if (boundsIt == instances_.paintBounds.end()) {
+    const auto* bounds = instances_.findPaintBounds(element);
+    if (!bounds) {
         return false;
     }
-    const Rect subtreePixels = toPixelRect(boundsIt->second.subtree, dpiScale);
-    if (!isRetainedLayerCandidate(element, boundsIt->second, subtreePixels, dirtyRect, hasScissor, scissorRect)) {
+    const Rect subtreePixels = toPixelRect(bounds->subtree, dpiScale);
+    if (!isRetainedLayerCandidate(element, *bounds, subtreePixels, dirtyRect, hasScissor, scissorRect)) {
         return false;
     }
 
@@ -813,8 +815,8 @@ inline bool RuntimeRenderer::renderRetainedLayer(core::render::RenderBackend& re
                                   element.id,
                                   elements,
                                   1,
-                                  boundsIt->second,
-                                  retainedLayerSignature(element, boundsIt->second, dpiScale),
+                                  *bounds,
+                                  retainedLayerSignature(element, *bounds, dpiScale),
                                   2,
                                   windowWidth,
                                   windowHeight,
@@ -1075,6 +1077,7 @@ inline void RuntimeRenderer::prepareText(
     instance.primitive->setLineHeight(lineHeight);
     ++core::render::currentRenderFrameStats().textPrepares;
     instance.primitive->prepare();
+    instance.preparedDpiScale = dpiScale;
 }
 
 inline void RuntimeRenderer::renderText(
@@ -1137,6 +1140,7 @@ inline void RuntimeRenderer::renderText(
     instance.primitive->setLineHeight(lineHeight);
     ++core::render::currentRenderFrameStats().textDraws;
     instance.primitive->render(windowWidth, windowHeight);
+    instance.preparedDpiScale = dpiScale;
 }
 
 inline void RuntimeRenderer::renderImage(

@@ -79,6 +79,7 @@ private:
     static void forEachElement(const Element& element, Fn&& fn);
 
     std::vector<runtime::ElementSnapshot> collectElementStructure(const Element* root = nullptr) const;
+    bool matchesStructure(const Element* root, const std::vector<runtime::ElementSnapshot>& previous) const;
     std::vector<const Element*> changedRoots_;
     void finishComposition(const Screen& screen, Element* changed,
                            const std::vector<runtime::ElementSnapshot>& previous);
@@ -104,8 +105,6 @@ private:
                                       float dpiScale,
                                       const std::string& hoverTargetId) const;
 
-    bool updateFrameTarget(const Element& element);
-
     Rect visualDirtyRectForElement(const Element& element,
                                    float dpiScale,
                                    const RenderTransform& inheritedTransform) const;
@@ -120,6 +119,7 @@ private:
                            const std::string& hoverTargetId);
 
     bool canReuseStaticSubtree(const Element& element,
+                               const runtime::PaintBoundsInstance& cached,
                                const PointerEvent& event,
                                float dpiScale,
                                const RenderTransform& inheritedTransform,
@@ -128,14 +128,14 @@ private:
 
     bool elementHasActiveAnimation(const Element& element) const;
 
-    runtime::PaintBoundsInstance updateElementTree(const Element& element,
-                                                   const PointerEvent& event,
-                                                   float deltaSeconds,
-                                                   float dpiScale,
-                                                   const std::string& hoverTargetId,
-                                                   const RenderTransform& inheritedTransform,
-                                                   bool ancestorFrameChanged,
-                                                   bool ancestorDisabled);
+    const runtime::PaintBoundsInstance& updateElementTree(const Element& element,
+                                                         const PointerEvent& event,
+                                                         float deltaSeconds,
+                                                         float dpiScale,
+                                                         const std::string& hoverTargetId,
+                                                         const RenderTransform& inheritedTransform,
+                                                         bool ancestorFrameChanged,
+                                                         bool ancestorDisabled);
 
     std::string capturedInteractionId() const;
     std::string capturedId_;
@@ -313,6 +313,7 @@ private:
     bool focusComposePending_ = false;
     bool focusChangedSinceCompose_ = false;
     bool fullPaintRequested_ = true;
+    float renderCacheDpiScale_ = 0.0f;
     bool wantsHandCursor_ = false;
     bool fullTreeUpdateRequested_ = true;
     bool pruneInstancesRequested_ = true;

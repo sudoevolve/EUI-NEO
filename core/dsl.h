@@ -24,6 +24,8 @@
 #include <functional>
 #include <type_traits>
 #include <memory>
+#include <new>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
@@ -146,7 +148,7 @@ struct Element {
     // store changes its unique epoch before erasing nodes or clearing state.
     struct RuntimeBindings {
         std::uint64_t epoch = 0;
-        std::array<void *, 5> entries{};
+        std::array<void *, 4> entries{};
     };
     mutable RuntimeBindings runtimeBindings;
     mutable std::unique_ptr<runtime::SpatialIndex> childSpatialIndex;
@@ -466,6 +468,8 @@ struct Element {
     bool subtreeHasBackdropBlur = false;
     /** @brief 子树是否含有阻止独立保留层合并的特征。 */
     bool subtreeBlocksRetainedLayer = true;
+    bool subtreeHasText = false;
+    bool subtreeHasImage = false;
 
     /** @brief 把 DSL 元素类别映射为布局容器类型。 */
     LayoutType layoutType() const {
@@ -1965,12 +1969,14 @@ public:
         frame_ = std::make_shared<int>(0);
         reactiveRoots_.clear();
         pageId_ = pageId;
-        roots_.clear();
+        scopeStack_.clear();
+        rebuildIdPrefix();
+        if (recycled_) recycled_->collect(roots_);
+        else roots_.clear();
         orderedRoots_.clear();
         hasDependentVisuals_ = false;
         hasBackdropBlur_ = false;
         stack_.clear();
-        scopeStack_.clear();
         pendingRoot_ = {};
         index_.clear();
         generatedFocusRingOwner_.clear();
@@ -2116,10 +2122,10 @@ private:
     void layoutRoots(float width, float height, Element* changed) {
         for (const auto& root : roots_) {
             if (changed && root.get() != changed) continue;
-            if (layoutFixedStack(*root))
-                continue;
+            const bool fixedStack = root->kind == ElementKind::Stack && plainFixed(*root);
+            if (fixedStack && layoutFixedStack(*root)) continue;
             std::vector<std::pair<Element*, Node*>> links;
-            std::unique_ptr<Node> layoutRoot = buildLayoutNode(*root, links);
+            std::unique_ptr<Node> layoutRoot = buildLayoutNode(*root, links, fixedStack);
             layoutRoot->measure(width, height);
             layoutRoot->layout(root->hasX ? root->x : 0.0f, root->hasY ? root->y : 0.0f);
             for (const auto& link : links) {
@@ -2148,13 +2154,13 @@ public:
 
     /** @brief 按完整或当前作用域 id 查找元素；找不到返回 nullptr，指针不跨重组保存。 */
     Element* find(const std::string& id) {
-        const auto it = index_.find(resolveId(id));
-        return it == index_.end() ? nullptr : it->second;
+        return const_cast<Element*>(std::as_const(*this).find(id));
     }
 
     /** @brief 按完整或当前作用域 id 查找元素；找不到返回 nullptr，指针不跨重组保存。 */
     const Element* find(const std::string& id) const {
-        const auto it = index_.find(resolveId(id));
+        // Most runtime lookups already have a fully qualified ID.
+        const auto it = qualified(id) ? index_.find(id) : index_.find(resolveId(id));
         return it == index_.end() ? nullptr : it->second;
     }
 
@@ -2189,13 +2195,8 @@ public:
     /** @brief 为可复用内容限定节点和状态的 id 前缀，不创建额外布局节点。 */
     template <typename Fn>
     void scope(const std::string& id, Fn&& compose) {
-        const auto depth = scopeStack_.size();
+        ScopeRestore restore{*this};
         pushScope(id);
-        struct Restore {
-            std::vector<std::string>& stack;
-            std::size_t depth;
-            ~Restore() { stack.resize(depth); }
-        } restore{scopeStack_, depth};
         std::forward<Fn>(compose)();
     }
 
@@ -2264,8 +2265,41 @@ private:
         return scopes;
     }
 
+    // Keep only raw storage during one full composition. Callbacks and resource
+    // owners are destroyed before composing, and unused blocks are returned at
+    // the end of the call, including on exceptions. No process-wide pool.
+    struct ElementStorage {
+        static_assert(alignof(Element) <= __STDCPP_DEFAULT_NEW_ALIGNMENT__);
+        struct Release {
+            void operator()(void* block) const noexcept { ::operator delete(block); }
+        };
+        std::vector<std::unique_ptr<void, Release>> blocks;
+
+        void collect(std::vector<std::unique_ptr<Element>>& nodes) {
+            for (auto& node : nodes) {
+                if (!node->children.empty()) {
+                    // This callback follows children in Element, so ordinary
+                    // destruction releases its captures before the children.
+                    node->onOutsidePress = nullptr;
+                    collect(node->children);
+                }
+                std::unique_ptr<void, Release> block(node.release());
+                static_cast<Element*>(block.get())->~Element();
+                blocks.push_back(std::move(block));
+            }
+            nodes.clear();
+        }
+        std::unique_ptr<Element> take() {
+            // Leave the block on the list if construction throws.
+            auto* element = ::new (blocks.back().get()) Element();
+            blocks.back().release();
+            blocks.pop_back();
+            return std::unique_ptr<Element>(element);
+        }
+    };
+
     Element* addElement(ElementKind kind, const std::string& id) {
-        auto element = std::make_unique<Element>();
+        auto element = recycled_ && !recycled_->blocks.empty() ? recycled_->take() : std::make_unique<Element>();
         element->kind = kind;
         element->id = id.empty() ? makeGeneratedId(kind) : resolveId(id);
         Element* raw = element.get();
@@ -2291,34 +2325,37 @@ private:
         }
     }
 
+    struct ScopeRestore {
+        Ui& ui;
+        const std::size_t depth = ui.scopeStack_.size();
+        const std::size_t length = ui.idPrefix_.size();
+        ~ScopeRestore() {
+            ui.scopeStack_.resize(depth);
+            ui.idPrefix_.resize(length);
+        }
+    };
+
     void pushScope(const std::string& id) {
         const std::string scope = normalizeScopeId(id);
         if (!scope.empty()) {
             scopeStack_.push_back(scope);
+            idPrefix_.append(scope).push_back('.');
         }
     }
 
+    void rebuildIdPrefix() {
+        idPrefix_ = pageId_;
+        if (!idPrefix_.empty()) idPrefix_.push_back('.');
+        for (const auto& scope : scopeStack_) idPrefix_.append(scope).push_back('.');
+    }
+
+    bool qualified(const std::string& id) const {
+        return id.empty() || idPrefix_.empty() || id.compare(0, idPrefix_.size(), idPrefix_) == 0;
+    }
+
     std::string resolveId(const std::string& id) const {
-        if (id.empty()) {
-            return id;
-        }
-
-        std::string scopePrefix = pageId_;
-        for (const std::string& scope : scopeStack_) {
-            if (!scopePrefix.empty()) {
-                scopePrefix += ".";
-            }
-            scopePrefix += scope;
-        }
-        if (scopePrefix.empty()) {
-            return id;
-        }
-
-        const std::string prefix = scopePrefix + ".";
-        if (id.rfind(prefix, 0) == 0) {
-            return id;
-        }
-        return scopePrefix + "." + id;
+        if (qualified(id)) return id;
+        return idPrefix_ + id;
     }
 
     std::string normalizeScopeId(const std::string& id) const {
@@ -2365,30 +2402,37 @@ private:
         return id;
     }
 
-    static bool layoutFixedStack(Element &element) {
-        // An explicitly positioned fixed stack needs no intrinsic measurement
-        // tree. Fall back to Node for every flex/wrap/overlay/constraint case.
-        const auto plain = [](const Element &e) {
-            return e.width.mode == SizeMode::Fixed && e.height.mode == SizeMode::Fixed && e.minLayoutWidth == 0 &&
-                   e.minLayoutHeight == 0 && e.maxLayoutWidth == 0 && e.maxLayoutHeight == 0 && e.padding.left == 0 &&
-                   e.padding.right == 0 && e.padding.top == 0 && e.padding.bottom == 0 && e.margin.left == 0 &&
-                   e.margin.right == 0 && e.margin.top == 0 && e.margin.bottom == 0 && e.flexGrow == 0 &&
-                   e.flexShrink == 0 && !e.ignoreLayout;
-        };
-        if (element.kind != ElementKind::Stack || !plain(element))
-            return false;
-        for (const auto &child : element.children)
-            if (!child->children.empty() || !child->hasX || !child->hasY || !plain(*child))
-                return false;
-        element.frame = {element.hasX ? element.x : 0, element.hasY ? element.y : 0, std::max(0.f, element.width.value),
-                         std::max(0.f, element.height.value)};
-        for (const auto &child : element.children)
-            child->frame = {element.frame.x + child->x, element.frame.y + child->y, std::max(0.f, child->width.value),
-                            std::max(0.f, child->height.value)};
-        return true;
+    static bool plainFixed(const Element& e) {
+        return e.width.mode == SizeMode::Fixed && e.height.mode == SizeMode::Fixed && e.minLayoutWidth == 0 &&
+               e.minLayoutHeight == 0 && e.maxLayoutWidth == 0 && e.maxLayoutHeight == 0 && e.padding.left == 0 &&
+               e.padding.right == 0 && e.padding.top == 0 && e.padding.bottom == 0 && e.margin.left == 0 &&
+               e.margin.right == 0 && e.margin.top == 0 && e.margin.bottom == 0 && e.flexGrow == 0 &&
+               e.flexShrink == 0 && !e.ignoreLayout;
     }
 
-    static std::unique_ptr<Node> buildLayoutNode(Element& element, std::vector<std::pair<Element*, Node*>>& links) {
+    static bool positionedLeaf(const Element& e) {
+        return e.hasX && e.hasY && e.children.empty() && plainFixed(e);
+    }
+
+    static bool layoutFixedStack(Element &element) {
+        // A fixed stack's size and sibling positions cannot depend on these
+        // leaves. Only send the remaining subtrees through Node measurement.
+        element.frame = {element.hasX ? element.x : 0, element.hasY ? element.y : 0, std::max(0.f, element.width.value),
+                         std::max(0.f, element.height.value)};
+        bool complete = true;
+        for (const auto &child : element.children) {
+            if (!positionedLeaf(*child)) {
+                complete = false;
+                continue;
+            }
+            child->frame = {element.frame.x + child->x, element.frame.y + child->y, std::max(0.f, child->width.value),
+                            std::max(0.f, child->height.value)};
+        }
+        return complete;
+    }
+
+    static std::unique_ptr<Node> buildLayoutNode(Element& element, std::vector<std::pair<Element*, Node*>>& links,
+                                                bool skipPositionedLeaves = false) {
         auto node = std::make_unique<Node>(element.layoutType());
         node->setWidth(element.width);
         node->setHeight(element.height);
@@ -2435,6 +2479,8 @@ private:
         Node* raw = node.get();
         links.push_back({&element, raw});
         for (auto& child : element.children) {
+            if (skipPositionedLeaves && positionedLeaf(*child) &&
+                std::isfinite(child->width.value) && std::isfinite(child->height.value)) continue;
             raw->addChild(buildLayoutNode(*child, links));
         }
         return node;
@@ -2451,9 +2497,15 @@ private:
             hasDependentVisuals_ = hasDependentVisuals_ || root->subtreeHasDependentVisuals;
             hasBackdropBlur_ = hasBackdropBlur_ || root->subtreeHasBackdropBlur;
         }
-        std::stable_sort(orderedRoots_.begin(), orderedRoots_.end(), [](const Element* a, const Element* b) {
+        sortByZ(orderedRoots_);
+    }
+
+    static void sortByZ(std::vector<const Element*>& nodes) {
+        const auto less = [](const Element* a, const Element* b) {
             return a->subtreeMaxZIndex < b->subtreeMaxZIndex;
-        });
+        };
+        if (nodes.size() > 1 && !std::is_sorted(nodes.begin(), nodes.end(), less))
+            std::stable_sort(nodes.begin(), nodes.end(), less);
     }
 
     static void rebuildOrderedChildren(Element& element) {
@@ -2467,6 +2519,8 @@ private:
         element.subtreeHasDependentVisuals = elementHasDependentVisuals(element);
         element.subtreeHasBackdropBlur = elementHasBackdropBlur(element);
         element.subtreeBlocksRetainedLayer = elementBlocksRetainedLayer(element);
+        element.subtreeHasText = element.kind == ElementKind::Text;
+        element.subtreeHasImage = element.kind == ElementKind::Image || element.kind == ElementKind::Svg;
         for (const auto& child : element.children) {
             element.orderedChildren.push_back(child.get());
             rebuildOrderedChildren(*child);
@@ -2478,10 +2532,10 @@ private:
             element.subtreeHasDependentVisuals = element.subtreeHasDependentVisuals || child->subtreeHasDependentVisuals;
             element.subtreeHasBackdropBlur = element.subtreeHasBackdropBlur || child->subtreeHasBackdropBlur;
             element.subtreeBlocksRetainedLayer = element.subtreeBlocksRetainedLayer || child->subtreeBlocksRetainedLayer;
+            element.subtreeHasText = element.subtreeHasText || child->subtreeHasText;
+            element.subtreeHasImage = element.subtreeHasImage || child->subtreeHasImage;
         }
-        std::stable_sort(element.orderedChildren.begin(), element.orderedChildren.end(), [](const Element* a, const Element* b) {
-            return a->subtreeMaxZIndex < b->subtreeMaxZIndex;
-        });
+        sortByZ(element.orderedChildren);
     }
 
     static bool elementNeedsUpdate(const Element& element) {
@@ -2592,8 +2646,10 @@ private:
     };
     std::unordered_map<std::string, ReactiveRoot> reactiveRoots_;
     std::string pageId_;
+    std::string idPrefix_;
     std::vector<std::string> scopeStack_;
     std::vector<std::unique_ptr<Element>> roots_;
+    std::optional<ElementStorage> recycled_;
     std::vector<const Element*> orderedRoots_;
     bool hasDependentVisuals_ = false;
     bool hasBackdropBlur_ = false;

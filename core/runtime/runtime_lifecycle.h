@@ -18,20 +18,23 @@ inline void Runtime::compose(const std::string& pageId, float logicalWidth, floa
     composeRequested_ = false;
     focusChangedSinceCompose_ = false;
     changedRoots_.clear();
-    const auto previousStructure = std::move(elementStructure_);
     const Screen screen{logicalWidth, logicalHeight};
-    ui_.begin(pageId);
-    ui_.setFocusedId(focusedId_);
-    ui_.setFocusVisible(focusVisible_);
-    pageReads_ = std::make_shared<eui::detail::SignalObserver>();
-    if (hasWindow_) pageReads_->wake = core::platform::requestFrame;
     {
+        struct Reset { Ui& ui; ~Reset() { ui.recycled_.reset(); } } reset{ui_};
+        if (ui_.index_.size() >= 32 && ui_.pageId_ == pageId) {
+            ui_.recycled_.emplace().blocks.reserve(ui_.index_.size());
+        }
+        ui_.begin(pageId);
+        ui_.setFocusedId(focusedId_);
+        ui_.setFocusVisible(focusVisible_);
+        pageReads_ = std::make_shared<eui::detail::SignalObserver>();
+        if (hasWindow_) pageReads_->wake = core::platform::requestFrame;
         eui::detail::SignalReads reads(pageReads_);
         composeFn(ui_, screen);
     }
     if (!ui_.inspector_.enabled) ui_.inspector_ = {};
     if (ui_.inspector_.active) composeInspector(screen);
-    finishComposition(screen, nullptr, previousStructure);
+    finishComposition(screen, nullptr, elementStructure_);
 }
 
 template <typename ComposeFn>
@@ -52,17 +55,32 @@ inline bool Runtime::recomposeRoot(const std::string& id, ComposeFn&& children) 
     root->children.clear();
     ui_.frame_ = std::make_shared<int>(0);
     auto found = ui_.reactiveRoots_.find(root->id);
+    // Build the region in its original scope, finish focus/layout at page
+    // scope, then return to the caller's scope (also on exceptions).
+    struct Restore {
+        Ui& ui;
+        std::vector<std::string> scopes = ui.scopeStack_;
+        std::string prefix = ui.idPrefix_;
+        ~Restore() {
+            ui.scopeStack_ = std::move(scopes);
+            ui.idPrefix_ = std::move(prefix);
+        }
+    } restore{ui_};
     auto reads = pageReads_;
-    if (found != ui_.reactiveRoots_.end()) {
-        auto& region = found->second;
-        reads = region.observer = std::make_shared<eui::detail::SignalObserver>();
-        if (hasWindow_) reads->wake = core::platform::requestFrame;
-        ui_.scopeStack_ = region.scopes;
-    }
     {
-        struct Restore { std::vector<std::string>& scopes; ~Restore() { scopes.clear(); } } restore{ui_.scopeStack_};
+        if (found != ui_.reactiveRoots_.end()) {
+            auto& region = found->second;
+            reads = region.observer = std::make_shared<eui::detail::SignalObserver>();
+            if (hasWindow_) reads->wake = core::platform::requestFrame;
+            ui_.scopeStack_ = region.scopes;
+            ui_.rebuildIdPrefix();
+        }
         eui::detail::SignalReads track(reads);
         LayoutBuilder(ui_, root).content([&] { children(ui_, Screen{logicalWidth_, logicalHeight_}); });
+    }
+    if (!ui_.scopeStack_.empty()) {
+        ui_.scopeStack_.clear();
+        ui_.rebuildIdPrefix();
     }
     finishComposition({logicalWidth_, logicalHeight_}, root, previous);
     return true;
@@ -127,8 +145,8 @@ inline void Runtime::finishComposition(const Screen& screen, Element* changed,
         ui_.end();
         ui_.layout(screen);
     }
-    const bool structureChanged = changed && collectElementStructure(changed) != previousStructure;
-    if (!changed || global || structureChanged) elementStructure_ = collectElementStructure();
+    const bool structureChanged = !matchesStructure(changed, previousStructure);
+    if (structureChanged || (changed && global)) elementStructure_ = collectElementStructure();
     syncScrollStateBindings();
     for (const std::string& scope : ui_.consumeReleasedStateScopes()) {
         const std::string childPrefix = scope + ".";
@@ -141,7 +159,7 @@ inline void Runtime::finishComposition(const Screen& screen, Element* changed,
         setFocusedId({});
     }
 
-    if (changed ? (structureChanged || global) : elementStructure_ != previousStructure) {
+    if (structureChanged || (changed && global)) {
         paintRequested_ = true;
         fullPaintRequested_ = true;
         pruneInstancesRequested_ = true;
@@ -384,6 +402,10 @@ inline void Runtime::render(int windowWidth, int windowHeight, float dpiScale, c
         return;
     }
     stats.usedRenderCache = true;
+    if (renderCacheDpiScale_ != dpiScale) {
+        fullPaintRequested_ = true;
+        renderCacheDpiScale_ = dpiScale;
+    }
     if (renderBackend->renderCacheWasRecreated()) {
         fullPaintRequested_ = true;
         stats.renderCacheRecreated = true;

@@ -338,7 +338,12 @@ public:
         }
 
         start_ = current_;
-        spec_ = scaledTransition(transition);
+        // The property mask and enabled flag are consumed above. Store only
+        // the timing information used by tick(), at the original precision.
+        const auto timing = scaledTransition(transition);
+        durationSeconds_ = timing.durationSeconds;
+        delaySeconds_ = timing.delaySeconds;
+        ease_ = timing.ease;
         elapsedSeconds_ = 0.0f;
         active_ = true;
         return true;
@@ -352,13 +357,13 @@ public:
 
         const T previous = current_;
         elapsedSeconds_ += std::max(0.0f, deltaSeconds);
-        const float localTime = elapsedSeconds_ - spec_.delaySeconds;
+        const float localTime = elapsedSeconds_ - delaySeconds_;
         if (localTime <= 0.0f) {
             return false;
         }
 
-        const float duration = std::max(0.0001f, spec_.durationSeconds);
-        const float amount = applyEase(spec_.ease, localTime / duration);
+        const float duration = std::max(0.0001f, durationSeconds_);
+        const float amount = applyEase(ease_, localTime / duration);
         current_ = lerpValue(start_, target_, amount);
 
         if (localTime >= duration || closeEnough(current_, target_)) {
@@ -383,7 +388,9 @@ private:
     bool initialized_ = false;
     bool active_ = false;
     float elapsedSeconds_ = 0.0f;
-    Transition spec_;
+    float durationSeconds_ = 0.0f;
+    float delaySeconds_ = 0.0f;
+    Ease ease_ = Ease::OutCubic;
     T start_{};
     T current_{};
     T target_{};

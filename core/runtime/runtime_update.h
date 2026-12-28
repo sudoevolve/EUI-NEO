@@ -270,13 +270,14 @@ inline void Runtime::forEachElement(const Element& element, Fn&& fn) {
 
 inline std::vector<runtime::ElementSnapshot> Runtime::collectElementStructure(const Element* root) const {
     std::vector<runtime::ElementSnapshot> result;
+    result.reserve(root ? root->children.size() + 1 : ui_.index_.size());
     const auto collect = [&](const Element& element) {
         result.push_back({
             element.id,
             element.kind,
             element.zIndex,
-            element.clip,
             element.children.size(),
+            element.clip,
             element.stackingContext
         });
     };
@@ -285,8 +286,31 @@ inline std::vector<runtime::ElementSnapshot> Runtime::collectElementStructure(co
     return result;
 }
 
+// Keep the previous snapshot when the ordered tree has not changed. Compare
+// every field exactly, including order and clipping, without copying any IDs.
+inline bool Runtime::matchesStructure(const Element* root,
+                                      const std::vector<runtime::ElementSnapshot>& previous) const {
+    if (!root && ui_.index_.size() != previous.size()) return false;
+    std::size_t next = 0;
+    const auto matches = [&](const auto& self, const Element& e) -> bool {
+        if (next == previous.size()) return false;
+        const auto& old = previous[next++];
+        if (old.kind != e.kind || old.zIndex != e.zIndex || old.clip != e.clip ||
+            old.stackingContext != e.stackingContext || old.childCount != e.children.size() ||
+            old.id != e.id) return false;
+        for (const auto* child : e.orderedChildren)
+            if (!self(self, *child)) return false;
+        return true;
+    };
+    if (root) return matches(matches, *root) && next == previous.size();
+    for (const auto* item : ui_.orderedRoots())
+        if (!matches(matches, *item)) return false;
+    return next == previous.size();
+}
+
 inline bool Runtime::canReuseStaticSubtree(
     const Element& element,
+    const runtime::PaintBoundsInstance& cached,
     const PointerEvent& event,
     float dpiScale,
     const RenderTransform& inheritedTransform,
@@ -303,12 +327,11 @@ inline bool Runtime::canReuseStaticSubtree(
         return false;
     }
 
-    const auto cached = instances_.paintBounds.find(element.id);
-    if (cached == instances_.paintBounds.end() || !cached->second.hasSubtree) {
+    if (!cached.hasSubtree || cached.subtreeAnimating || cached.inheritedTransformActive) {
         return false;
     }
 
-    const Rect subtree = toPixelRect(cached->second.subtree, dpiScale);
+    const Rect subtree = toPixelRect(cached.subtree, dpiScale);
     if (subtree.contains(event.x, event.y)) {
         return false;
     }
@@ -364,20 +387,6 @@ inline Transform Runtime::pointerRuntimeTransform(
                                             event.y,
                                             dpiScale,
                                             hoverTargetId);
-}
-
-inline bool Runtime::updateFrameTarget(const Element& element) {
-    runtime::FrameTargetInstance &instance = instances_.frameTarget(element);
-    instance.seen = true;
-    if (!instance.initialized) {
-        instance.frame = element.frame;
-        instance.initialized = true;
-        return false;
-    }
-
-    const bool changed = !closeEnough(instance.frame, element.frame);
-    instance.frame = element.frame;
-    return changed;
 }
 
 inline void Runtime::updateTimer(const Element& element, float deltaSeconds) {
@@ -639,7 +648,7 @@ inline void Runtime::updateElementTree(
     }
 }
 
-inline runtime::PaintBoundsInstance Runtime::updateElementTree(
+inline const runtime::PaintBoundsInstance& Runtime::updateElementTree(
     const Element& element,
     const PointerEvent& event,
     float deltaSeconds,
@@ -649,34 +658,27 @@ inline runtime::PaintBoundsInstance Runtime::updateElementTree(
     bool ancestorFrameChanged,
     bool ancestorDisabled) {
     const bool disabledTree = ancestorDisabled || element.disabled;
-    const auto *stable = instances_.findPaintBounds(element);
-    const bool leaf =
-        element.orderedChildren.empty() && (element.kind == ElementKind::Rect || element.kind == ElementKind::Polygon ||
-                                            element.kind == ElementKind::Text);
-    if (leaf && stable && !stable->subtreeAnimating && !fullTreeUpdateRequested_ && !pruneInstancesRequested_ &&
-        !ancestorFrameChanged && !disabledTree && element.id != hoverTargetId && !element.onTimer && !element.onFrame &&
-        element.scrollContentSourceId.empty() && element.sliderFillSourceId.empty() &&
-        element.sliderInputSourceId.empty() && element.scrollDragSourceId.empty() && !ui_.hasDependentVisuals()) {
-        const runtime::InteractionInstance *interaction = nullptr;
-        if (element.interactive)
-            interaction = &instances_.interaction(element);
-        const bool sameTransform = !inheritedTransform.active && closeEnough(inheritedTransform.opacity, 1.0f);
-        if (sameTransform && (!interaction || (!interaction->state.hover && !interaction->state.active &&
-                                               !interaction->state.pressed))) {
-            auto &cached = instances_.paintBoundsFor(element);
-            cached.seen = true;
-            return cached;
-        }
-    }
-    if (canReuseStaticSubtree(element, event, dpiScale, inheritedTransform, ancestorFrameChanged, disabledTree)) {
-        auto &cached = instances_.paintBoundsFor(element);
-        cached.seen = true;
-        return cached;
+    // Binding marks the entry seen, including both reuse paths. Map references
+    // survive insertions during recursion and pruning runs after the traversal.
+    auto& previousBounds = instances_.paintBoundsFor(element);
+    if (previousBounds.idleLeaf && !element.onTimer && !element.onFrame &&
+        !fullTreeUpdateRequested_ && !pruneInstancesRequested_ &&
+        !ancestorFrameChanged && !disabledTree && element.id != hoverTargetId && !ui_.hasDependentVisuals() &&
+        !inheritedTransform.active && closeEnough(inheritedTransform.opacity, 1.0f))
+        return previousBounds;
+    if (canReuseStaticSubtree(element, previousBounds, event, dpiScale, inheritedTransform, ancestorFrameChanged, disabledTree)) {
+        return previousBounds;
     }
 
-    auto &previousBounds = instances_.paintBoundsFor(element);
     element.retainedSignatureCache.valid = false;
-    const bool frameTargetChanged = updateFrameTarget(element);
+    runtime::PaintBoundsInstance bounds;
+    // On the first identity frame after a parent animation the old bounds
+    // are still in transformed coordinates. Refresh them before reusing.
+    bounds.inheritedTransformActive = inheritedTransform.active || !closeEnough(inheritedTransform.opacity, 1.f);
+    bounds.targetFrame = element.frame;
+    bounds.hasTargetFrame = true;
+    const bool frameTargetChanged = previousBounds.hasTargetFrame &&
+                                    !closeEnough(previousBounds.targetFrame, bounds.targetFrame);
     updateExplicitDirtyKey(element, dpiScale, inheritedTransform);
     if (disabledTree) {
         instances_.interaction(element).state.update({}, event, false, {}, 0.0, false);
@@ -709,7 +711,6 @@ inline runtime::PaintBoundsInstance Runtime::updateElementTree(
         focusedElementRenderTransform_ = renderTransform;
         focusedElementRenderTransformValid_ = true;
     }
-    runtime::PaintBoundsInstance bounds;
     const auto hitFrame = toPixelRect(element.frame, dpiScale);
     bounds.hitSubtree = toLogicalRect(
         applyTransformMatrix(hitFrame, hitMatrixForElement(element, dpiScale, hitFrame, renderTransform)), dpiScale);
@@ -732,9 +733,32 @@ inline runtime::PaintBoundsInstance Runtime::updateElementTree(
     }
 
     const std::vector<const Element*>& children = element.orderedChildren;
-    for (const Element* child : children) {
-        const runtime::PaintBoundsInstance childBounds =
-            updateElementTree(*child, event, deltaSeconds, dpiScale, hoverTargetId, renderTransform, childAncestorFrameChanged, disabledTree);
+    // Test the conditions shared by siblings once. An idle leaf cannot receive
+    // a new interaction unless it is the target of this pointer event.
+    auto* index = element.childSpatialIndex.get();
+    const bool reuseLeaves = index && !fullTreeUpdateRequested_ && !pruneInstancesRequested_ &&
+        !childAncestorFrameChanged && !disabledTree && !ui_.hasDependentVisuals() &&
+        !renderTransform.active && closeEnough(renderTransform.opacity, 1.f);
+    if (reuseLeaves) {
+        const auto epoch = instances_.bindingEpoch();
+        if (index->idleEpoch != epoch || index->idleChildren.size() != children.size()) {
+            index->idleChildren.assign(children.size(), nullptr);
+            index->idleEpoch = epoch;
+        }
+    } else if (index) {
+        index->idleEpoch = 0;
+    }
+    const auto* target = reuseLeaves && !hoverTargetId.empty() ? ui_.find(hoverTargetId) : nullptr;
+    for (std::size_t i = 0; i < children.size(); ++i) {
+        const auto* child = children[i];
+        const auto* cached = reuseLeaves && child != target ? index->idleChildren[i] : nullptr;
+        // A handler can attach a callback to a different leaf via Ui::find
+        // between events, without a new composition.
+        if (cached && (child->onTimer || child->onFrame)) cached = nullptr;
+        const auto& childBounds = cached ? *cached :
+            updateElementTree(*child, event, deltaSeconds, dpiScale, hoverTargetId, renderTransform,
+                              childAncestorFrameChanged, disabledTree);
+        if (reuseLeaves && !cached) index->idleChildren[i] = childBounds.idleLeaf ? &childBounds : nullptr;
         bounds.subtreeAnimating = bounds.subtreeAnimating || childBounds.subtreeAnimating;
         bounds.hitSubtree = unionRect(bounds.hitSubtree, childBounds.hitSubtree);
         if (!childBounds.hasSubtree) {
@@ -767,8 +791,21 @@ inline runtime::PaintBoundsInstance Runtime::updateElementTree(
     if (different(previousBounds.hitSubtree, bounds.hitSubtree) || different(previousBounds.subtree, bounds.subtree) ||
         previousBounds.hasSubtree != bounds.hasSubtree)
         ++instances_.geometryRevision;
+    // A composition always updates changed roots in full. Only cache leaves
+    // whose visuals are independent of other controls and inherited motion.
+    if (children.empty() && !bounds.subtreeAnimating && !disabledTree && !bounds.inheritedTransformActive &&
+        (element.kind == ElementKind::Rect || element.kind == ElementKind::Polygon || element.kind == ElementKind::Text) &&
+        !element.onTimer && !element.onFrame && !element.hasImeRect && !usesRuntimeTransform(element) &&
+        element.sliderFillSourceId.empty() && element.sliderInputSourceId.empty() && element.scrollDragSourceId.empty()) {
+        bounds.idleLeaf = true;
+        if (element.interactive) {
+            const auto& interaction = instances_.interaction(element);
+            const auto& state = interaction.state;
+            bounds.idleLeaf = !state.hover && !state.active && !state.pressed && !interaction.contextActive;
+        }
+    }
     previousBounds = bounds;
-    return bounds;
+    return previousBounds;
 }
 
 inline void Runtime::updateLayoutElement(
@@ -812,7 +849,7 @@ inline void Runtime::updateRect(
     const RenderTransform& inheritedTransform,
     bool snapFrame) {
     runtime::RectInstance &instance = instances_.rect(element);
-    instance.interaction = element.interactive ? instances_.interaction(element).state : InteractionState{};
+    instance.interaction = instances_.interactionVisualState(element);
     const Rect beforeRect = applyRenderTransformToLogicalRect(
         visualRect(instance.frame.value(), instance.shadow.value(), instance.blur.value(), instance.transform.value()),
         dpiScale,
@@ -882,7 +919,7 @@ inline void Runtime::updatePolygon(
     const RenderTransform& inheritedTransform,
     bool snapFrame) {
     runtime::PolygonInstance &instance = instances_.polygon(element);
-    instance.interaction = element.interactive ? instances_.interaction(element).state : InteractionState{};
+    instance.interaction = instances_.interactionVisualState(element);
     const Rect beforeRect = applyRenderTransformToLogicalRect(
         polygonVisualRect(instance.frame.value(), instance.strokeWidth, instance.transform.value()),
         dpiScale,
@@ -940,6 +977,9 @@ inline void Runtime::updateText(
     const RenderTransform& inheritedTransform,
     bool snapFrame) {
     runtime::TextInstance &instance = instances_.text(element);
+    // Even a same-ID composition may change clipping or font inputs. Only
+    // completely skipped, unchanged nodes may reuse the atlas preparation.
+    instance.preparedDpiScale = 0.0f;
     const Rect beforeRect = applyRenderTransformToLogicalRect(
         transformRect({instance.frame.value().x,
                        instance.frame.value().y,

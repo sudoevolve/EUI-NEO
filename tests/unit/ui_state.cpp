@@ -25,6 +25,22 @@ bool closeEnough(float left, float right, float tolerance = 0.25f) {
     return std::fabs(left - right) <= tolerance;
 }
 
+bool animationRetainsTiming() {
+    core::AnimatedValue<float> animated;
+    const auto savedScale = core::globalTransitionDurationScale();
+    core::setGlobalTransitionDurationScale(2.f);
+    auto motion = core::Transition::make(.5f, core::Ease::Linear);
+    motion.delaySeconds = .125f;
+    animated.setTarget(0.f, motion);
+    animated.setTarget(100.f, motion);
+    core::setGlobalTransitionDurationScale(savedScale);
+    if (animated.tick(.25f) || animated.value() != 0.f || !animated.isActive()) return false;
+    if (!animated.tick(.25f) || animated.value() != 25.f) return false;
+    if (!animated.tick(.75f) || animated.value() != 100.f || animated.isActive()) return false;
+    animated.setTarget(42.f, motion, false);
+    return animated.value() == 42.f && !animated.isActive();
+}
+
 bool scrollImpulsePreservesStepDistance() {
     float offset = 0.0f;
     float velocity = core::dsl::addScrollImpulse(0.0f, 48.0f);
@@ -382,6 +398,7 @@ int main() {
         return 1;
     }
     bool ok = true;
+    ok = animationRetainsTiming() && ok;
     ok = scrollImpulsePreservesStepDistance() && ok;
     ok = scrollMotionClampsAtBoundary() && ok;
     ok = repeatedScrollImpulsesAccumulate() && ok;

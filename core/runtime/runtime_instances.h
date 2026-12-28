@@ -23,8 +23,8 @@ struct ElementSnapshot {
     std::string id;
     ElementKind kind = ElementKind::Stack;
     int zIndex = 0;
-    bool clip = false;
     std::size_t childCount = 0;
+    bool clip = false;
     bool stackingContext = false;
 
     bool operator==(const ElementSnapshot& other) const {
@@ -40,9 +40,16 @@ struct ElementSnapshot {
     }
 };
 
+// The full pointer state lives in InteractionInstance. Animation only needs
+// these two targets, even when the element is no longer interactive.
+struct InteractionVisualState {
+    bool hover = false;
+    bool pressed = false;
+};
+
 struct RectInstance {
     std::unique_ptr<RoundedRectPrimitive> primitive = std::make_unique<RoundedRectPrimitive>();
-    InteractionState interaction;
+    InteractionVisualState interaction;
     bool initialized = false;
     bool seen = false;
     SmoothedValue<float> hoverBlend;
@@ -60,7 +67,7 @@ struct RectInstance {
 
 struct PolygonInstance {
     std::unique_ptr<PolygonPrimitive> primitive = std::make_unique<PolygonPrimitive>();
-    InteractionState interaction;
+    InteractionVisualState interaction;
     bool initialized = false;
     bool seen = false;
     SmoothedValue<float> hoverBlend;
@@ -78,6 +85,7 @@ struct TextInstance {
     std::unique_ptr<TextPrimitive> primitive = std::make_unique<TextPrimitive>();
     bool initialized = false;
     bool seen = false;
+    float preparedDpiScale = 0.0f;
     AnimatedValue<LayoutRect> frame;
     AnimatedValue<Color> color;
     AnimatedValue<float> opacity;
@@ -184,12 +192,6 @@ struct TimerInstance {
     bool active = false;
 };
 
-struct FrameTargetInstance {
-    LayoutRect frame;
-    bool initialized = false;
-    bool seen = false;
-};
-
 struct PaintBoundsInstance {
     Rect hitSubtree;
     Rect own;
@@ -199,6 +201,12 @@ struct PaintBoundsInstance {
     bool hasSubtree = false;
     bool subtreeAnimating = false;
     bool seen = false;
+    // Keep the untransformed layout target across compositions with the same id.
+    // Animated, clipped paint bounds cannot be used to detect a target change.
+    LayoutRect targetFrame;
+    bool hasTargetFrame = false;
+    bool idleLeaf = false;
+    bool inheritedTransformActive = false;
 };
 
 struct RetainedLayerInstance {
@@ -243,15 +251,19 @@ inline void releaseUnseenEntries(Map& entries, OnRemove&& onRemove) {
 }
 
 class InstanceStore {
-public:
-    template <class Map> typename Map::mapped_type &bind(const Element &element, std::size_t slot, Map &map) {
+    void*& bindingSlot(const Element& element, std::size_t slot) const {
         auto &bindings = element.runtimeBindings;
         const auto epoch = bindingEpoch();
         if (bindings.epoch != epoch) {
             bindings.entries.fill(nullptr);
             bindings.epoch = epoch;
         }
-        auto *&pointer = bindings.entries[slot];
+        return bindings.entries[slot];
+    }
+
+public:
+    template <class Map> typename Map::mapped_type &bind(const Element &element, std::size_t slot, Map &map) {
+        auto *&pointer = bindingSlot(element, slot);
         if (!pointer)
             pointer = &map.try_emplace(element.id).first->second;
         auto &instance = *static_cast<typename Map::mapped_type *>(pointer);
@@ -265,10 +277,14 @@ public:
     ImageInstance &image(const Element &e) { return bind(e, 0, images); }
     ShaderToyInstance &shaderToy(const Element &e) { return bind(e, 0, shaderToys); }
     InteractionInstance &interaction(const Element &e) { return bind(e, 1, interactions); }
+    InteractionVisualState interactionVisualState(const Element &e) {
+        if (!e.interactive) return {};
+        const auto &state = interaction(e).state;
+        return {state.hover, state.pressed};
+    }
     DirtyKeyInstance &dirtyKey(const Element &e) { return bind(e, 2, dirtyKeys); }
     LayoutInstance &layout(const Element &e) { return bind(e, 0, layouts); }
-    FrameTargetInstance &frameTarget(const Element &e) { return bind(e, 3, frameTargets); }
-    PaintBoundsInstance &paintBoundsFor(const Element &e) { return bind(e, 4, paintBounds); }
+    PaintBoundsInstance &paintBoundsFor(const Element &e) { return bind(e, 3, paintBounds); }
 
     std::uint64_t bindingEpoch() const {
         // A moved-from store receives a fresh identity on its next use.
@@ -277,9 +293,22 @@ public:
         return *bindingEpoch_;
     }
 
+    // After pruning, static subtrees may never visit paintBoundsFor again.
+    // Rebind surviving entries on the first render without inserting or
+    // marking them seen. Const hit tests only read the existing binding.
+    const PaintBoundsInstance *findPaintBounds(const Element &e) {
+        auto*& slot = bindingSlot(e, 3);
+        if (!slot) {
+            const auto it = paintBounds.find(e.id);
+            if (it == paintBounds.end()) return nullptr;
+            slot = &it->second;
+        }
+        return static_cast<const PaintBoundsInstance*>(slot);
+    }
+
     const PaintBoundsInstance *findPaintBounds(const Element &e) const {
-        if (e.runtimeBindings.epoch == bindingEpoch() && e.runtimeBindings.entries[4])
-            return static_cast<const PaintBoundsInstance *>(e.runtimeBindings.entries[4]);
+        if (const auto* slot = bindingSlot(e, 3))
+            return static_cast<const PaintBoundsInstance*>(slot);
         const auto it = paintBounds.find(e.id);
         return it == paintBounds.end() ? nullptr : &it->second;
     }
@@ -491,7 +520,6 @@ public:
         markEntriesUnseen(layouts);
         markEntriesUnseen(scrollStates);
         markEntriesUnseen(sliderStates);
-        markEntriesUnseen(frameTargets);
         markEntriesUnseen(paintBounds);
         markEntriesUnseen(retainedLayers);
     }
@@ -515,7 +543,6 @@ public:
         releaseUnseenEntries(layouts, noop);
         releaseUnseenEntries(scrollStates, noop);
         releaseUnseenEntries(sliderStates, noop);
-        releaseUnseenEntries(frameTargets, noop);
         releaseUnseenEntries(paintBounds, noop);
         // Retained layers are only marked as seen while the renderer walks the
         // current tree. Releasing them here would discard every layer before
@@ -586,7 +613,6 @@ public:
         sliderStates.clear();
         timers.clear();
         dependentVisualStates.clear();
-        frameTargets.clear();
         paintBounds.clear();
         retainedLayers.clear();
     }
@@ -615,7 +641,6 @@ public:
     std::unordered_map<std::string, SliderStateInstance> sliderStates;
     std::unordered_map<std::string, TimerInstance> timers;
     std::unordered_map<std::string, DependentVisualState> dependentVisualStates;
-    std::unordered_map<std::string, FrameTargetInstance> frameTargets;
     std::unordered_map<std::string, PaintBoundsInstance> paintBounds;
     std::unordered_map<std::string, RetainedLayerInstance> retainedLayers;
 };

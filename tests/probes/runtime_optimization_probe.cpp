@@ -235,6 +235,73 @@ int main() {
         runtime.shutdown();
     }
 #endif
+    {
+        core::dsl::Runtime runtime;
+        runtime.initialize(window);
+        const auto label = [&](const std::string& text) {
+            runtime.compose("atlas", 640, 480, [&](auto& ui, const auto&) {
+                ui.stack("root").size(640, 480).content([&] {
+                    ui.text("label").position(8, 8).size(300, 32).fontSize(16).text(text);
+                });
+            });
+        };
+        const auto paint = [&](float dpi, int prepares, bool force = true) {
+            runtime.update(window, 0, 1, dpi);
+            if (force) runtime.requestFullPaint();
+            backend->beginFrame({window, core::window::nativeWindowInfo(window), 640, 480, dpi});
+            runtime.render(640, 480, dpi, {0, 0, 0, 1});
+            const auto& stats = core::render::currentRenderFrameStats();
+            if (stats.textPrepares != prepares || stats.textDraws != 1 || !stats.textBatchVertices) {
+                std::cerr << "unexpected text preparation or missing draw at DPI " << dpi
+                          << ": " << stats.textPrepares << " prepares, " << stats.textDraws << " draws\n";
+                ++failures;
+            }
+            backend->present();
+        };
+        label("Short");
+        paint(1.f, 1);
+        paint(1.f, 0);
+        paint(1.5f, 1, false);
+        paint(1.5f, 0);
+        runtime.releaseGraphicsResources(false);
+        paint(1.5f, 1);
+        label("ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789");
+        paint(1.5f, 1);
+        label("Short");
+        paint(1.f, 1);
+        // Keep geometry and text identical, changing only the line limit.
+        // A retained sibling run must miss once and show the second line.
+        const auto multiline = [&](int limit) {
+            runtime.compose("lines", 640, 480, [&](auto& ui, const auto&) {
+                ui.stack("root").size(640, 480).content([&] {
+                    for (int i = 0; i < 8; ++i)
+                        ui.text("line." + std::to_string(i)).position(10, i * 55.f).size(240, 48)
+                            .fontSize(16).text("A\nB").maxLines(limit);
+                });
+            });
+        };
+        const auto repaint = [&] {
+            runtime.update(window, 0, 1, 1);
+            runtime.requestFullPaint();
+            backend->beginFrame({window, core::window::nativeWindowInfo(window), 640, 480, 1});
+            runtime.render(640, 480, 1, {0, 0, 0, 1});
+            const auto stats = core::render::currentRenderFrameStats();
+            backend->present();
+            return stats;
+        };
+        multiline(1);
+        const auto firstLine = repaint();
+        repaint();
+        const auto stable = repaint();
+        multiline(2);
+        const auto bothLines = repaint();
+        if (!stable.retainedLayerHits || bothLines.retainedLayerHits ||
+            !firstLine.textBatchVertices || bothLines.textBatchVertices <= firstLine.textBatchVertices) {
+            std::cerr << "retained text ignored a line limit change\n";
+            ++failures;
+        }
+        runtime.shutdown();
+    }
     backend.reset();
     core::releaseInputQueue(window);
     core::window::destroyWindow(window);

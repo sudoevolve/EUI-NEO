@@ -5,6 +5,7 @@
 #include <numeric>
 #include <vector>
 namespace core::dsl::runtime {
+struct PaintBoundsInstance;
 // Conservative child bounds; exact clipping, hit shapes, and paint order are
 // still checked by the existing traversal. Rebuilt only when geometry changes.
 class SpatialIndex {
@@ -65,12 +66,18 @@ class SpatialIndex {
 
   public:
     std::uint64_t epoch = 0, geometry = 0;
+    // Same order as orderedChildren. A null slot must receive a normal update.
+    // Instance storage invalidates its epoch before erasing any bounds.
+    std::uint64_t idleEpoch = 0;
+    std::vector<const PaintBoundsInstance*> idleChildren;
     bool allBlocked = false;
     void rebuild(const std::vector<Rect> &bounds) {
         items_.clear();
         nodes_.clear();
         items_.reserve(bounds.size());
-        nodes_.reserve(bounds.size());
+        // Splitting stops at eight items. Every non-root leaf has at least
+        // four items, and a binary tree with L leaves has 2L - 1 nodes.
+        nodes_.reserve(std::max<std::size_t>(1, bounds.size() / 2));
         for (std::size_t i = 0; i < bounds.size(); ++i)
             items_.push_back({bounds[i], i});
         if (!items_.empty())

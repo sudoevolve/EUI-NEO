@@ -424,6 +424,52 @@ void preciseVirtualListOffset() {
     require(observed == 1 && regular.get() == 42.5f && offset.get() == 319999799.75, "list rebind");
 }
 
+void compositionLifetime() {
+    using namespace core::dsl;
+    Runtime runtime;
+    std::weak_ptr<int> previous;
+    Ui* view = nullptr;
+    int observed = -1;
+    for (int generation = 0; generation < 5; ++generation) {
+        const int count = generation == 2 ? 3 : 72;
+        runtime.compose("page", 400, 200, [&](Ui& ui, const Screen&) {
+            view = &ui;
+            require(previous.expired(), "old callbacks survived into new composition");
+            auto token = std::make_shared<int>(generation);
+            previous = token;
+            ui.stack("layer").position(11, 13).size(320, 180).content([&] {
+                ui.scope("panel", [&] {
+                    for (int i = 0; i < count; ++i) {
+                        auto leaf = ui.rect("item." + std::to_string(i)).position(static_cast<float>(i), 2).size(8, 9);
+                        if (i == 0) leaf.onClick([&, token] { observed = *token; });
+                    }
+                    ui.column("nested").size(80, 60).content([&] {
+                        ui.text("label").size(60, 20).text("value");
+                    });
+                    require(ui.find("page.panel.item.0") == ui.find("item.0"), "qualified scope lookup");
+                });
+            });
+        });
+        auto* hit = view->find("panel.item.0");
+        require(hit && hit->onClick && !view->find("panel.item.1")->onClick, "callback state leaked");
+        if (hit && hit->onClick) hit->onClick();
+        require(observed == generation && !previous.expired(), "new declaration did not own callback");
+        require((view->find("panel.item.71") != nullptr) == (count == 72), "stale id after shrink");
+        const auto frame = view->find("panel.item.2")->frame;
+        require(frame.x == 13 && frame.y == 15 && frame.width == 8 && frame.height == 9 &&
+                view->find("panel.label")->frame.x == 11, "mixed fixed and measured children");
+    }
+    bool caught = false;
+    try {
+        runtime.compose("page", 400, 200, [](Ui& ui, const Screen&) {
+            ui.scope("aborted", [&] { ui.rect("same"); ui.rect("same"); });
+        });
+    } catch (const std::invalid_argument&) { caught = true; }
+    require(caught && previous.expired(), "failed composition retained old resources");
+    runtime.compose("page", 400, 200, [](Ui& ui, const Screen&) { ui.rect("same").size(10, 10); });
+    require(view->find("page.same") && !view->find("aborted.same"), "failed scope was not cleared");
+}
+
 void localRootRecomposition() {
     core::dsl::Runtime runtime;
     int fixedBuilds = 0;
@@ -454,6 +500,29 @@ void localRootRecomposition() {
     page->requestRootUpdate("dynamic", [](auto&, const auto&) {});
     page->requestRootUpdate("fixed", [](auto&, const auto&) {});
     require(!runtime.applyRootUpdate() && page->find("replacement"), "conflicting roots must fall back");
+
+    runtime.compose("scoped", 400, 200, [&](auto& ui, const auto&) {
+        ui.scope("right", [&] {
+            ui.rect("field").position(180, 20).size(80, 30).focusable();
+            ui.requestFocus("field");
+        });
+        ui.scope("left", [&] {
+            ui.scope("inner", [&] {
+                ui.stack("region").size(100, 80).reactiveContent([](auto& body) {
+                    body.text("label").text("before");
+                });
+            });
+        });
+    });
+    page->scope("left", [&] {
+        const bool updated = runtime.recomposeRoot("inner.region", [](auto& ui, const auto&) {
+            ui.text("label").text("after");
+        });
+        auto* label = page->find("inner.label");
+        require(updated && label && label->text == "after", "local update duplicated the caller's scope");
+    });
+    require(page->find("left.inner.label") && !page->find("left.left.inner.label"), "scope was not restored");
+    require(page->isFocused("right.field"), "scoped update cleared focus in another region");
 }
 
 void menu() {
@@ -483,6 +552,7 @@ int main() {
     automaticComponents();
     reactiveSignals();
     reactiveFanout();
+    compositionLifetime();
     bindingAndScope();
     componentFocus();
     formAndPopup();

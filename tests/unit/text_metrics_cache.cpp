@@ -75,7 +75,8 @@ int main(int argc, char **argv) {
             }
             for (int repeat = 0; repeat < 2; ++repeat) {
                 const auto actual = core::TextPrimitive::measureTextMetrics(text, font, size);
-                if (std::fabs(actual.width - expected) > .01f) {
+                if (core::TextPrimitive::measureTextWidth(text, font, size) != actual.width ||
+                    std::fabs(actual.width - expected) > .01f) {
                     std::cerr << "FreeType advance mismatch: " << actual.width << " != " << expected
                               << '\n';
                     return 1;
@@ -86,6 +87,22 @@ int main(int argc, char **argv) {
     }
     FT_Done_Face(face);
     FT_Done_FreeType(library);
+    for (const std::string sample : {std::string{}, std::string("abc\t\nZ"), std::string(u8"中文 A🙂 e\u0301"),
+                                     std::string("truncated \xf0\x9f")}) {
+        const auto metrics = core::TextPrimitive::measureTextMetrics(sample, font, 18);
+        if (metrics.width != core::TextPrimitive::measureTextWidth(sample, font, 18) ||
+            metrics.caretX.empty() || metrics.byteIndices.size() != metrics.caretX.size() ||
+            metrics.caretX.back() != metrics.width ||
+            metrics.byteIndices.back() != static_cast<int>(sample.size())) {
+            std::cerr << "width and caret metrics disagree\n";
+            return 1;
+        }
+        if (sample == u8"中文 A🙂 e\u0301" &&
+            metrics.byteIndices != std::vector<int>{0, 3, 6, 7, 8, 12, 13, 14, 16}) {
+            std::cerr << "mixed UTF-8 caret offsets changed\n";
+            return 1;
+        }
+    }
     const std::string roleSample = "Width cache 012345 WMWM";
     const float expectedRole = core::TextPrimitive::measureTextWidth(roleSample, font, 20);
     if (std::fabs(core::TextPrimitive::measureTextWidth(roleSample, "", 20) - expectedRole) > .01f) {

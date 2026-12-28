@@ -372,6 +372,129 @@ int main() {
                         "nested table did not route scrolling to the scrollable viewport");
             }
         }
+        // A wide interactive parent builds a spatial index. Hover must leave
+        // the previous target, capture must survive a move, and reused IDs
+        // must never dispatch callbacks from a previous composition.
+        int entered = -1, exited = -1, activated = -1, frameTicks = 0, outside = 0, menus = 0;
+        const auto gridContent = [&](auto& ui, int generation, int cells, bool moved) {
+            for (int i = 0; i < cells; ++i) {
+                const int key = generation * 1000 + i;
+                ui.rect("cell." + std::to_string(i)).position(moved && i == 0 ? 730.f : i % 16 * 45.f, i / 16 * 40.f)
+                    .size(40, 35).onHover([&, key](bool hovered) { (hovered ? entered : exited) = key; })
+                    .dragThreshold(4).onContextMenu([&](const auto&, const auto&) { ++menus; })
+                    .onClick([&, key] { activated = key; });
+            }
+            ui.rect("ticker").position(750, 450).size(20, 20)
+                .onOutsidePress([&] { ++outside; }).onFrame([&](float) { ++frameTicks; });
+        };
+        const auto grid = [&](int generation, int cells) {
+            runtime.compose("grid", 800, 600, [&](auto& ui, const auto&) {
+                current = &ui;
+                ui.stack("grid").size(800, 600).content([&] { gridContent(ui, generation, cells, false); });
+            });
+            runtime.update(window, 0, 1, 1);
+        };
+        const auto motion = [&](int cell, bool down = false) {
+            core::PointerButtons buttons;
+            buttons.set(core::PointerButton::Left, down);
+            core::queuePointerMotion(window, cell % 16 * 45 + 5, cell / 16 * 40 + 5, buttons, {});
+            runtime.update(window, 1.f / 120, 1, 1);
+        };
+        grid(0, 160);
+        for (int i = 0; i < 80; ++i) motion(i);
+        require(entered == 79 && exited == 78 && frameTicks == 81, "idle leaves missed hover or frame callbacks");
+        const auto button = [&](int cell, core::PointerAction action) {
+            core::queuePointerButton(window, cell % 16 * 45 + 5, cell / 16 * 40 + 5,
+                                     core::PointerButton::Left, action, {});
+            runtime.update(window, 1.f / 120, 1, 1);
+        };
+        button(79, core::PointerAction::Press);
+        motion(7, true);
+        button(7, core::PointerAction::Release);
+        require(activated == -1 && outside == 1, "captured drag clicked another cell");
+        grid(1, 3);
+        grid(2, 160);
+        motion(0);
+        motion(6);
+        button(6, core::PointerAction::Press);
+        button(6, core::PointerAction::Release);
+        require(activated == 2006 && outside == 2, "stale grid handler after shrinking and growing");
+        // Leave the cell by less than the threshold, then drag away and back.
+        // The intermediate move still belongs to the pending context menu.
+        const auto right = [&](core::PointerAction action) {
+            core::queuePointerButton(window, 39, 5, core::PointerButton::Right, action, {});
+            runtime.update(window, 1.f / 120, 1, 1);
+        };
+        right(core::PointerAction::Press);
+        core::PointerButtons held;
+        held.set(core::PointerButton::Right, true);
+        for (int x : {41, 90, 39}) {
+            core::queuePointerMotion(window, x, 5, held, {});
+            runtime.update(window, 1.f / 120, 1, 1);
+        }
+        right(core::PointerAction::Release);
+        require(menus == 0, "drag leaving the grid cell opened a context menu");
+        right(core::PointerAction::Press);
+        right(core::PointerAction::Release);
+        require(menus == 1, "right click did not open a context menu");
+        require(runtime.recomposeRoot("grid", [&](auto& ui, const auto&) { gridContent(ui, 3, 160, true); }),
+                "grid local update failed");
+        for (auto action : {core::PointerAction::Press, core::PointerAction::Release}) {
+            core::queuePointerButton(window, 735, 5, core::PointerButton::Left, action, {});
+            runtime.update(window, 1.f / 120, 1, 1);
+        }
+        require(activated == 3000, "first press after a local move used the previous spatial index");
+        motion(8);
+        motion(9);
+        int lateTicks = 0;
+        current->find("cell.2")->onFrame = [&](float) { ++lateTicks; };
+        motion(10);
+        require(lateTicks == 1, "cached cell skipped a newly attached frame callback");
+
+        // Removing a transition from the declaration does not cancel an
+        // in-flight animation to the same target. Keep ticking it off pointer.
+        const auto fade = [&](float opacity, core::Transition transition) {
+            runtime.compose("fade", 800, 600, [&](auto& ui, const auto&) {
+                ui.rect("panel").position(100, 100).size(40, 35).opacity(opacity).transition(transition);
+            });
+            runtime.update(window, .05f, 1, 1);
+        };
+        fade(1.f, core::Transition::none());
+        fade(.2f, core::Transition::make(1.f, core::Ease::Linear));
+        fade(.2f, core::Transition::none());
+        runtime.update(window, .05f, 1, 1);
+        require(runtime.isAnimating(), "static subtree interrupted an active transition");
+        runtime.update(window, 1.f, 1, 1);
+        require(!runtime.isAnimating(), "transition did not finish");
+
+        // The controls below are in a different root from their bindings.
+        // Moving the sources must also move their hit regions without a
+        // composition of the controls themselves.
+        const auto sources = [](auto& ui, float value) {
+            ui.rect("track").size(120, 20).sliderState("track", value, 120, 20);
+            ui.rect("viewport").size(20, 120).scrollState("viewport", 100 * value, 100);
+        };
+        int knobClicks = 0, thumbClicks = 0;
+        runtime.compose("linked", 800, 600, [&](auto& ui, const auto&) {
+            ui.stack("source").size(120, 120).content([&] { sources(ui, 0.f); });
+            ui.stack("controls").size(800, 600).content([&] {
+                ui.rect("knob").position(100, 200).size(20, 20).sliderKnobFrom("track")
+                    .transformedHitTest().onClick([&] { ++knobClicks; });
+                ui.rect("thumb").position(300, 200).size(20, 20).scrollThumbFrom("viewport", 100)
+                    .transformedHitTest().onClick([&] { ++thumbClicks; });
+            });
+        });
+        runtime.update(window, 0, 1, 1);
+        require(runtime.recomposeRoot("source", [&](auto& ui, const auto&) { sources(ui, 1.f); }),
+                "source local update failed");
+        runtime.update(window, 0, 1, 1);
+        for (auto p : {core::Vec2{210, 210}, core::Vec2{310, 310}}) {
+            for (auto action : {core::PointerAction::Press, core::PointerAction::Release}) {
+                core::queuePointerButton(window, p.x, p.y, core::PointerButton::Left, action, {});
+                runtime.update(window, 1.f / 120, 1, 1);
+            }
+        }
+        require(knobClicks == 1 && thumbClicks == 1, "idle controls ignored changed slider or scroll bindings");
         runtime.shutdown();
     }
     backend.reset();

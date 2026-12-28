@@ -28,6 +28,7 @@
 #include <limits>
 #include <list>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -204,7 +205,7 @@ struct SharedTextAtlas {
     int references = 0;
 };
 
-unsigned int readUtf8Codepoint(const std::string& text, size_t& index);
+unsigned int readUtf8Codepoint(std::string_view text, size_t& index);
 
 FT_Library sharedFreeTypeLibrary() {
     static FT_Library library = [] {
@@ -740,17 +741,14 @@ bool isEmojiCodepoint(unsigned int codepoint) {
            (codepoint >= 0x2600 && codepoint <= 0x27BF);
 }
 
-bool nextCodepointIsEmojiPresentation(const std::string& text, size_t index) {
+bool nextCodepointIsEmojiPresentation(std::string_view text, size_t index) {
     if (index >= text.size()) {
         return false;
     }
-    const size_t saved = index;
-    const unsigned int next = readUtf8Codepoint(text, index);
-    (void)saved;
-    return next == 0xFE0F;
+    return readUtf8Codepoint(text, index) == 0xFE0F;
 }
 
-unsigned int readUtf8Codepoint(const std::string& text, size_t& index) {
+unsigned int readUtf8Codepoint(std::string_view text, size_t& index) {
     const unsigned char first = static_cast<unsigned char>(text[index++]);
     if (first < 0x80) {
         return first;
@@ -887,10 +885,10 @@ float loadGlyphAdvance(FontFace& face,
     return cached.advance * glyphScale;
 }
 
-std::vector<TextPrimitive::ShapedGlyph> shapeWithFallback(FontInfoHolder& holder,
-                                                          const std::string& text,
-                                                          float fontSize) {
-    std::vector<TextPrimitive::ShapedGlyph> shaped;
+// Width and caret measurements can consume glyphs as they are shaped. Layout
+// still needs the sequence for cluster boundaries, wrapping and ellipses.
+template <typename Emit>
+void forEachShapedGlyph(FontInfoHolder& holder, std::string_view text, float fontSize, Emit&& emit) {
     const float maxGlyphHeight = holder.faces.front().ascent - holder.faces.front().descent;
     size_t index = 0;
     while (index < text.size()) {
@@ -903,24 +901,27 @@ std::vector<TextPrimitive::ShapedGlyph> shapeWithFallback(FontInfoHolder& holder
         FontFace& face = holder.faces[faceIndex];
         const unsigned int glyphIndex = codepoint == '\t' ? 0 : FT_Get_Char_Index(face.face, codepoint);
         const float advance = loadGlyphAdvance(face, glyphIndex, codepoint, fontSize, maxGlyphHeight);
-        shaped.push_back({glyphIndex == 0 && codepoint == '\t' ? 0 : makeGlyphKey(faceIndex, glyphIndex),
-                          codepoint,
-                          static_cast<int>(start),
-                          static_cast<int>(index),
-                          advance,
-                          0.0f,
-                          0.0f});
+        emit(TextPrimitive::ShapedGlyph{
+            glyphIndex == 0 && codepoint == '\t' ? 0 : makeGlyphKey(faceIndex, glyphIndex),
+            codepoint, static_cast<int>(start), static_cast<int>(index), advance, 0.0f, 0.0f});
     }
-    return shaped;
+}
+
+// The same decoder also handles malformed or truncated input. Reserve by
+// codepoint rather than by bytes, especially for CJK and emoji paragraphs.
+std::size_t shapedGlyphCount(std::string_view text) {
+    std::size_t count = 0;
+    for (size_t i = 0; i < text.size(); ++count) readUtf8Codepoint(text, i);
+    return count;
 }
 
 std::vector<TextPrimitive::ShapedGlyph> shapeTextWithFontStack(FontInfoHolder& holder,
-                                                               const std::string& text,
+                                                               std::string_view text,
                                                                float fontSize) {
-    // shapeWithFallback already advances UTF-8 one codepoint at a time, so a
-    // glyph's byteEnd is the next glyph's byteStart.  Avoid rescanning every
-    // glyph to rediscover that boundary; long editable text is measured often.
-    return shapeWithFallback(holder, text, fontSize);
+    std::vector<TextPrimitive::ShapedGlyph> shaped;
+    shaped.reserve(shapedGlyphCount(text));
+    forEachShapedGlyph(holder, text, fontSize, [&](const auto& glyph) { shaped.push_back(glyph); });
+    return shaped;
 }
 
 bool isRegionalIndicator(unsigned int codepoint) {
@@ -974,24 +975,31 @@ TextLayout layoutText(const TextStyle& style, Shape&& shape) {
     while (!stopped && paragraphStart <= style.text.size()) {
         const size_t newline = style.text.find('\n', paragraphStart);
         const size_t end = newline == std::string::npos ? style.text.size() : newline;
-        std::string paragraph = style.text.substr(paragraphStart, end - paragraphStart);
-        if (!paragraph.empty() && paragraph.back() == '\r') paragraph.pop_back();
-        const auto glyphs = shape(paragraph);
+        std::string_view paragraph(style.text.data() + paragraphStart, end - paragraphStart);
+        if (!paragraph.empty() && paragraph.back() == '\r') paragraph.remove_suffix(1);
+        auto glyphs = shape(paragraph);
+        size_t lineStart = 0;
         for (size_t start = 0; start < glyphs.size();) {
             const size_t clusterEnd = textClusterEnd(glyphs, start);
             float advance = 0.0f;
             for (size_t i = start; i < clusterEnd; ++i) advance += glyphs[i].advance;
-            if (style.wrap && width > 0.0f && !result.lines.back().glyphs.empty() &&
+            if (style.wrap && width > 0.0f && start != lineStart &&
                 result.lines.back().width + advance > width) {
+                result.lines.back().glyphs.assign(glyphs.begin() + lineStart, glyphs.begin() + start);
                 if (!nextLine()) {
                     stopped = true;
                     break;
                 }
+                lineStart = start;
             }
-            auto& line = result.lines.back();
-            line.glyphs.insert(line.glyphs.end(), glyphs.begin() + start, glyphs.begin() + clusterEnd);
-            line.width += advance;
+            result.lines.back().width += advance;
             start = clusterEnd;
+        }
+        // Most labels fit on one line. Transfer that buffer directly. Wrapped
+        // paragraphs are split once per line, never once per cluster.
+        if (!stopped) {
+            if (lineStart == 0) result.lines.back().glyphs = std::move(glyphs);
+            else result.lines.back().glyphs.assign(glyphs.begin() + lineStart, glyphs.end());
         }
         if (stopped || newline == std::string::npos) break;
         if (!nextLine()) break;
@@ -1030,11 +1038,11 @@ TextLayout layoutText(const TextStyle& style, Shape&& shape) {
     return result;
 }
 
-TextPrimitive::TextMetrics makeTextMetrics(const std::string& text,
-                                           const std::vector<TextPrimitive::ShapedGlyph>& shaped) {
+TextPrimitive::TextMetrics makeTextMetrics(const std::string& text, FontInfoHolder& holder, float fontSize) {
     TextPrimitive::TextMetrics metrics;
-    metrics.byteIndices.reserve(shaped.size() + 1);
-    metrics.caretX.reserve(shaped.size() + 1);
+    const auto initialCapacity = shapedGlyphCount(text) + 1;
+    metrics.byteIndices.reserve(initialCapacity);
+    metrics.caretX.reserve(initialCapacity);
     auto addStop = [&](int byteIndex, float x) {
         byteIndex = std::clamp(byteIndex, 0, static_cast<int>(text.size()));
         if (!metrics.byteIndices.empty() && metrics.byteIndices.back() == byteIndex) {
@@ -1048,12 +1056,12 @@ TextPrimitive::TextMetrics makeTextMetrics(const std::string& text,
     addStop(0, 0.0f);
 
     float cursorX = 0.0f;
-    for (const TextPrimitive::ShapedGlyph& glyph : shaped) {
+    forEachShapedGlyph(holder, text, fontSize, [&](const TextPrimitive::ShapedGlyph& glyph) {
         const float startX = cursorX;
         cursorX += glyph.advance;
         addStop(glyph.byteStart, startX);
         addStop(glyph.byteEnd, cursorX);
-    }
+    });
 
     metrics.width = cursorX;
     addStop(static_cast<int>(text.size()), metrics.width);
@@ -1070,6 +1078,9 @@ bool appendToAtlas(AtlasPage& page,
         return true;
     }
 
+    // Wrapping cannot make a glyph wider than the atlas fit. Reject it
+    // before changing the cursor or copying pixels past the last row.
+    if (width > page.width - 2 || height > page.height - 3) return false;
     if (page.x + width + 1 >= page.width) {
         page.x = 1;
         page.y += page.rowHeight + 1;
@@ -1217,14 +1228,12 @@ struct TextPrimitive::Impl {
     void render(int windowWidth, int windowHeight);
 
     bool loadFont();
-    bool ensureGlyph(const ShapedGlyph& shaped);
-    Glyph* findGlyph(std::uint64_t key);
-    void cacheGlyph(std::uint64_t key, const Glyph& glyph);
+    const Glyph* ensureGlyph(const ShapedGlyph& shaped);
     void invalidateLayout();
     void invalidateVertices();
     void rebuildLayout();
     void rebuildVertices();
-    std::vector<ShapedGlyph> shapeText(const std::string& text);
+    std::vector<ShapedGlyph> shapeText(std::string_view text);
     void appendShapedGlyphToLine(Line& line, const ShapedGlyph& shaped, float& cursorX);
 
     static unsigned int readCodepoint(const std::string& text, size_t& index);
@@ -1245,7 +1254,43 @@ struct TextPrimitive::Impl {
     float descent_ = 0.0f;
     float lineGap_ = 0.0f;
 
-    std::unordered_map<std::uint64_t, Glyph> glyphs_;
+    // Short labels have only a few distinct glyphs. Keep them contiguous so
+    // each label does not pay for a hash table, buckets and one node per glyph.
+    // Larger alphabets retain constant-time lookup. The caller copies a hit
+    // into the line before the next insertion, so no reference escapes growth.
+    struct GlyphCache {
+        using Table = std::unordered_map<std::uint64_t, Glyph>;
+        static constexpr std::size_t smallLimit = 16;
+        std::vector<std::pair<std::uint64_t, Glyph>> small;
+        std::unique_ptr<Table> table;
+
+        const Glyph* find(std::uint64_t key) const {
+            if (table) {
+                const auto it = table->find(key);
+                return it == table->end() ? nullptr : &it->second;
+            }
+            for (const auto& entry : small)
+                if (entry.first == key) return &entry.second;
+            return nullptr;
+        }
+
+        const Glyph* add(std::uint64_t key, const Glyph& glyph) {
+            if (!table && small.size() < smallLimit) {
+                small.emplace_back(key, glyph);
+                return &small.back().second;
+            }
+            if (!table) {
+                table = std::make_unique<Table>(small.begin(), small.end(), smallLimit * 2);
+                decltype(small){}.swap(small);
+            }
+            return &table->emplace(key, glyph).first->second;
+        }
+
+        void clear() {
+            table.reset();
+            small.clear();
+        }
+    } glyphs_;
 
     std::vector<Line> lines_;
     std::vector<float> vertices_;
@@ -1267,8 +1312,7 @@ bool TextPrimitive::Impl::initialize() {
 void TextPrimitive::Impl::destroy() {
     releaseSharedTextAtlas();
     fontInfoStorage_.reset();
-    glyphs_.clear();
-    glyphs_.rehash(0);
+    glyphs_ = {};
     lines_.clear();
     vertices_.clear();
     measuredSize_ = {};
@@ -1299,9 +1343,8 @@ void TextPrimitive::Impl::setText(const std::string& text) {
     // 仍保留栅格化结果，因此清理实例缓存不会重复分配 GPU atlas。
     // Keep a bounded working set across numeric/virtual-row updates. Font
     // changes still clear it in loadFont(); large documents cannot pin it.
-    if (glyphs_.size() > 256u) {
+    if (glyphs_.table && glyphs_.table->size() > 256u) {
         glyphs_.clear();
-        glyphs_.rehash(0);
     }
     if (lines_.capacity() > 256u) {
         std::vector<Line>().swap(lines_);
@@ -1494,28 +1537,31 @@ float TextPrimitive::Impl::measureTextWidth(const std::string& text,
                                       const std::string& fontFamily,
                                       float fontSize,
                                       int fontWeight) {
-    return measureTextMetrics(text, fontFamily, fontSize, fontWeight).width;
+    if (text.empty()) return 0.0f;
+    const float size = std::max(1.0f, fontSize);
+    auto holder = loadSharedFontStack(resolveFontPath(fontFamily, fontWeight), size);
+    if (!holder || holder->faces.empty()) return 0.0f;
+    float width = 0.0f;
+    forEachShapedGlyph(*holder, text, size, [&](const ShapedGlyph& glyph) { width += glyph.advance; });
+    return width;
 }
 
 TextPrimitive::TextMetrics TextPrimitive::Impl::measureTextMetrics(const std::string& text,
                                                              const std::string& fontFamily,
                                                              float fontSize,
                                                              int fontWeight) {
-    TextMetrics empty;
-    empty.byteIndices = {0};
-    empty.caretX = {0.0f};
     if (text.empty()) {
-        return empty;
+        return {0.0f, {0}, {0.0f}};
     }
 
     const float size = std::max(1.0f, fontSize);
     const std::string fontPath = resolveFontPath(fontFamily, fontWeight);
     auto holder = loadSharedFontStack(fontPath, size);
     if (!holder || holder->faces.empty()) {
-        return empty;
+        return {0.0f, {0}, {0.0f}};
     }
 
-    return makeTextMetrics(text, shapeTextWithFontStack(*holder, text, size));
+    return makeTextMetrics(text, *holder, size);
 }
 
 Vec2 TextPrimitive::Impl::measureTextSize(const TextStyle& style) {
@@ -1540,7 +1586,7 @@ Vec2 TextPrimitive::Impl::measureTextSize(const TextStyle& style) {
     const std::string fontPath = resolveFontPath(style.fontFamily, style.fontWeight);
     const auto holder = loadSharedFontStack(fontPath, style.fontSize);
     if (!holder || holder->faces.empty()) return {};
-    const TextLayout layout = layoutText(style, [&](const std::string& text) {
+    const TextLayout layout = layoutText(style, [&](std::string_view text) {
         return shapeTextWithFontStack(*holder, text, std::max(1.0f, style.fontSize));
     });
     const Vec2 measuredSize = layout.size;
@@ -1633,42 +1679,37 @@ bool TextPrimitive::Impl::loadFont() {
     return true;
 }
 
-bool TextPrimitive::Impl::ensureGlyph(const ShapedGlyph& shaped) {
-    if (shaped.key == 0) {
-        return true;
-    }
-    if (findGlyph(shaped.key)) {
-        return true;
-    }
+const TextPrimitive::Glyph* TextPrimitive::Impl::ensureGlyph(const ShapedGlyph& shaped) {
+    if (shaped.key == 0) return nullptr;
+    if (const auto* existing = glyphs_.find(shaped.key)) return existing;
 
     if (fontDirty_ && !loadFont()) {
-        return false;
+        return nullptr;
     }
 
     auto holder = std::static_pointer_cast<FontInfoHolder>(fontInfoStorage_);
     if (!holder || holder->faces.empty()) {
-        return false;
+        return nullptr;
     }
 
     const size_t faceIndex = faceIndexFromGlyphKey(shaped.key);
     const unsigned int glyphIndex = glyphIndexFromGlyphKey(shaped.key);
     if (faceIndex >= holder->faces.size()) {
-        return false;
+        return nullptr;
     }
 
     FontFace& face = holder->faces[faceIndex];
     Glyph glyph;
+    const auto cacheGlyph = [&] { return glyphs_.add(shaped.key, glyph); };
     glyph.advance = shaped.advance;
     glyph.colored = face.colored;
 
     if (glyphIndex == 0 || shaped.codepoint == ' ' || shaped.codepoint == '\t') {
-        cacheGlyph(shaped.key, glyph);
-        return true;
+        return cacheGlyph();
     }
 
     if (FT_Load_Glyph(face.face, glyphIndex, kGlyphLoadFlags) != 0) {
-        cacheGlyph(shaped.key, glyph);
-        return true;
+        return cacheGlyph();
     }
 
     FT_GlyphSlot slot = face.face->glyph;
@@ -1676,8 +1717,7 @@ bool TextPrimitive::Impl::ensureGlyph(const ShapedGlyph& shaped) {
 
     if (slot->format != FT_GLYPH_FORMAT_BITMAP) {
         if (FT_Render_Glyph(slot, FT_RENDER_MODE_NORMAL) != 0) {
-            cacheGlyph(shaped.key, glyph);
-            return true;
+            return cacheGlyph();
         }
     }
 
@@ -1698,8 +1738,7 @@ bool TextPrimitive::Impl::ensureGlyph(const ShapedGlyph& shaped) {
     }
 
     if (bitmap.width == 0 || bitmap.rows == 0 || !bitmap.buffer) {
-        cacheGlyph(shaped.key, glyph);
-        return true;
+        return cacheGlyph();
     }
 
     const std::string cacheKey = glyphCacheKey(face, style_.fontSize, glyphIndex, colorBitmap);
@@ -1710,14 +1749,12 @@ bool TextPrimitive::Impl::ensureGlyph(const ShapedGlyph& shaped) {
         glyph.v0 = cached->second.v0;
         glyph.u1 = cached->second.u1;
         glyph.v1 = cached->second.v1;
-        cacheGlyph(shaped.key, glyph);
-        return true;
+        return cacheGlyph();
     }
 
     if (colorBitmap) {
         if (!ensureAtlasPage(atlas.gray, kGrayAtlasSize, kGrayAtlasSize, 1)) {
-            cacheGlyph(shaped.key, glyph);
-            return true;
+            return cacheGlyph();
         }
         if (atlas.gray.usedWidth == 0 || atlas.gray.usedHeight == 0) {
             atlas.gray.pixels.resize(static_cast<std::size_t>(atlas.gray.width) * atlas.gray.channels, 0);
@@ -1726,53 +1763,30 @@ bool TextPrimitive::Impl::ensureGlyph(const ShapedGlyph& shaped) {
             atlas.gray.generation = ++textAtlasGenerationCounter();
         }
         if (!ensureAtlasPage(atlas.color, kColorAtlasSize, kColorAtlasSize, 4)) {
-            cacheGlyph(shaped.key, glyph);
-            return true;
+            return cacheGlyph();
         }
         std::vector<unsigned char> rgba = copyBgraBitmapAsRgba(bitmap);
         if (rgba.empty()) {
-            cacheGlyph(shaped.key, glyph);
-            return true;
+            return cacheGlyph();
         }
         if (!appendToAtlas(atlas.color, rgba.data(), static_cast<int>(bitmap.width), static_cast<int>(bitmap.rows), 4, glyph)) {
-            cacheGlyph(shaped.key, glyph);
-            return true;
+            return cacheGlyph();
         }
         atlas.color.glyphs[cacheKey] = glyph;
     } else if (bitmap.pixel_mode == FT_PIXEL_MODE_GRAY) {
         if (!ensureAtlasPage(atlas.gray, kGrayAtlasSize, kGrayAtlasSize, 1)) {
-            cacheGlyph(shaped.key, glyph);
-            return true;
+            return cacheGlyph();
         }
         std::vector<unsigned char> gray = copyGrayBitmap(bitmap);
         if (gray.empty()) {
-            cacheGlyph(shaped.key, glyph);
-            return true;
+            return cacheGlyph();
         }
         if (!appendToAtlas(atlas.gray, gray.data(), static_cast<int>(bitmap.width), static_cast<int>(bitmap.rows), 1, glyph)) {
-            cacheGlyph(shaped.key, glyph);
-            return true;
+            return cacheGlyph();
         }
         atlas.gray.glyphs[cacheKey] = glyph;
-    } else {
-        cacheGlyph(shaped.key, glyph);
-        return true;
     }
-
-    cacheGlyph(shaped.key, glyph);
-    return true;
-}
-
-TextPrimitive::Glyph* TextPrimitive::Impl::findGlyph(std::uint64_t key) {
-    const auto it = glyphs_.find(key);
-    return it == glyphs_.end() ? nullptr : &it->second;
-}
-
-void TextPrimitive::Impl::cacheGlyph(std::uint64_t key, const Glyph& glyph) {
-    if (key == 0) {
-        return;
-    }
-    glyphs_[key] = glyph;
+    return cacheGlyph();
 }
 
 void TextPrimitive::Impl::invalidateLayout() {
@@ -1786,15 +1800,32 @@ void TextPrimitive::Impl::rebuildLayout() {
         return;
     }
 
-    lines_.clear();
-    const TextLayout layout = layoutText(style_, [&](const std::string& text) { return shapeText(text); });
+    // Reuse a short label's glyph storage across edits. Release a document's
+    // old lines before shaping its replacement to avoid retaining two copies.
+    if (lines_.size() > 1 || (!lines_.empty() && lines_.front().glyphs.capacity() > 64))
+        lines_.clear();
+    const TextLayout layout = layoutText(style_, [&](std::string_view text) { return shapeText(text); });
     measuredSize_ = layout.size;
     truncated_ = layout.truncated;
-    for (const auto& source : layout.lines) {
-        Line line;
+    if (!glyphs_.table && glyphs_.small.empty() && layout.lines.size() == 1) {
+        const auto count = layout.lines.front().glyphs.size();
+        if (count <= GlyphCache::smallLimit) glyphs_.small.reserve(count);
+    }
+    lines_.resize(layout.lines.size());
+    for (size_t i = 0; i < layout.lines.size(); ++i) {
+        const auto& source = layout.lines[i];
+        auto& line = lines_[i];
+        line.glyphs.clear();
+        line.width = line.inkTop = line.inkBottom = 0.0f;
+        line.hasInk = false;
+        if (line.glyphs.capacity() == 0 || source.glyphs.size() > 64) {
+            const auto ink = std::count_if(source.glyphs.begin(), source.glyphs.end(), [](const auto& glyph) {
+                return glyph.key != 0 && glyph.codepoint != ' ' && glyph.codepoint != '\t';
+            });
+            line.glyphs.reserve(static_cast<std::size_t>(ink));
+        }
         float cursorX = 0.0f;
         for (const auto& glyph : source.glyphs) appendShapedGlyphToLine(line, glyph, cursorX);
-        lines_.push_back(std::move(line));
     }
     layoutDirty_ = false;
     invalidateVertices();
@@ -1806,6 +1837,15 @@ void TextPrimitive::Impl::invalidateVertices() {
 
 void TextPrimitive::Impl::rebuildVertices() {
     vertices_.clear();
+    // Unclipped glyphs always emit two triangles of five-float vertices.
+    // Clipped labels can contain arbitrarily long hidden tails.
+    if (vertices_.capacity() == 0 && (style_.overflow == core::overflow::Visible || style_.maxWidth <= 0.0f)) {
+        constexpr std::size_t floatsPerGlyph = 6 * 5;
+        std::size_t glyphCount = 0;
+        for (const auto& line : lines_) glyphCount += line.glyphs.size();
+        if (glyphCount <= vertices_.max_size() / floatsPerGlyph)
+            vertices_.reserve(glyphCount * floatsPerGlyph);
+    }
     const float lineHeight = style_.lineHeight > 0.0f ? style_.lineHeight : style_.fontSize * 1.2f;
     const auto close = [](float left, float right) {
         return std::fabs(left - right) <= 0.0001f;
@@ -1939,7 +1979,7 @@ void TextPrimitive::Impl::rebuildVertices() {
     verticesDirty_ = false;
 }
 
-std::vector<TextPrimitive::ShapedGlyph> TextPrimitive::Impl::shapeText(const std::string& text) {
+std::vector<TextPrimitive::ShapedGlyph> TextPrimitive::Impl::shapeText(std::string_view text) {
     if (fontDirty_ && !loadFont()) {
         return {};
     }
@@ -1951,14 +1991,8 @@ std::vector<TextPrimitive::ShapedGlyph> TextPrimitive::Impl::shapeText(const std
 }
 
 void TextPrimitive::Impl::appendShapedGlyphToLine(Line& line, const ShapedGlyph& shaped, float& cursorX) {
-    if (!ensureGlyph(shaped)) {
-        cursorX += shaped.advance;
-        line.width = cursorX;
-        return;
-    }
-
-    const Glyph* glyph = findGlyph(shaped.key);
-    if (glyph && shaped.key != 0 && shaped.codepoint != ' ' && shaped.codepoint != '\t') {
+    const Glyph* glyph = ensureGlyph(shaped);
+    if (glyph && shaped.codepoint != ' ' && shaped.codepoint != '\t') {
         line.glyphs.push_back({*glyph, cursorX + shaped.xOffset, shaped.yOffset});
         const float top = shaped.yOffset + glyph->yOffset;
         const float bottom = top + glyph->height;
