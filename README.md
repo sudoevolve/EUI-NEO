@@ -22,8 +22,6 @@
 
 EUI-NEO is a cross-platform C++17 framework for native desktop UIs. It provides a declarative DSL and reusable components. Each build selects one window backend, GLFW or SDL2, and one renderer, OpenGL or Vulkan.
 
-The current interaction benchmark reports lower CPU time in selected scenarios and about 97% fewer dynamic-allocation bytes requested during a 1,000-rectangle composition, compared with baseline `51304fb`. It was measured on Windows 10 with MSVC Release, GLFW, and OpenGL. These results describe that machine and configuration, not performance across other platforms, backends, or devices. See the [benchmark report](docs/internal/benchmarks/2026-12-28-interaction-memory.md) for the full results and limits.
-
 ## Preview
 
 |  |  |

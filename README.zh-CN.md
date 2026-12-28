@@ -24,8 +24,6 @@
 
 EUI-NEO 是面向原生桌面 UI 的跨平台 C++17 框架，提供声明式 DSL 和可复用组件。每个构建配置选择一个窗口后端（GLFW 或 SDL2）和一个渲染后端（OpenGL 或 Vulkan）。
 
-当前交互基准显示，若干场景的 CPU 用时有所下降；与基线提交 `51304fb` 相比，1,000 个矩形单次重组时的动态内存申请字节数约减少 97%。测试使用 Windows 10、MSVC Release、GLFW 和 OpenGL。这些结果只描述该机器和配置，不能代表其他平台、后端或设备。完整数据和限制见[基准报告](docs/internal/benchmarks/2026-12-28-interaction-memory.md)。
-
 ## 预览
 
 |                               |                               |
