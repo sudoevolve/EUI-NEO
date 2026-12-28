@@ -2,7 +2,7 @@
 
 从[集成指南](guides/integration.md)开始。本文档对应当前源码，发布版本见 [Releases](https://github.com/sudoevolve/EUI-NEO/releases)。
 
-[v0.6.8 更新与升级指南](releases/v0.6.8.md) 包含下载选择、性能对照和升级注意事项。
+[v0.6.9 更新与升级指南](releases/v0.6.9.md) 包含本版变化、下载选择和升级注意事项。
 
 ## 入门接入
 

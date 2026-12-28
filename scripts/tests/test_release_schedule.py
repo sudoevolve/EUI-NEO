@@ -135,13 +135,37 @@ class ScheduledReleaseTests(unittest.TestCase):
 
     def test_prepare_creates_only_draft(self):
         with tempfile.TemporaryDirectory() as directory:
-            with patch.dict(os.environ, GITHUB_OUTPUT=str(Path(directory) / 'output')), \
+            with patch.dict(os.environ, GITHUB_OUTPUT=str(Path(directory) / 'output'), EUI_RELEASE_TAG='v0.6.9'), \
                     patch.object(prepare.subprocess, 'run') as run:
                 run.side_effect = [subprocess.CompletedProcess([], 1, '', 'not found'),
                                    subprocess.CompletedProcess([], 0)]
                 prepare.main()
                 self.assertIn('--draft', run.call_args.args[0])
-                self.assertIn('scheduled=true', (Path(directory) / 'output').read_text())
+                self.assertIn('scheduled=false', (Path(directory) / 'output').read_text())
+
+    def test_release_inputs_match_project_version_and_have_notes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'CMakeLists.txt').write_text('project(EUI-NEO VERSION 0.6.9)\n', encoding='utf-8')
+            notes = root / 'docs' / 'releases' / 'v0.6.9.md'
+            notes.parent.mkdir(parents=True)
+            notes.write_text('# EUI-NEO v0.6.9\n', encoding='utf-8')
+            self.assertEqual(prepare.validate_release_inputs('v0.6.9', root), notes)
+            prerelease_notes = root / 'docs' / 'releases' / 'v0.6.9-rc1.md'
+            prerelease_notes.write_text('# EUI-NEO v0.6.9-rc1\n', encoding='utf-8')
+            self.assertEqual(prepare.validate_release_inputs('v0.6.9-rc1', root), prerelease_notes)
+
+    def test_release_inputs_reject_mismatched_tag_and_empty_notes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'CMakeLists.txt').write_text('project(EUI-NEO VERSION 0.6.9)\n', encoding='utf-8')
+            notes = root / 'docs' / 'releases' / 'v0.6.9.md'
+            notes.parent.mkdir(parents=True)
+            notes.write_text('  \n', encoding='utf-8')
+            with self.assertRaises(RuntimeError):
+                prepare.validate_release_inputs('v0.6.8', root)
+            with self.assertRaises(RuntimeError):
+                prepare.validate_release_inputs('v0.6.9', root)
 
 
 if __name__ == '__main__':
