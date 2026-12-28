@@ -1,7 +1,5 @@
 # EUI-NEO
 
-> **Open to work:** I am looking for opportunities in embedded systems, Linux application development, or Qt development. Referrals and opportunities are welcome!
-
 <p align="center">
   <img src="assets/icon.svg" width="104" alt="EUI icon">
 </p>
@@ -22,7 +20,9 @@
   <a href="https://sudoevolve.github.io/EUI-NEO/">Website</a>
 </p>
 
-EUI-NEO is a cross-platform, high-performance, low-overhead C++17 UI framework with GLFW/SDL2 window backends and OpenGL/Vulkan render backends.
+EUI-NEO is a cross-platform C++17 framework for native desktop UIs. It provides a declarative DSL and reusable components. Each build selects one window backend, GLFW or SDL2, and one renderer, OpenGL or Vulkan.
+
+The current interaction benchmark reports lower CPU time in selected scenarios and about 97% fewer dynamic-allocation bytes requested during a 1,000-rectangle composition, compared with baseline `51304fb`. It was measured on Windows 10 with MSVC Release, GLFW, and OpenGL. These results describe that machine and configuration, not performance across other platforms, backends, or devices. See the [benchmark report](docs/internal/benchmarks/2026-12-28-interaction-memory.md) for the full results and limits.
 
 ## Preview
 
@@ -38,7 +38,10 @@ Requirements:
 
 - CMake 3.14+
 - A C++17 compiler: MSVC 19.29+ (Visual Studio 2019 16.11+), GCC/MinGW-w64 12+, or Clang 14+
-- OpenGL development files for the default renderer
+- Windows builds need the Windows SDK. macOS builds need Xcode Command Line Tools and a CMake-detectable CURL installation.
+- The default configuration uses GLFW + OpenGL. Linux builds also need development packages for OpenGL/EGL, CURL, X11, Wayland, and GLib/GIO because tray support is enabled by default. The [platform dependency guide](docs/development/build-and-release.md) has the complete Ubuntu/Debian install command, including optional backend tools and audio runtime packages.
+
+SDL2 and Vulkan are build-time choices. SDL2 needs its development package or a dependency mode that allows CMake to fetch it. Vulkan needs the Vulkan SDK and `glslangValidator` on the build machine. See the [integration guide](docs/guides/integration.md) before changing the defaults.
 
 Add EUI-NEO under `3rd/EUI-NEO`, then create:
 
@@ -181,3 +184,7 @@ Thank you to everyone who has contributed code, improved the documentation, repo
 <a href="https://github.com/sudoevolve/EUI-NEO/graphs/contributors">
   <img alt="EUI-NEO contributors" src="https://contrib.rocks/image?repo=sudoevolve/eui-neo&max=100&columns=10">
 </a>
+
+## About the author
+
+Open to work. I am looking for opportunities in embedded systems, Linux application development, or Qt development. Referrals and opportunities are welcome.

@@ -1,7 +1,5 @@
 # EUI-NEO
 
-> **求职中：** 我正在寻找嵌入式开发、Linux 应用开发或 Qt 开发相关岗位，欢迎交流与推荐！
-
 <p align="center">
   <img src="assets/icon.svg" width="104" alt="EUI icon">
 </p>
@@ -24,7 +22,9 @@
   <a href="https://atomgit.com/sudoevolve/EUI-NEO">AtomGit镜像</a>
 </p>
 
-EUI-NEO 是一个基于 C++17 的跨平台高性能轻量级 UI 框架，支持 GLFW/SDL2 窗口后端和 OpenGL/Vulkan 渲染后端。
+EUI-NEO 是面向原生桌面 UI 的跨平台 C++17 框架，提供声明式 DSL 和可复用组件。每个构建配置选择一个窗口后端（GLFW 或 SDL2）和一个渲染后端（OpenGL 或 Vulkan）。
+
+当前交互基准显示，若干场景的 CPU 用时有所下降；与基线提交 `51304fb` 相比，1,000 个矩形单次重组时的动态内存申请字节数约减少 97%。测试使用 Windows 10、MSVC Release、GLFW 和 OpenGL。这些结果只描述该机器和配置，不能代表其他平台、后端或设备。完整数据和限制见[基准报告](docs/internal/benchmarks/2026-12-28-interaction-memory.md)。
 
 ## 预览
 
@@ -40,7 +40,10 @@ EUI-NEO 是一个基于 C++17 的跨平台高性能轻量级 UI 框架，支持 
 
 - CMake 3.14+
 - 支持 C++17 的编译器：MSVC 19.29+（Visual Studio 2019 16.11+）、GCC/MinGW-w64 12+ 或 Clang 14+
-- 默认渲染器所需的 OpenGL 开发文件
+- Windows 构建需要 Windows SDK。macOS 构建需要 Xcode Command Line Tools，并且 CMake 能检测到 CURL。
+- 默认配置使用 GLFW + OpenGL。Linux 构建还需要 OpenGL/EGL、CURL、X11、Wayland 和 GLib/GIO 的开发包，因为系统托盘默认启用。[平台依赖指南](docs/development/build-and-release.md)提供完整的 Ubuntu/Debian 安装命令，其中也包含可选后端工具和音频运行库。
+
+SDL2 和 Vulkan 由构建配置选择。SDL2 需要开发包，或使用允许下载依赖的构建模式。Vulkan 需要构建机安装 Vulkan SDK 和 `glslangValidator`。修改默认后端前请查看[集成指南](docs/guides/integration.md)。
 
 把 EUI-NEO 放到 `3rd/EUI-NEO`，然后创建：
 
@@ -183,3 +186,7 @@ EUI-NEO 的原创源码采用 Apache License 2.0。`3rd/` 下的第三方代码�
 <a href="https://github.com/sudoevolve/EUI-NEO/graphs/contributors">
   <img alt="EUI-NEO 贡献者" src="https://contrib.rocks/image?repo=sudoevolve/eui-neo&max=100&columns=10">
 </a>
+
+## 作者信息
+
+求职中，正在寻找嵌入式开发、Linux 应用开发或 Qt 开发相关岗位，欢迎交流与推荐。
