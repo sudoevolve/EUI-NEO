@@ -120,9 +120,13 @@ inline void Runtime::inspectPointer(const PointerEvent& event, float scale, core
     for (auto it = roots.rbegin(); it != roots.rend(); ++it)
         if (pickLayout(**it, event, scale, {}, false)) break;
     debug.level = debug.path.empty() ? 0 : debug.path.size() - 1;
-    // Keep the complete ancestry, including implementation details such as ".hit".
+    // Group internal labels and hit areas with their component, but never climb
+    // from user-provided content into the enclosing viewport, card or list.
     for (std::size_t i = debug.path.size(); i > 0; --i) {
-        if (debug.components.count(debug.path[i - 1].id)) { debug.level = i - 1; break; }
+        const auto boundary = debug.boundaries.find(debug.path[i - 1].id);
+        if (boundary == debug.boundaries.end()) continue;
+        if (boundary->second == Ui::Inspector::Boundary::Component) debug.level = i - 1;
+        break;
     }
     const auto* next = debug.selected();
     debug.locked = press && next;

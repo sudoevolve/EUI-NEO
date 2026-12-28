@@ -144,7 +144,7 @@ public:
                     .margin(0.0f, 0.0f, style_.inset, style_.inset);
                 content.content([&] {
                     if (content_) {
-                        content_();
+                        ui_.componentContent(content_);
                     }
                 }).build();
             })

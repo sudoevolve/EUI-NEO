@@ -184,7 +184,7 @@ public:
                             .build();
 
                         if (content_) {
-                            content_();
+                            ui_.componentContent(content_);
                         } else {
                             ui_.text(id_ + ".title")
                                 .x(metrics_.spacing.panel)

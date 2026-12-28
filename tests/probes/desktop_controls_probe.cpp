@@ -175,7 +175,10 @@ int main() {
                 components::scrollView(ui, "viewport").y(220).size(280, 100)
                     .offset(inspectOffset).onChange([&](float value) { inspectOffset = value; })
                     .contentHeight(400).content([](core::dsl::Ui& body) {
-                        body.rect("spacer").size(200, 120);
+                        body.column("samples").size(200, 120).content([&] {
+                            body.text("heading").size(200, 60).text("Heading");
+                            body.text("single").size(200, 60).text("Single line");
+                        });
                         components::checkbox(body, "scrolled").size(160, 36);
                     });
             });
@@ -203,10 +206,35 @@ int main() {
             selection = current->inspectedElement();
             require(selection && selection->id == "inspect.box" && selection->padding.right == 6, "inspector parent selection");
         } else require(false, "no parent picker");
+        select(40, 245);
+        selection = current->inspectedElement();
+        require(selection && selection->id == "inspect.heading" && selection->bounds.height == 60 &&
+                picked == selection->id, "viewport swallowed a nested text node");
+        select(40, 295);
+        selection = current->inspectedElement();
+        require(selection && selection->id == "inspect.single" && picked == selection->id,
+                "adjacent text rows must be individually selectable");
+        const auto chooseLevel = [&](const char* action) {
+            const auto* control = current->find(std::string("__euiInspector.") + action);
+            if (control) select(control->frame.x+8, control->frame.y+8);
+            const auto* node = current->inspectedElement();
+            return node ? node->id : std::string{};
+        };
+        require(chooseLevel("parent") == "inspect.samples" &&
+                chooseLevel("parent") == "inspect.viewport.content" &&
+                chooseLevel("parent") == "inspect.viewport" &&
+                chooseLevel("child") == "inspect.viewport.content", "viewport ancestry was lost");
         core::queuePointerMotion(window, 60, 520, {}, {});
         core::queueTouchScrollInput(window, 0, -160);
         runtime.update(window, 0, 1, 2);
         require(inspectOffset == 80, "inspector blocked viewport scrolling at 2x DPI");
+        inspect();
+        core::queuePointerButton(window, 60, 460, core::PointerButton::Left, core::PointerAction::Press, {});
+        core::queuePointerButton(window, 60, 460, core::PointerButton::Left, core::PointerAction::Release, {});
+        runtime.update(window, 0, 1, 2);
+        selection = current->inspectedElement();
+        require(selection && selection->id == "inspect.single" && selection->bounds.y == 200,
+                "partially clipped text lost scroll transform or DPI conversion");
         inspect();
         core::queuePointerButton(window, 60, 550, core::PointerButton::Left, core::PointerAction::Press, {});
         core::queuePointerButton(window, 60, 550, core::PointerButton::Left, core::PointerAction::Release, {});

@@ -93,7 +93,7 @@ public:
                     }
                     const float w = row.full ? inner : controlWidth;
                     ui_.stack(rowId + ".content").size(w, h).content([&] {
-                        if (row.content) row.content(ui_, w, h);
+                        if (row.content) ui_.componentContent(row.content, ui_, w, h);
                     }).build();
                 }).build();
             }

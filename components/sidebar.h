@@ -118,7 +118,7 @@ public:
                                     .clip()
                                     .content([&] {
                                         if (content_) {
-                                            content_(ui_, contentWidth, bodyHeight);
+                                            ui_.componentContent(content_, ui_, contentWidth, bodyHeight);
                                         }
                                     })
                                     .build();

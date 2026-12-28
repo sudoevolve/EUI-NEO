@@ -38,10 +38,20 @@ inline const std::initializer_list<std::string_view> files[] = {
 };
 
 inline std::string starterFor(const std::string& source) {
-    const auto begin = source.find("components::");
-    const auto end = source.find('(', begin);
-    if (begin == std::string::npos || end == std::string::npos) return {};
-    const auto factory = source.substr(begin, end-begin+1);
+    constexpr std::string_view textPrefix = "\nui.text(\"";
+    const auto text = source.find(textPrefix);
+    std::string factory;
+    if (text != std::string::npos) {
+        const auto start = text + textPrefix.size();
+        const auto end = source.find('"', start);
+        if (end == std::string::npos) return {};
+        factory = "ui.text(\"example." + source.substr(start, end - start) + "\")";
+    } else {
+        const auto begin = source.find("components::");
+        const auto end = source.find('(', begin);
+        if (begin == std::string::npos || end == std::string::npos) return {};
+        factory = source.substr(begin, end-begin+1);
+    }
     // Keep the selected input mode or numeric base when simplifying the example.
     std::string_view variant;
     if (factory == "components::input(" || factory == "components::stepper(") {
@@ -68,11 +78,18 @@ inline std::string sourceFor(const std::string& id) {
         if (*file.begin() == "gallery_starters.h") continue;
         for (auto line = file.begin()+1; line != file.end(); ++line) {
             const auto start = line->find_first_not_of(" \t");
-            if (start == std::string_view::npos || line->substr(start,12) != "components::") continue;
+            if (start == std::string_view::npos) continue;
             const auto call = line->substr(start);
-            const auto args = call.find(", ");
-            if (args == std::string_view::npos) continue;
-            const auto argument = call.substr(args+2);
+            constexpr std::string_view textCall = "ui.text(";
+            std::string_view argument;
+            if (call.substr(0, textCall.size()) == textCall) {
+                argument = call.substr(textCall.size());
+            } else if (call.substr(0, 12) == "components::") {
+                const auto args = call.find(", ");
+                if (args == std::string_view::npos) continue;
+                argument = call.substr(args+2);
+            } else continue;
+            if (argument.empty()) continue;
             const auto close = argument.find('"', 1);
             const bool matches = (!argument.empty() && argument.front() == '"' && close != std::string_view::npos &&
                                   endsWith(argument.substr(1,close-1))) ||

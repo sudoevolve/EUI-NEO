@@ -189,7 +189,7 @@ public:
                                 .position(frame.x, frame.y - currentOffset)
                                 .size(frame.width, frame.height)
                                 .content([&] {
-                                    item_(ui_, itemId, static_cast<std::int64_t>(index), frame.width, frame.height);
+                                    ui_.componentContent(item_, ui_, itemId, static_cast<std::int64_t>(index), frame.width, frame.height);
                                 })
                                 .build();
                         }

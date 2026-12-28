@@ -201,7 +201,7 @@ public:
                                 .y(static_cast<float>(absoluteY - scrollOrigin))
                                 .size(contentWidth, rowHeight)
                                 .content([&] {
-                                    row_(ui_, rowId, index, contentWidth, rowHeight);
+                                    ui_.componentContent(row_, ui_, rowId, index, contentWidth, rowHeight);
                                 })
                                 .build();
                             ++slot;

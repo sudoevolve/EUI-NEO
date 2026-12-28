@@ -45,7 +45,7 @@ inline bool Runtime::recomposeRoot(const std::string& id, ComposeFn&& children) 
     forEachElement(*root, [&](const Element& e) {
         if (&e != root) {
             ui_.index_.erase(e.id);
-            if (ui_.inspector_.enabled) ui_.inspector_.components.erase(e.id);
+            if (ui_.inspector_.enabled) ui_.inspector_.boundaries.erase(e.id);
         }
     });
     root->orderedChildren.clear();

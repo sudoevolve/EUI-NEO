@@ -7,6 +7,19 @@ namespace gallery {
 // Each statement is copied independently into a compose(eui::Ui& ui, ...) body.
 // Keep them executable so the unit suite also checks the public API and IDs.
 inline void buildStarters(eui::Ui& ui) {
+    ui.text("example.txt.display").text("Gallery Title").fontSize(48.f).lineHeight(58.f);
+    ui.text("example.txt.h1").text("Section Header").fontSize(36.f).lineHeight(46.f);
+    ui.text("example.txt.h2").text("Component Name").fontSize(28.f).lineHeight(38.f);
+    ui.text("example.txt.body").text("Body text").fontSize(20.f).lineHeight(30.f);
+    ui.text("example.txt.small").text("Secondary metadata").fontSize(15.f).lineHeight(24.f);
+    ui.text("example.txt.overflow.title").text("Text Overflow").fontSize(22.f);
+    ui.text("example.txt.overflow.clip").size(160.f, 28.f).text("Clip text at the edge of the box")
+        .fontSize(20.f).lineHeight(28.f).overflow(eui::overflow::Clip);
+    ui.text("example.txt.overflow.ellipsis").width(160.f).text("Truncate a long line of text")
+        .fontSize(20.f).lineHeight(28.f).maxLines(1).overflow(eui::overflow::Ellipsis);
+    ui.text("example.txt.overflow.multiline").width(160.f).text("Wrap a long paragraph over two lines and truncate the rest")
+        .fontSize(20.f).lineHeight(28.f).wrap().maxLines(2).overflow(eui::overflow::Ellipsis);
+
     components::button(ui, "example.button")
         .size(160, 44).text("Save")
         .onClick([] { /* Save changes here. */ });

@@ -32,6 +32,18 @@ int main() {
             return 1;
         }
     }
+    for (const auto* key : {"display", "h1", "h2", "body", "small", "overflow.title",
+                            "overflow.clip", "overflow.ellipsis", "overflow.multiline"}) {
+        const auto id = std::string("txt.") + key;
+        const auto code = gallery::sourceFor("gallery.pages.style." + id);
+        const auto starter = gallery::starterFor(code);
+        if (code.find("\nui.text(\"" + id + "\")") == std::string::npos ||
+            starter.find("ui.text(\"example." + id + "\")") != 0 ||
+            !ui.find("example." + id) || code.find("scrollView") != std::string::npos) {
+            std::cerr << "Wrong source for Style row: " << id << '\n';
+            return 6;
+        }
+    }
     const auto nested = gallery::sourceFor("gallery.layout.loader");
     if (nested.find("layout.loader.toggle") == std::string::npos ||
         nested.find("layout.loader.mode") == std::string::npos ||

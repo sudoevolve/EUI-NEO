@@ -20,6 +20,10 @@ void compose(eui::Ui& ui, const eui::Screen&) {
 2. 青色框显示位置和尺寸，橙色框显示外边距范围，蓝紫色框显示扣除内边距后的区域。面板坐标与宽高使用逻辑单位，Margin 和 Padding 按左、上、右、下排列。旋转后的轮廓显示轴对齐包围框。
 3. **Parent** 和 **Child** 沿命中路径切换层级。**Copy ID** 复制含页面和作用域前缀的完整 ID。用 **Pick** 重新拾取，按 **Esc** 或 **F12** 关闭。
 
+滚动视口、卡片和列表里的自定义内容可以单独选取。例如在 Gallery 的 Style 页点击 **Heading 36**，会选中 `gallery.pages.style.txt.h1`。按钮等控件的内部文字默认选中整个控件，需要查看内部节点时可点击 **Child**。多行文字若共用一个 `ui.text` 节点，选区覆盖这个节点的全部行。
+
+自定义容器构建器可在布局的 `.content(...)` 中用 `ui.componentContent(callback, ui)` 调用接收 `Ui&` 的用户回调。检查器会保留这些子节点的独立选区。
+
 ## 容器类型
 
 ```cpp

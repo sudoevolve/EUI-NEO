@@ -142,7 +142,7 @@ public:
                     .scrollContentFrom(id_)
                     .content([&] {
                         if (content_) {
-                            content_(ui_, contentWidth, height_);
+                            ui_.componentContent(content_, ui_, contentWidth, height_);
                         }
                     });
                 float contentHeight = contentHeight_ >= 0 ? contentHeight_ : cachedHeight(cache, contentWidth, true);

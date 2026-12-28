@@ -27,7 +27,6 @@
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
-#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -1941,12 +1940,26 @@ public:
     bool layoutInspectorOpen() const { return inspector_.active; }
     const LayoutSelection* inspectedElement() const { return inspector_.selected(); }
     void markComponent(const std::string& id) {
-        if (inspector_.enabled) inspector_.components.insert(resolveId(id));
+        if (inspector_.enabled) inspector_.boundaries[resolveId(id)] = Inspector::Boundary::Component;
+    }
+    /** @brief 构建容器接受的自定义内容，允许检查器单独选取回调中声明的节点。 */
+    template<class Fn, class... Args>
+    void componentContent(Fn&& compose, Args&&... args) {
+        if (!inspector_.enabled) {
+            std::forward<Fn>(compose)(std::forward<Args>(args)...);
+            return;
+        }
+        auto& children = stack_.empty() ? roots_ : stack_.back()->children;
+        const auto first = children.size();
+        std::forward<Fn>(compose)(std::forward<Args>(args)...);
+        // A nested component already owns its implementation nodes. Keep its marker.
+        for (auto i = first; i < children.size(); ++i)
+            inspector_.boundaries.try_emplace(children[i]->id, Inspector::Boundary::Content);
     }
     /** @brief 开始一次指定页面的 UI 声明；同一页面的 id 在帧间保持稳定。 */
     void begin(const std::string& pageId = "") {
         inspector_.enabled = false;
-        inspector_.components.clear();
+        inspector_.boundaries.clear();
         inspector_.source = {};
         inspector_.starterForSource = {};
         frame_ = std::make_shared<int>(0);
@@ -2561,7 +2574,8 @@ private:
 
     struct Inspector {
         bool enabled = false, active = false, locked = false;
-        std::unordered_set<std::string> components;
+        enum class Boundary { Component, Content };
+        std::unordered_map<std::string, Boundary> boundaries;
         std::vector<LayoutSelection> path;
         std::size_t level = 0;
         std::string feedback, overlayId, snippet, starter;

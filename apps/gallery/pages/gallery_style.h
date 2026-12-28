@@ -58,17 +58,6 @@ components::markdown(ui, "style.markdown")
 )";
     }
 
-    void textSample(eui::Ui& ui, const std::string& id, const std::string& text, float size, float height, float width, const eui::Color& color) {
-        ui.text(id)
-            .size(width, height)
-            .text(text)
-            .fontSize(size)
-            .lineHeight(height)
-            .color(color)
-            .transition(textTransition())
-            .build();
-    }
-
     void themeSwatch(eui::Ui& ui, const std::string& id, const std::string& name, const eui::Color& color, float width) {
         ui.stack(id)
             .size(width, 86.0f)
@@ -383,11 +372,16 @@ components::markdown(ui, "style.markdown")
             .height(eui::SizeValue::wrapContent())
             .gap(12.0f)
             .content([&] {
-                textSample(ui, "txt.display", "Display 48 - Gallery Title", compact ? 38.0f : 48.0f, 58.0f, textWidth, textPrimary());
-                textSample(ui, "txt.h1", "Heading 36 - Section Header", compact ? 30.0f : 36.0f, 46.0f, textWidth, withAlpha(textPrimary(), 0.92f));
-                textSample(ui, "txt.h2", "Heading 28 - Component Name", compact ? 24.0f : 28.0f, 38.0f, textWidth, withAlpha(textPrimary(), 0.82f));
-                textSample(ui, "txt.body", "Body 20 - Text can wrap, align and use custom colors.", 20.0f, 30.0f, textWidth, bodyText());
-                textSample(ui, "txt.small", "Small 15 - Secondary metadata and compact labels.", 15.0f, 24.0f, textWidth, withAlpha(textPrimary(), 0.58f));
+                ui.text("txt.display").size(textWidth, 58.f).text("Display 48 - Gallery Title")
+                    .fontSize(compact ? 38.f : 48.f).lineHeight(58.f).color(textPrimary()).transition(textTransition());
+                ui.text("txt.h1").size(textWidth, 46.f).text("Heading 36 - Section Header")
+                    .fontSize(compact ? 30.f : 36.f).lineHeight(46.f).color(withAlpha(textPrimary(), 0.92f)).transition(textTransition());
+                ui.text("txt.h2").size(textWidth, 38.f).text("Heading 28 - Component Name")
+                    .fontSize(compact ? 24.f : 28.f).lineHeight(38.f).color(withAlpha(textPrimary(), 0.82f)).transition(textTransition());
+                ui.text("txt.body").size(textWidth, 30.f).text("Body 20 - Text can wrap, align and use custom colors.")
+                    .fontSize(20.f).lineHeight(30.f).color(bodyText()).transition(textTransition());
+                ui.text("txt.small").size(textWidth, 24.f).text("Small 15 - Secondary metadata and compact labels.")
+                    .fontSize(15.f).lineHeight(24.f).color(withAlpha(textPrimary(), 0.58f)).transition(textTransition());
                 const float overflowWidth = std::min(textWidth, 320.f);
                 const std::string overflowText = u8"EUI-NEO 文本显示：按可用宽度裁剪、省略或换行，保留完整原文。";
                 ui.text("txt.overflow.title").text("Text Overflow").fontSize(22.f).color(textPrimary()).build();
