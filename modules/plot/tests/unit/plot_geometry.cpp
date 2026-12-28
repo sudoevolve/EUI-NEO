@@ -37,6 +37,16 @@ int main() {
             trough |= p.index == 5002;
         }
         require(peak && trough && selected[0].size() < 410, "pixel decimation lost extrema");
+        // Adjacent columns can contain very different sample counts, including duplicate X values.
+        const Data irregular({1, 1, 1, 1, 1, 1, 2, 3, 3, 4, 4, 4, 4, 4, 4, 4, 5},
+                             {0, 8, 3, 1, -7, 2, 3, 9, 0, -2, 1, -5, 3, 8, 0, 3, 1});
+        std::vector<std::size_t> indices;
+        const auto columns = selectDisplay(irregular, axes, viewport);
+        require(columns.size() == 1, "irregular column split");
+        for (const auto& point : columns.front())
+            indices.push_back(point.index);
+        require(indices == std::vector<std::size_t>{0, 1, 4, 5, 6, 7, 8, 9, 11, 13, 15, 16},
+                "irregular column extrema");
         PointIndex index;
         index.rebuild(dense, axes, viewport);
         const auto exact = axes.toScreen(dense.at(5001), viewport);
@@ -91,6 +101,18 @@ int main() {
             points.style.marker = marker;
             require(!tessellate(points, axes, viewport).empty(), "marker");
         }
+        Series covering;
+        covering.data = Data({5}, {0});
+        covering.graph = Graph::Scatter;
+        covering.style.markerSize = 240;
+        const auto clipped = tessellate(covering, axes, viewport);
+        require(clipped.size() == 6, "marker clipping on all four sides");
+        double twiceArea = 0;
+        for (std::size_t i = 0; i < clipped.size(); i += 3) {
+            const auto a = clipped[i], b = clipped[i + 1], c = clipped[i + 2];
+            twiceArea += std::abs((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x));
+        }
+        require(twiceArea == 2 * viewport.width * viewport.height, "clipped marker area");
         PolarAxes polar;
         polar.setAngleUnit(AngleUnit::Degrees);
         polar.radius.setRange({0, 1});

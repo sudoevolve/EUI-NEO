@@ -50,7 +50,10 @@ struct Block {
     std::vector<DataSummary> tree;
     bool ordered = true;
     void build() {
-        constexpr std::size_t leaves = Data::blockCapacity / leaf;
+        // Small series and the final partial block only need summaries for occupied leaves.
+        std::size_t leaves = 1;
+        while (leaves * leaf < points.size())
+            leaves *= 2;
         tree.assign(leaves * 2, {});
         ordered = true;
         for (std::size_t i = 0; i < points.size(); ++i) {
@@ -68,8 +71,8 @@ struct Block {
         }
         const auto fullEnd = end - end % leaf;
         if (first < fullEnd) {
-            auto a = first / leaf + Data::blockCapacity / leaf,
-                 b = fullEnd / leaf + Data::blockCapacity / leaf;
+            const auto leaves = tree.size() / 2;
+            auto a = first / leaf + leaves, b = fullEnd / leaf + leaves;
             while (a < b) {
                 if (a & 1)
                     s = combine(s, tree[a++]);

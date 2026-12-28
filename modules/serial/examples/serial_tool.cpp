@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace app {
@@ -32,6 +33,7 @@ constexpr eui::Color kGreen       {0.180f, 0.630f, 0.350f, 1.0f};
 constexpr eui::Color kClear       {0.0f,   0.0f,   0.0f,   0.0f};
 constexpr float kConfigCollapsedHeight = 42.0f;
 constexpr float kConfigExpandedHeight = 194.0f;
+constexpr std::size_t kLogLimit = 100;
 
 // =============================================================================
 // 日志条目
@@ -86,12 +88,9 @@ struct AppState {
     std::vector<float> throughput{0.10f, 0.14f, 0.18f, 0.16f, 0.24f,
                                   0.22f, 0.30f, 0.28f, 0.36f, 0.32f};
 
-    // 日志
+    // 满 100 条后直接覆盖最早的记录，显示仍从最新一条开始。
     std::vector<LogEntry> logs;
-
-    // 接收缓冲区
-    std::vector<char> rxBuffer;
-    bool rxHexMode = false;
+    std::size_t nextLog = 0;
 
     // 配置面板展开
     bool configExpanded = false;
@@ -149,32 +148,41 @@ std::string trim(std::string value) {
     return value;
 }
 
-std::string shorten(std::string value, int limit) {
-    if (static_cast<int>(value.size()) <= limit || limit < 4)
-        return value;
-    value.resize(static_cast<std::size_t>(limit - 3));
-    return value + "...";
+std::string shorten(const std::string& value, int limit) {
+    if (limit < 4 || value.size() <= static_cast<std::size_t>(limit)) return value;
+    std::string result;
+    result.reserve(static_cast<std::size_t>(limit));
+    result.append(value, 0, static_cast<std::size_t>(limit - 3));
+    result += "...";
+    return result;
 }
 
-// 将二进制数据转为 HEX 字符串
-std::string bytesToHex(const unsigned char* data, int len) {
-    std::string out;
-    for (int i = 0; i < len; ++i) {
-        if (!out.empty()) out.push_back(' ');
-        out.push_back("0123456789ABCDEF"[(data[i] >> 4) & 0x0F]);
-        out.push_back("0123456789ABCDEF"[data[i] & 0x0F]);
+// 仅生成日志可见的前 120 个字符。截断时保留原先省略号前的 HEX 分隔空格。
+std::string receivePreview(const unsigned char* data, int len, bool hex) {
+    constexpr int limit = 120;
+    const int length = hex ? len * 3 - 1 : len;
+    const int prefix = length > limit ? limit - 3 : length;
+    const int shownBytes = hex && length > limit ? (prefix + 1) / 3 : len;
+    std::string result;
+    result.reserve(static_cast<std::size_t>(std::min(length, limit)));
+    if (hex) {
+        constexpr char digits[] = "0123456789ABCDEF";
+        for (int i = 0; i < shownBytes; ++i) {
+            result.push_back(digits[data[i] >> 4]);
+            result.push_back(digits[data[i] & 0x0F]);
+            if (i + 1 < shownBytes) result.push_back(' ');
+        }
+    } else {
+        for (int i = 0; i < prefix; ++i) {
+            const auto c = data[i];
+            result.push_back((c >= 32 && c < 127) ? static_cast<char>(c) : '.');
+        }
     }
-    return out;
-}
-
-// 将二进制数据转为可打印字符串（不可打印字符替换为 .）
-std::string bytesToSafeText(const unsigned char* data, int len) {
-    std::string out;
-    for (int i = 0; i < len; ++i) {
-        char c = static_cast<char>(data[i]);
-        out.push_back((c >= 32 && c < 127) ? c : '.');
+    if (length > limit) {
+        if (hex && shownBytes > 0) result.push_back(' ');
+        result += "...";
     }
-    return out;
+    return result;
 }
 
 // 将 HEX 输入字符串规范化: "AA 55 01" -> "AA 55 01"
@@ -246,11 +254,15 @@ void pushTrafficValue(int byteCount) {
     state.throughput.push_back(value);
 }
 
-void addLog(const std::string& dir, const std::string& mode,
-            const std::string& payload, int byteCount) {
-    state.logs.insert(state.logs.begin(), {stamp(), dir, mode, number(byteCount), payload});
-    if (state.logs.size() > 100u)
-        state.logs.pop_back();
+void addLog(const std::string& dir, const std::string& mode, std::string payload, int byteCount) {
+    LogEntry entry{stamp(), dir, mode, number(byteCount), std::move(payload)};
+    if (state.logs.size() < kLogLimit) state.logs.push_back(std::move(entry));
+    else state.logs[state.nextLog] = std::move(entry);
+    state.nextLog = (state.nextLog + 1) % kLogLimit;
+}
+
+const LogEntry& recentLog(std::size_t index) {
+    return state.logs[(state.nextLog + kLogLimit - 1 - index) % kLogLimit];
 }
 
 void record(bool tx, bool hex, int byteCount) {
@@ -281,6 +293,7 @@ void clearData() {
     state.frameMix = {{0, 0, 0, 0}};
     state.throughput.assign(10, 0.06f);
     state.logs.clear();
+    state.nextLog = 0;
 }
 
 // =============================================================================
@@ -381,7 +394,7 @@ void sendData() {
         auto bytes = hexToBytes(normalized);
         bool sent = state.serial.writeBytes(bytes.data(), static_cast<unsigned int>(bytes.size()));
         if (sent) {
-            addLog("TX", "HEX", normalized, byteCount);
+            addLog("TX", "HEX", std::move(normalized), byteCount);
             record(true, true, byteCount);
         } else {
             addLog("ERR", "HEX", "Write failed", 0);
@@ -394,7 +407,7 @@ void sendData() {
         bool sent = state.serial.writeString(payload.c_str());
         if (sent) {
             int byteCount = static_cast<int>(payload.size());
-            addLog("TX", "TEXT", payload, byteCount);
+            addLog("TX", "TEXT", std::move(payload), byteCount);
             record(true, false, byteCount);
         } else {
             addLog("ERR", "TEXT", "Write failed", 0);
@@ -416,8 +429,8 @@ void tryRead() {
 
     if (bytesRead > 0) {
         // 判断显示模式: 如果所有字节都可打印，显示为 TEXT，否则显示 HEX
-        bool printable = true;
-        for (int i = 0; i < bytesRead; ++i) {
+        bool printable = bytesRead <= 256;
+        for (int i = 0; printable && i < bytesRead; ++i) {
             char c = static_cast<char>(buffer[i]);
             if (c != '\n' && c != '\r' && c != '\t' && (c < 32 || c >= 127)) {
                 printable = false;
@@ -425,20 +438,8 @@ void tryRead() {
             }
         }
 
-        std::string payload;
-        std::string mode;
-        if (printable && bytesRead <= 256) {
-            // 文本模式
-            payload = bytesToSafeText(buffer, bytesRead);
-            mode = "TEXT";
-        } else {
-            // HEX 模式
-            payload = bytesToHex(buffer, bytesRead);
-            mode = "HEX";
-        }
-
-        addLog("RX", mode, shorten(payload, 120), bytesRead);
-        record(false, mode == "HEX", bytesRead);
+        addLog("RX", printable ? "TEXT" : "HEX", receivePreview(buffer, bytesRead, !printable), bytesRead);
+        record(false, !printable, bytesRead);
     }
 }
 
@@ -1075,7 +1076,7 @@ void composeLog(eui::Ui& ui, float x, float y, float width, float height) {
     const int maxRows = std::min(visibleRows, static_cast<int>(state.logs.size()));
     const int payloadChars = std::max(10, static_cast<int>(payloadW / 8.0f));
     for (int i = 0; i < maxRows; ++i) {
-        const LogEntry& item = state.logs[static_cast<std::size_t>(i)];
+        const LogEntry& item = recentLog(static_cast<std::size_t>(i));
         const float ry = rowsY + static_cast<float>(i) * (rowH + rowGap);
 
         ui.rect("log.row." + std::to_string(i))
@@ -1156,26 +1157,23 @@ void compose(eui::Ui& ui, const eui::Screen& screen) {
                        contentW - txW - gap - modemW - gap, bottomH);
             composeModemStatus(ui, x + contentW - modemW, bottomY, modemW, bottomH);
 
-            // 定时器 — 自动接收
-            ui.stack("auto.receive.timer")
-                .size(0.0f, 0.0f)
-                .onTimer(0.25f, [] {
-                    if (state.connected && state.autoReceive) {
-                        tryRead();
-                    }
-                })
-                .build();
-
-            // 定时器 — 定期刷新 Modem 信号显示
-            ui.stack("modem.refresh.timer")
-                .size(0.0f, 0.0f)
-                .onTimer(0.5f, [] {
-                    // 触发重绘 (通过修改 tick 实现)
-                    if (state.connected) {
-                        state.tick++;
-                    }
-                })
-                .build();
+            // 未连接时不登记定时器，允许窗口空闲等待输入事件。
+            if (state.connected && state.autoReceive) {
+                ui.stack("auto.receive.timer")
+                    .size(0.0f, 0.0f)
+                    .onTimer(0.25f, [] {
+                        if (state.connected && state.autoReceive) tryRead();
+                    })
+                    .build();
+            }
+            if (state.connected) {
+                ui.stack("modem.refresh.timer")
+                    .size(0.0f, 0.0f)
+                    .onTimer(0.5f, [] {
+                        if (state.connected) state.tick++;
+                    })
+                    .build();
+            }
         })
         .build();
 }

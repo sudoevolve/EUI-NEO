@@ -520,9 +520,9 @@ inline bool RuntimeRenderer::isRetainedLayerCandidate(
 inline bool RuntimeRenderer::hasUnreadyRetainedImage(const Element& element) const {
     if (!element.subtreeHasImage) return false;
     if (element.kind == ElementKind::Image || element.kind == ElementKind::Svg) {
-        const auto image = instances_.images.find(element.id);
-        if (image != instances_.images.end() &&
-            !image->second.primitive->isRetainedLayerReady()) {
+        const auto* image = instances_.findImage(element);
+        if (image &&
+            !image->primitive->isRetainedLayerReady()) {
             return true;
         }
     }
@@ -777,9 +777,8 @@ inline std::uint64_t RuntimeRenderer::retainedElementPaintSignature(const Elemen
     mixString(element.imageSource);
     mixString(element.svgSource);
     if (element.kind == ElementKind::Image || element.kind == ElementKind::Svg) {
-        const auto image = instances_.images.find(element.id);
-        if (image != instances_.images.end()) {
-            seed = mix(seed, image->second.primitive->contentVersion());
+        if (const auto* image = instances_.findImage(element)) {
+            seed = mix(seed, image->primitive->contentVersion());
         }
     }
     mixString(element.dirtyKey);

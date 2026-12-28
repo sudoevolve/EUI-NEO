@@ -1,7 +1,9 @@
 #include "eui_neo.h"
 
 #include <cstdint>
+#include <cstring>
 #include <memory>
+#include <utility>
 #include <vector>
 
 namespace app {
@@ -23,53 +25,63 @@ void writeP010Sample(std::vector<std::uint8_t>& plane, std::size_t offset, std::
     plane[offset + 1] = static_cast<std::uint8_t>(packed >> 8u);
 }
 
-void submitDemoFrame(std::uint64_t sequence) {
+// Only luma moves. Share immutable chroma for the current format, including
+// when the renderer still holds an older frame at a format transition.
+eui::ImageFrame makeLayout(eui::ImagePixelFormat format) {
     constexpr std::uint32_t width = 640;
     constexpr std::uint32_t height = 360;
-    const std::uint64_t formatPhase = (sequence / 120u) % 3u;
-    auto y = std::make_shared<std::vector<std::uint8_t>>(width * height);
-    for (std::uint32_t row = 0; row < height; ++row) {
-        for (std::uint32_t column = 0; column < width; ++column) {
-            // Move the gradient several pixels per frame so motion is obvious
-            // even in a low-rate screen capture.
-            (*y)[row * width + column] = static_cast<std::uint8_t>((column + sequence * 4u) % 256u);
-        }
-    }
-    if (formatPhase == 0) {
+    if (format == eui::ImagePixelFormat::NV12) {
         auto uv = std::make_shared<std::vector<std::uint8_t>>(width * height / 2u);
         for (std::size_t index = 0; index < uv->size(); index += 2) {
             (*uv)[index] = 96;
             (*uv)[index + 1] = 196;
         }
-        stream()->submit({y, width, height, width, eui::ImagePixelFormat::NV12, sequence,
-                          uv, nullptr, width, 0,
-                          eui::ImageColorSpace::BT709, eui::ImageColorRange::Limited});
-        return;
+        return {nullptr, width, height, width, format, 0, uv, nullptr, width, 0,
+                eui::ImageColorSpace::BT709, eui::ImageColorRange::Limited};
     }
-    if (formatPhase == 1) {
+    if (format == eui::ImagePixelFormat::I420) {
         auto u = std::make_shared<std::vector<std::uint8_t>>(width * height / 4u, 96);
         auto v = std::make_shared<std::vector<std::uint8_t>>(width * height / 4u, 196);
-        stream()->submit({y, width, height, width, eui::ImagePixelFormat::I420, sequence,
-                          u, v, width / 2u, width / 2u,
-                          eui::ImageColorSpace::BT601, eui::ImageColorRange::Full});
-        return;
+        return {nullptr, width, height, width, format, 0, u, v, width / 2u, width / 2u,
+                eui::ImageColorSpace::BT601, eui::ImageColorRange::Full};
     }
 
-    auto y10 = std::make_shared<std::vector<std::uint8_t>>(width * height * 2u);
     auto uv10 = std::make_shared<std::vector<std::uint8_t>>(width * height);
-    for (std::uint32_t row = 0; row < height; ++row) {
-        for (std::uint32_t column = 0; column < width; ++column) {
-            const std::uint16_t value = static_cast<std::uint16_t>(((*y)[row * width + column]) << 2u);
-            writeP010Sample(*y10, (static_cast<std::size_t>(row) * width + column) * 2u, value);
-        }
-    }
     for (std::size_t index = 0; index < uv10->size(); index += 4) {
         writeP010Sample(*uv10, index, 384);
         writeP010Sample(*uv10, index + 2, 784);
     }
-    stream()->submit({y10, width, height, width * 2u, eui::ImagePixelFormat::P010, sequence,
-                      uv10, nullptr, width * 2u, 0,
-                      eui::ImageColorSpace::BT2020, eui::ImageColorRange::Limited});
+    return {nullptr, width, height, width * 2u, format, 0, uv10, nullptr, width * 2u, 0,
+            eui::ImageColorSpace::BT2020, eui::ImageColorRange::Limited};
+}
+
+void submitDemoFrame(std::uint64_t sequence) {
+    constexpr eui::ImagePixelFormat formats[] = {
+        eui::ImagePixelFormat::NV12, eui::ImagePixelFormat::I420, eui::ImagePixelFormat::P010};
+    const auto format = formats[(sequence / 120u) % 3u];
+    static eui::ImageFrame layout;
+    static bool layoutInitialized = false;
+    if (!layoutInitialized || layout.format != format) {
+        layout = makeLayout(format);
+        layoutInitialized = true;
+    }
+    auto frame = layout;
+    auto y = std::make_shared<std::vector<std::uint8_t>>(frame.stride * frame.height);
+    // Every row has the same gradient. Generate it once at the target depth.
+    for (std::uint32_t column = 0; column < frame.width; ++column) {
+        const auto value = static_cast<std::uint8_t>((column + sequence * 4u) % 256u);
+        if (format == eui::ImagePixelFormat::P010) {
+            writeP010Sample(*y, column * 2u, static_cast<std::uint16_t>(value << 2u));
+        } else {
+            (*y)[column] = value;
+        }
+    }
+    for (std::uint32_t row = 1; row < frame.height; ++row) {
+        std::memcpy(y->data() + row * frame.stride, y->data(), frame.stride);
+    }
+    frame.pixels = std::move(y);
+    frame.sequence = sequence;
+    stream()->submit(std::move(frame));
 }
 
 } // namespace

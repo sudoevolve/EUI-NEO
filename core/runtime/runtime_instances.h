@@ -261,7 +261,25 @@ class InstanceStore {
         return bindings.entries[slot];
     }
 
+    // Slot zero always belongs to the instance for this element's kind.
+    // A lookup before the first update must neither create an instance
+    // nor mark an old one seen. Invalidation follows the same epoch as bind().
+    template<class Map>
+    const typename Map::mapped_type* findVisual(const Element& e, const Map& instances) const {
+        if (const auto* slot = bindingSlot(e, 0))
+            return static_cast<const typename Map::mapped_type*>(slot);
+        const auto it = instances.find(e.id);
+        return it == instances.end() ? nullptr : &it->second;
+    }
+
 public:
+    const RectInstance* findRect(const Element& e) const { return findVisual(e, rects); }
+    const PolygonInstance* findPolygon(const Element& e) const { return findVisual(e, polygons); }
+    const TextInstance* findText(const Element& e) const { return findVisual(e, texts); }
+    const ImageInstance* findImage(const Element& e) const { return findVisual(e, images); }
+    const ShaderToyInstance* findShaderToy(const Element& e) const { return findVisual(e, shaderToys); }
+    const LayoutInstance* findLayout(const Element& e) const { return findVisual(e, layouts); }
+
     template <class Map> typename Map::mapped_type &bind(const Element &element, std::size_t slot, Map &map) {
         auto *&pointer = bindingSlot(element, slot);
         if (!pointer)
@@ -467,10 +485,9 @@ public:
             element.kind == ElementKind::Column ||
             element.kind == ElementKind::Stack ||
             element.kind == ElementKind::Flow) {
-            const auto layout = layouts.find(element.id);
-            if (layout != layouts.end()) {
-                const Transform local = layout->second.transform.value();
-                const float opacity = layout->second.opacity.value();
+            if (const auto* layout = findLayout(element)) {
+                const Transform local = layout->transform.value();
+                const float opacity = layout->opacity.value();
                 if (!isIdentityTransform(local) || !closeEnough(opacity, 1.0f)) {
                     const Transform scaled = scaleTransform(local, dpiScale);
                     result = appendRenderMatrix(

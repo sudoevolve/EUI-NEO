@@ -151,6 +151,12 @@ inline bool inverseMatrix(const TransformMatrix& matrix, TransformMatrix& invers
 }
 
 inline TransformMatrix matrixForTransform(const Rect& frame, const Transform& transform) {
+    // Only elide an exact identity. Approximate equality here would
+    // discard small translations that can affect edge hit tests.
+    if (transform.rotate == 0 && transform.rotateX == 0 && transform.rotateY == 0 &&
+        transform.scale.x == 1 && transform.scale.y == 1 && transform.translate.x == 0 &&
+        transform.translate.y == 0 && transform.perspective <= 0.0001f)
+        return {};
     const Vec2 origin = {
         frame.x + frame.width * transform.origin.x,
         frame.y + frame.height * transform.origin.y
@@ -240,10 +246,11 @@ inline Rect transformRect(const Rect& rect, const LayoutRect& frame, const Trans
         return rect;
     }
 
-    const Vec2 p0 = transformPoint({rect.x, rect.y}, frame, transform);
-    const Vec2 p1 = transformPoint({rect.x + rect.width, rect.y}, frame, transform);
-    const Vec2 p2 = transformPoint({rect.x + rect.width, rect.y + rect.height}, frame, transform);
-    const Vec2 p3 = transformPoint({rect.x, rect.y + rect.height}, frame, transform);
+    const auto matrix = matrixForTransform({frame.x, frame.y, frame.width, frame.height}, transform);
+    const Vec2 p0 = core::transformPoint(matrix, rect.x, rect.y);
+    const Vec2 p1 = core::transformPoint(matrix, rect.x + rect.width, rect.y);
+    const Vec2 p2 = core::transformPoint(matrix, rect.x + rect.width, rect.y + rect.height);
+    const Vec2 p3 = core::transformPoint(matrix, rect.x, rect.y + rect.height);
     const float left = std::min(std::min(p0.x, p1.x), std::min(p2.x, p3.x));
     const float top = std::min(std::min(p0.y, p1.y), std::min(p2.y, p3.y));
     const float right = std::max(std::max(p0.x, p1.x), std::max(p2.x, p3.x));

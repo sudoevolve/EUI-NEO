@@ -31,32 +31,10 @@ inline bool Runtime::isElementInDisabledTree(const std::string& id) const {
         return false;
     }
 
-    bool disabledTree = false;
-    const std::string resolvedId = ui_.resolveId(id);
-    const std::vector<const Element*>& roots = ui_.orderedRoots();
-    for (const Element* root : roots) {
-        if (findElementDisabledState(*root, resolvedId, false, disabledTree)) {
-            return disabledTree;
-        }
-    }
-    return false;
-}
-
-inline bool Runtime::findElementDisabledState(
-    const Element& element,
-    const std::string& id,
-    bool ancestorDisabled,
-    bool& disabledTree) const {
-    const bool currentDisabledTree = ancestorDisabled || element.disabled || element.accessibleHidden || element.opacity <= 0;
-    if (element.id == id) {
-        disabledTree = currentDisabledTree;
-        return true;
-    }
-
-    for (const auto& child : element.children) {
-        if (findElementDisabledState(*child, id, currentDisabledTree, disabledTree)) {
-            return true;
-        }
+    // Focus, IME and pointer capture check the same few ancestors on
+    // every event. Read their live flags, including changes from callbacks.
+    for (const auto* node = ui_.find(ui_.resolveId(id)); node; node = node->parent) {
+        if (node->disabled || node->accessibleHidden || node->opacity <= 0) return true;
     }
     return false;
 }
@@ -737,36 +715,30 @@ inline void Runtime::updateInteraction(
 
 inline Transform Runtime::currentElementTransform(const Element& element) const {
     if (element.kind == ElementKind::Rect) {
-        const auto instance = instances_.rects.find(element.id);
-        if (instance != instances_.rects.end()) {
-            return instance->second.transform.value();
+        if (const auto* instance = instances_.findRect(element)) {
+            return instance->transform.value();
         }
     } else if (element.kind == ElementKind::Polygon) {
-        const auto instance = instances_.polygons.find(element.id);
-        if (instance != instances_.polygons.end()) {
-            return instance->second.transform.value();
+        if (const auto* instance = instances_.findPolygon(element)) {
+            return instance->transform.value();
         }
     } else if (element.kind == ElementKind::Text) {
-        const auto instance = instances_.texts.find(element.id);
-        if (instance != instances_.texts.end()) {
-            return instance->second.transform.value();
+        if (const auto* instance = instances_.findText(element)) {
+            return instance->transform.value();
         }
     } else if (element.kind == ElementKind::Image || element.kind == ElementKind::Svg) {
-        const auto instance = instances_.images.find(element.id);
-        if (instance != instances_.images.end()) {
-            return instance->second.transform.value();
+        if (const auto* instance = instances_.findImage(element)) {
+            return instance->transform.value();
         }
     } else if (element.kind == ElementKind::Shadertoy) {
-        const auto instance = instances_.shaderToys.find(element.id);
-        if (instance != instances_.shaderToys.end()) {
-            return instance->second.transform.value();
+        if (const auto* instance = instances_.findShaderToy(element)) {
+            return instance->transform.value();
         }
     } else if (element.kind == ElementKind::Row ||
                element.kind == ElementKind::Column ||
                element.kind == ElementKind::Stack) {
-        const auto instance = instances_.layouts.find(element.id);
-        if (instance != instances_.layouts.end()) {
-            return instance->second.transform.value();
+        if (const auto* instance = instances_.findLayout(element)) {
+            return instance->transform.value();
         }
     }
     return element.transform;

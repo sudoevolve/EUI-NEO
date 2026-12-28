@@ -13,6 +13,8 @@ int main() {
     SerialPort port;
     if (port.open(nullptr, 9600) || port.isOpen()) return 1;
 #if defined(_WIN32)
+    char byte{};
+    if (port.readChar(&byte) != -1 || port.readBytes(&byte, 1) != -1) return 10;
     for (int i = 0; i < 256; ++i) {
         if (port.open("NUL", 9600) || port.isOpen()) return 2;
     }

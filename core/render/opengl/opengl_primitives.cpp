@@ -5,6 +5,7 @@
 #include <glad/glad.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <string>
@@ -930,15 +931,15 @@ void OpenGLRenderBackend::drawPolygon(const PolygonDrawCommand& command, int win
     }
     setStandardAlphaBlend();
 
-    std::vector<float> edges;
     const int edgeCount = std::min(static_cast<int>(command.edges.size()), kMaxPolygonEdges);
-    edges.reserve(static_cast<std::size_t>(edgeCount) * 4u);
+    std::array<float, static_cast<std::size_t>(kMaxPolygonEdges) * 4u> edges;
     for (int index = 0; index < edgeCount; ++index) {
         const PolygonEdgeData& edge = command.edges[static_cast<std::size_t>(index)];
-        edges.push_back(edge.from.x);
-        edges.push_back(edge.from.y);
-        edges.push_back(edge.to.x);
-        edges.push_back(edge.to.y);
+        const std::size_t offset = static_cast<std::size_t>(index) * 4u;
+        edges[offset] = edge.from.x;
+        edges[offset + 1u] = edge.from.y;
+        edges[offset + 2u] = edge.to.x;
+        edges[offset + 3u] = edge.to.y;
     }
 
     useProgram(resources.shaderProgram);

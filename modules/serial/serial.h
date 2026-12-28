@@ -209,6 +209,7 @@ private:
     bool currentStateDtr_ = true;
 
 #if defined(_WIN32) || defined(_WIN64)
+    bool setReadTimeout(unsigned int timeoutMs);
     HANDLE handle_ = INVALID_HANDLE_VALUE;
     COMMTIMEOUTS timeouts_{};
 #endif

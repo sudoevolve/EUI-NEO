@@ -525,6 +525,23 @@ void localRootRecomposition() {
     require(page->isFocused("right.field"), "scoped update cleared focus in another region");
 }
 
+void recycledRootClearsOldParent() {
+    core::dsl::Runtime runtime;
+    core::dsl::Ui* page = nullptr;
+    runtime.compose("recycle-parent", 200, 100, [&](auto& ui, const auto&) {
+        page = &ui;
+        ui.stack("old-parent").disabled().content([&] {
+            ui.rect("child").size(10, 10).focusable().build();
+        }).build();
+    });
+    runtime.compose("recycle-parent", 200, 100, [&](auto& ui, const auto&) {
+        ui.stack("replacement").size(20, 20).disabled().build();
+        ui.rect("child").size(10, 10).focusable().build();
+        ui.requestFocus("child");
+    });
+    require(page && page->isFocused("child"), "recycled root retained a disabled parent link");
+}
+
 void menu() {
     core::dsl::Ui ui;
     int called = 0;
@@ -554,6 +571,7 @@ int main() {
     reactiveFanout();
     compositionLifetime();
     bindingAndScope();
+    recycledRootClearsOldParent();
     componentFocus();
     formAndPopup();
     sliderRange();

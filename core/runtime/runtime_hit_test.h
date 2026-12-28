@@ -8,13 +8,6 @@
 
 namespace core::dsl {
 
-inline std::vector<Vec2> hitTestPolygonPoints(const Element& element) {
-    if (element.radius <= 0.001f) {
-        return element.polygonPoints;
-    }
-    return core::render::roundedPolygonPoints(element.polygonPoints, element.radius);
-}
-
 inline bool polygonContains(const Element& element, double pointX, double pointY, float dpiScale, const Rect& bounds) {
     if (element.strokeWidth > 0) {
         const double x = (pointX - bounds.x) / dpiScale, y = (pointY - bounds.y) / dpiScale;
@@ -30,8 +23,12 @@ inline bool polygonContains(const Element& element, double pointX, double pointY
         }
         return false;
     }
-    const std::vector<Vec2> points = hitTestPolygonPoints(element);
-    if (points.size() < 3 || !bounds.contains(pointX, pointY)) {
+    if (!bounds.contains(pointX, pointY)) return false;
+    std::vector<Vec2> rounded;
+    const bool roundCorners = !(element.radius <= 0.001f);
+    if (roundCorners) rounded = core::render::roundedPolygonPoints(element.polygonPoints, element.radius);
+    const auto& points = roundCorners ? rounded : element.polygonPoints;
+    if (points.size() < 3) {
         return false;
     }
 

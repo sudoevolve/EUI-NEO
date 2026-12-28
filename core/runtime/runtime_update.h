@@ -61,10 +61,10 @@ inline void Runtime::expandBackdropBlurDirtyRegions(
 
     const RenderTransform renderTransform = instances_.renderTransform(element, dpiScale, inheritedTransform);
     if (element.kind == ElementKind::Rect) {
-        const auto instance = instances_.rects.find(element.id);
-        const LayoutRect frame = instance != instances_.rects.end() ? instance->second.frame.value() : element.frame;
-        const Transform transform = instance != instances_.rects.end() ? instance->second.transform.value() : element.transform;
-        const float blur = std::max(element.blur, instance != instances_.rects.end() ? instance->second.blur.value() : element.blur);
+        const auto* instance = instances_.findRect(element);
+        const LayoutRect frame = instance ? instance->frame.value() : element.frame;
+        const Transform transform = instance ? instance->transform.value() : element.transform;
+        const float blur = std::max(element.blur, instance ? instance->blur.value() : element.blur);
         if (blur > 0.0f) {
             const Rect captureRect = applyRenderTransformToLogicalRect(
                 backdropCaptureRect(frame, blur, transform),
@@ -90,35 +90,34 @@ inline Rect Runtime::visualDirtyRectForElement(
     const RenderTransform renderTransform = instances_.renderTransform(element, dpiScale, inheritedTransform);
     Rect local{element.frame.x, element.frame.y, element.frame.width, element.frame.height};
     if (element.kind == ElementKind::Rect) {
-        const auto instance = instances_.rects.find(element.id);
-        if (instance != instances_.rects.end()) {
-            local = visualRect(instance->second.frame.value(),
-                               instance->second.shadow.value(),
-                               instance->second.blur.value(),
-                               instance->second.transform.value());
+        if (const auto* instance = instances_.findRect(element)) {
+            local = visualRect(instance->frame.value(),
+                               instance->shadow.value(),
+                               instance->blur.value(),
+                               instance->transform.value());
         } else {
             local = visualRect(element.frame, element.shadow, element.blur, element.transform);
         }
     } else if (element.kind == ElementKind::Polygon) {
-        const auto instance = instances_.polygons.find(element.id);
-        const LayoutRect frame = instance != instances_.polygons.end() ? instance->second.frame.value() : element.frame;
-        const Transform transform = instance != instances_.polygons.end() ? instance->second.transform.value() : element.transform;
-        const float stroke = instance != instances_.polygons.end() ? instance->second.strokeWidth : element.strokeWidth;
+        const auto* instance = instances_.findPolygon(element);
+        const LayoutRect frame = instance ? instance->frame.value() : element.frame;
+        const Transform transform = instance ? instance->transform.value() : element.transform;
+        const float stroke = instance ? instance->strokeWidth : element.strokeWidth;
         local = polygonVisualRect(frame, stroke, transform);
     } else if (element.kind == ElementKind::Text) {
-        const auto instance = instances_.texts.find(element.id);
-        const LayoutRect frame = instance != instances_.texts.end() ? instance->second.frame.value() : element.frame;
-        const Transform transform = instance != instances_.texts.end() ? instance->second.transform.value() : element.transform;
+        const auto* instance = instances_.findText(element);
+        const LayoutRect frame = instance ? instance->frame.value() : element.frame;
+        const Transform transform = instance ? instance->transform.value() : element.transform;
         local = transformRect({frame.x, frame.y, frame.width, frame.height}, frame, transform);
     } else if (element.kind == ElementKind::Image || element.kind == ElementKind::Svg) {
-        const auto instance = instances_.images.find(element.id);
-        const LayoutRect frame = instance != instances_.images.end() ? instance->second.frame.value() : element.frame;
-        const Transform transform = instance != instances_.images.end() ? instance->second.transform.value() : element.transform;
+        const auto* instance = instances_.findImage(element);
+        const LayoutRect frame = instance ? instance->frame.value() : element.frame;
+        const Transform transform = instance ? instance->transform.value() : element.transform;
         local = imageVisualRect(frame, transform);
     } else if (element.kind == ElementKind::Shadertoy) {
-        const auto instance = instances_.shaderToys.find(element.id);
-        const LayoutRect frame = instance != instances_.shaderToys.end() ? instance->second.frame.value() : element.frame;
-        const Transform transform = instance != instances_.shaderToys.end() ? instance->second.transform.value() : element.transform;
+        const auto* instance = instances_.findShaderToy(element);
+        const LayoutRect frame = instance ? instance->frame.value() : element.frame;
+        const Transform transform = instance ? instance->transform.value() : element.transform;
         local = imageVisualRect(frame, transform);
     }
     return applyRenderTransformToLogicalRect(local, dpiScale, renderTransform);
@@ -345,33 +344,33 @@ inline bool Runtime::elementHasActiveAnimation(const Element& element) const {
         element.kind == ElementKind::Column ||
         element.kind == ElementKind::Stack ||
         element.kind == ElementKind::Flow) {
-        const auto item = instances_.layouts.find(element.id);
-        return item != instances_.layouts.end() && isLayoutAnimating(item->second);
+        const auto* item = instances_.findLayout(element);
+        return item && isLayoutAnimating(*item);
     }
     if (element.kind == ElementKind::Rect) {
-        const auto item = instances_.rects.find(element.id);
-        return item != instances_.rects.end() && isRectAnimating(element, item->second);
+        const auto* item = instances_.findRect(element);
+        return item && isRectAnimating(element, *item);
     }
     if (element.kind == ElementKind::Polygon) {
-        const auto item = instances_.polygons.find(element.id);
-        return item != instances_.polygons.end() && isPolygonAnimating(element, item->second);
+        const auto* item = instances_.findPolygon(element);
+        return item && isPolygonAnimating(element, *item);
     }
     if (element.kind == ElementKind::Text) {
-        const auto item = instances_.texts.find(element.id);
-        return item != instances_.texts.end() && isTextAnimating(item->second);
+        const auto* item = instances_.findText(element);
+        return item && isTextAnimating(*item);
     }
     if (element.kind == ElementKind::Image || element.kind == ElementKind::Svg) {
-        const auto item = instances_.images.find(element.id);
-        return item != instances_.images.end() && isImageAnimating(item->second);
+        const auto* item = instances_.findImage(element);
+        return item && isImageAnimating(*item);
     }
     if (element.kind == ElementKind::Shadertoy) {
-        const auto item = instances_.shaderToys.find(element.id);
-        return item != instances_.shaderToys.end() &&
-               (item->second.primitive->isAnimating() ||
-                item->second.frame.isActive() ||
-                item->second.radius.isActive() ||
-                item->second.opacity.isActive() ||
-                item->second.transform.isActive());
+        const auto* item = instances_.findShaderToy(element);
+        return item &&
+               (item->primitive->isAnimating() ||
+                item->frame.isActive() ||
+                item->radius.isActive() ||
+                item->opacity.isActive() ||
+                item->transform.isActive());
     }
     return false;
 }

@@ -142,11 +142,6 @@ private:
 
     bool isElementInDisabledTree(const std::string& id) const;
 
-    bool findElementDisabledState(const Element& element,
-                                  const std::string& id,
-                                  bool ancestorDisabled,
-                                  bool& disabledTree) const;
-
     std::string hitTestInteractive(const PointerEvent& event, float dpiScale) const;
 
     std::string hitTestFocusable(const PointerEvent& event, float dpiScale) const;

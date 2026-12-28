@@ -20,7 +20,7 @@ inline void Runtime::compose(const std::string& pageId, float logicalWidth, floa
     changedRoots_.clear();
     const Screen screen{logicalWidth, logicalHeight};
     {
-        struct Reset { Ui& ui; ~Reset() { ui.recycled_.reset(); } } reset{ui_};
+        struct Reset { Ui& ui; ~Reset() { ui.finishRecycling(); } } reset{ui_};
         if (ui_.index_.size() >= 32 && ui_.pageId_ == pageId) {
             ui_.recycled_.emplace().blocks.reserve(ui_.index_.size());
         }

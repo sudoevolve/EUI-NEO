@@ -356,11 +356,22 @@ int SerialPort::writeChar(char byte) {
 #endif
 }
 
+#if defined(_WIN32) || defined(_WIN64)
+bool SerialPort::setReadTimeout(unsigned int timeoutMs) {
+    // The exclusively owned handle already has the last successful settings.
+    if (handle_ != INVALID_HANDLE_VALUE && timeouts_.ReadTotalTimeoutConstant == timeoutMs) return true;
+    COMMTIMEOUTS next = timeouts_;
+    next.ReadTotalTimeoutConstant = timeoutMs;
+    if (!SetCommTimeouts(handle_, &next)) return false;
+    timeouts_ = next;
+    return true;
+}
+#endif
+
 int SerialPort::readChar(char* byte, unsigned int timeoutMs) {
 #if defined(_WIN32) || defined(_WIN64)
     DWORD dwBytesRead = 0;
-    timeouts_.ReadTotalTimeoutConstant = timeoutMs;
-    if (!SetCommTimeouts(handle_, &timeouts_))
+    if (!setReadTimeout(timeoutMs))
         return -1;
     if (!ReadFile(handle_, byte, 1, &dwBytesRead, nullptr))
         return -2;
@@ -468,8 +479,7 @@ int SerialPort::readBytes(void* buffer, unsigned int maxBytes,
 #if defined(_WIN32) || defined(_WIN64)
     (void)sleepDurationUs;
     DWORD dwBytesRead = 0;
-    timeouts_.ReadTotalTimeoutConstant = static_cast<DWORD>(timeoutMs);
-    if (!SetCommTimeouts(handle_, &timeouts_))
+    if (!setReadTimeout(timeoutMs))
         return -1;
     if (!ReadFile(handle_, buffer, static_cast<DWORD>(maxBytes),
                   &dwBytesRead, nullptr))

@@ -54,13 +54,20 @@ void yuvMatrix(ImageColorSpace colorSpace, float& rv, float& gu, float& gv, floa
     }
 }
 
-void writeYuvPixel(std::uint8_t* destination,
-                   std::uint16_t y,
-                   std::uint16_t u,
-                   std::uint16_t v,
-                   int bitDepth,
-                   ImageColorSpace colorSpace,
-                   ImageColorRange colorRange) {
+struct YuvTransform {
+    float yOffset;
+    float yDenominator;
+    float chromaCenter;
+    float chromaDenominator;
+    float rv;
+    float gu;
+    float gv;
+    float bu;
+};
+
+YuvTransform makeYuvTransform(int bitDepth,
+                              ImageColorSpace colorSpace,
+                              ImageColorRange colorRange) {
     const float maxValue = static_cast<float>((1u << bitDepth) - 1u);
     const float yOffset = colorRange == ImageColorRange::Limited
         ? static_cast<float>(1u << (bitDepth - 4))
@@ -72,18 +79,23 @@ void writeYuvPixel(std::uint8_t* destination,
     const float chromaDenominator = colorRange == ImageColorRange::Limited
         ? static_cast<float>(224u << (bitDepth - 8))
         : maxValue;
-    const float yValue = (static_cast<float>(y) - yOffset) / yDenominator;
-    const float uValue = (static_cast<float>(u) - chromaCenter) / chromaDenominator;
-    const float vValue = (static_cast<float>(v) - chromaCenter) / chromaDenominator;
-
     float rv = 0.0f;
     float gu = 0.0f;
     float gv = 0.0f;
     float bu = 0.0f;
     yuvMatrix(colorSpace, rv, gu, gv, bu);
-    destination[0] = static_cast<std::uint8_t>(std::lround(clampUnit(yValue + rv * vValue) * 255.0f));
-    destination[1] = static_cast<std::uint8_t>(std::lround(clampUnit(yValue - gu * uValue - gv * vValue) * 255.0f));
-    destination[2] = static_cast<std::uint8_t>(std::lround(clampUnit(yValue + bu * uValue) * 255.0f));
+    return {yOffset, yDenominator, chromaCenter, chromaDenominator, rv, gu, gv, bu};
+}
+
+void writeYuvPixel(std::uint8_t* destination,
+                   std::uint16_t y,
+                   float uValue,
+                   float vValue,
+                   const YuvTransform& transform) {
+    const float yValue = (static_cast<float>(y) - transform.yOffset) / transform.yDenominator;
+    destination[0] = static_cast<std::uint8_t>(std::lround(clampUnit(yValue + transform.rv * vValue) * 255.0f));
+    destination[1] = static_cast<std::uint8_t>(std::lround(clampUnit(yValue - transform.gu * uValue - transform.gv * vValue) * 255.0f));
+    destination[2] = static_cast<std::uint8_t>(std::lround(clampUnit(yValue + transform.bu * uValue) * 255.0f));
     destination[3] = 255;
 }
 
@@ -145,32 +157,54 @@ bool ImageFrame::convertToRgba8(std::vector<std::uint8_t>& output) const {
         return true;
     }
 
-    const int bitDepth = format == ImagePixelFormat::P010 ? 10 : 8;
+    const bool p010 = format == ImagePixelFormat::P010;
+    const bool nv12 = format == ImagePixelFormat::NV12;
+    const YuvTransform transform = makeYuvTransform(p010 ? 10 : 8, colorSpace, colorRange);
+    const auto* yPlane = pixels->data();
+    const auto* uPlane = plane1 ? plane1->data() : nullptr;
+    const auto* vPlane = plane2 ? plane2->data() : nullptr;
     for (std::uint32_t y = 0; y < height; ++y) {
         const std::uint32_t chromaY = y / 2u;
-        for (std::uint32_t x = 0; x < width; ++x) {
+        const auto* yRow = yPlane + static_cast<std::size_t>(y) * stride;
+        const auto* uRow = uPlane + static_cast<std::size_t>(chromaY) * stride1;
+        const auto* vRow = format == ImagePixelFormat::I420
+            ? vPlane + static_cast<std::size_t>(chromaY) * stride2
+            : nullptr;
+        auto* destination = output.data() + static_cast<std::size_t>(y) * width * 4u;
+        for (std::uint32_t x = 0; x < width; x += 2u) {
             const std::uint32_t chromaX = x / 2u;
-            std::uint16_t yValue = 0;
+            std::uint16_t yValue0 = 0;
             std::uint16_t uValue = 0;
             std::uint16_t vValue = 0;
-            if (format == ImagePixelFormat::P010) {
-                yValue = p010Sample(pixels->data() + static_cast<std::size_t>(y) * stride + x * 2u);
-                const auto* uv = plane1->data() + static_cast<std::size_t>(chromaY) * stride1 + chromaX * 4u;
+            if (p010) {
+                yValue0 = p010Sample(yRow + x * 2u);
+                const auto* uv = uRow + chromaX * 4u;
                 uValue = p010Sample(uv);
                 vValue = p010Sample(uv + 2u);
             } else {
-                yValue = pixels->at(static_cast<std::size_t>(y) * stride + x);
-                if (format == ImagePixelFormat::NV12) {
-                    const auto* uv = plane1->data() + static_cast<std::size_t>(chromaY) * stride1 + chromaX * 2u;
+                yValue0 = yRow[x];
+                if (nv12) {
+                    const auto* uv = uRow + chromaX * 2u;
                     uValue = uv[0];
                     vValue = uv[1];
                 } else {
-                    uValue = plane1->at(static_cast<std::size_t>(chromaY) * stride1 + chromaX);
-                    vValue = plane2->at(static_cast<std::size_t>(chromaY) * stride2 + chromaX);
+                    uValue = uRow[chromaX];
+                    vValue = vRow[chromaX];
                 }
             }
-            writeYuvPixel(output.data() + (static_cast<std::size_t>(y) * width + x) * 4u,
-                          yValue, uValue, vValue, bitDepth, colorSpace, colorRange);
+            const float normalizedU = (static_cast<float>(uValue) - transform.chromaCenter) /
+                                      transform.chromaDenominator;
+            const float normalizedV = (static_cast<float>(vValue) - transform.chromaCenter) /
+                                      transform.chromaDenominator;
+            writeYuvPixel(destination, yValue0, normalizedU, normalizedV, transform);
+            destination += 4;
+            if (x + 1u < width) {
+                const std::uint16_t yValue1 = p010
+                    ? p010Sample(yRow + (x + 1u) * 2u)
+                    : yRow[x + 1u];
+                writeYuvPixel(destination, yValue1, normalizedU, normalizedV, transform);
+                destination += 4;
+            }
         }
     }
     return true;

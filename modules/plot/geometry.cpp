@@ -3,6 +3,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <initializer_list>
+#include <iterator>
 #include <limits>
 #include <stdexcept>
 
@@ -36,9 +38,11 @@ bool clipLine(Point& a, Point& b, Viewport v) {
     a = {a.x + begin * dx, a.y + begin * dy};
     return true;
 }
-void polygon(std::vector<Vertex>& output, std::vector<Point> points, Viewport v) {
+void polygon(std::vector<Vertex>& output, const Point* points, std::size_t count, Viewport v) {
     // Sutherland-Hodgman 在 double 屏幕坐标中裁剪，避免生成范围外的 float 顶点。
-    for (int side = 0; side < 4 && !points.empty(); ++side) {
+    // Keep fully visible markers and fills in the caller's storage. Only crossing edges need scratch space.
+    std::vector<Point> buffers[2];
+    for (int side = 0; side < 4 && count; ++side) {
         const auto distance = [&](Point p) {
             switch (side) {
             case 0:
@@ -51,10 +55,18 @@ void polygon(std::vector<Vertex>& output, std::vector<Point> points, Viewport v)
                 return v.y + v.height - p.y;
             }
         };
-        std::vector<Point> clipped;
-        auto previous = points.back();
+        const auto visible = [&](Point p) { return distance(p) >= 0; };
+        if (std::all_of(points, points + count, visible))
+            continue;
+        if (std::none_of(points, points + count, visible))
+            return;
+        auto& clipped = buffers[points == buffers[0].data() ? 1 : 0];
+        clipped.clear();
+        clipped.reserve(count + 2);
+        auto previous = points[count - 1];
         double previousDistance = distance(previous);
-        for (const auto current : points) {
+        for (std::size_t i = 0; i < count; ++i) {
+            const auto current = points[i];
             const double currentDistance = distance(current);
             if ((currentDistance >= 0) != (previousDistance >= 0)) {
                 const double t = previousDistance / (previousDistance - currentDistance);
@@ -73,18 +85,22 @@ void polygon(std::vector<Vertex>& output, std::vector<Point> points, Viewport v)
             previous = current;
             previousDistance = currentDistance;
         }
-        points = std::move(clipped);
+        points = clipped.data();
+        count = clipped.size();
     }
     const auto add = [&](Point p) {
         // 裁剪交点的浮点舍入可能越过边界一个 ULP，转换前收敛到已裁剪的矩形。
         output.push_back({static_cast<float>(std::clamp(p.x - v.x, 0.0, v.width)),
                           static_cast<float>(std::clamp(p.y - v.y, 0.0, v.height))});
     };
-    for (std::size_t i = 1; i + 1 < points.size(); ++i) {
+    for (std::size_t i = 1; i + 1 < count; ++i) {
         add(points[0]);
         add(points[i]);
         add(points[i + 1]);
     }
+}
+void polygon(std::vector<Vertex>& output, std::initializer_list<Point> points, Viewport v) {
+    polygon(output, points.begin(), points.size(), v);
 }
 void marker(std::vector<Vertex>& output, Point p, double size, Marker shape, Viewport v);
 void segment(std::vector<Vertex>& output, Point a, Point b, double width, Viewport v,
@@ -108,7 +124,7 @@ void segment(std::vector<Vertex>& output, Point a, Point b, double width, Viewpo
         for (int i : {0, 1, 2, 0, 2, 3})
             output.push_back({float(corners[i].x - v.x), float(corners[i].y - v.y)});
     } else
-        polygon(output, {std::begin(corners), std::end(corners)}, v);
+        polygon(output, corners, std::size(corners), v);
     if (cap == LineCap::Round) {
         marker(output, a, width, Marker::Circle, v);
         marker(output, b, width, Marker::Circle, v);
@@ -141,12 +157,12 @@ void marker(std::vector<Vertex>& output, Point p, double size, Marker shape, Vie
         segment(output, {p.x - r, p.y - r}, {p.x + r, p.y + r}, std::max(1.0, size / 5), v);
         segment(output, {p.x - r, p.y + r}, {p.x + r, p.y - r}, std::max(1.0, size / 5), v);
     } else {
-        std::vector<Point> points;
+        std::array<Point, 16> points;
         for (int i = 0; i < 16; ++i) {
             const double angle = i * 6.283185307179586 / 16;
-            points.push_back({p.x + r * std::cos(angle), p.y + r * std::sin(angle)});
+            points[i] = {p.x + r * std::cos(angle), p.y + r * std::sin(angle)};
         }
-        polygon(output, std::move(points), v);
+        polygon(output, points.data(), points.size(), v);
     }
 }
 void polyline(std::vector<Vertex>& output, std::vector<Point> points, const Style& style, Viewport v) {
@@ -247,7 +263,7 @@ void polyline(std::vector<Vertex>& output, std::vector<Point> points, const Styl
             for (int j : {0, 1, 2, 0, 2, 3})
                 output.push_back({float(edge.corners[j].x - v.x), float(edge.corners[j].y - v.y)});
         } else
-            polygon(output, {edge.corners.begin(), edge.corners.end()}, v);
+            polygon(output, edge.corners.data(), edge.corners.size(), v);
     }
     if (!closed && style.cap == LineCap::Round) {
         const auto cap = [&](Point p, Point direction, bool beginning) {
@@ -355,7 +371,8 @@ std::vector<DisplayRun> selectDisplay(const Data& data, const Axes& axes, Viewpo
         last = point;
     };
     std::size_t begin = 0, end = data.size();
-    if (data.orderedX()) {
+    const bool ordered = data.orderedX();
+    if (ordered) {
         const auto range = axes.x.range();
         begin = data.boundX(range.min);
         if (begin)
@@ -364,22 +381,53 @@ std::vector<DisplayRun> selectDisplay(const Data& data, const Axes& axes, Viewpo
         if (end < data.size())
             ++end;
     }
+    std::size_t previousWidth = 1;
     for (auto i = begin; i < end;) {
         // Ordered X lets us query extrema of an entire pixel column without visiting its samples.
+        if (!ordered) {
+            consume(i++);
+            continue;
+        }
         const auto x = axes.x.normalize(data.xAt(i));
-        if (!data.orderedX() || !x || !std::isfinite(*x * viewport.width)) {
+        if (!x || !std::isfinite(*x * viewport.width)) {
             consume(i++);
             continue;
         }
         const auto col = std::floor(*x * viewport.width);
+        const auto sameColumn = [&](std::size_t index) {
+            const auto mx = axes.x.normalize(data.xAt(index));
+            return mx && std::floor(*mx * viewport.width) == col;
+        };
         auto a = i + 1, b = end;
+        // Uniformly sampled traces usually differ by at most one sample between adjacent columns.
+        // Only tighten the search after checking the same double-precision mapping as the binary search.
+        const auto guess = i + std::min(previousWidth, end - i);
+        if (guess < end && sameColumn(guess)) {
+            a = guess + 1;
+            if (a < end && !sameColumn(a))
+                b = a;
+        } else {
+            b = guess;
+            for (int probe = 0; probe < 2 && b > a; ++probe) {
+                if (sameColumn(b - 1)) {
+                    a = b;
+                    break;
+                }
+                --b;
+            }
+        }
         while (a < b) {
             const auto m = a + (b - a) / 2;
-            const auto mx = axes.x.normalize(data.xAt(m));
-            if (mx && std::floor(*mx * viewport.width) == col)
+            if (sameColumn(m))
                 a = m + 1;
             else
                 b = m;
+        }
+        previousWidth = a - i;
+        if (previousWidth <= 2) {
+            while (i < a)
+                consume(i++);
+            continue;
         }
         const auto s = data.summary(i, a);
         if (s.valid == a - i && (axes.y.scale() == Scale::Linear || s.min.y > 0)) {
@@ -494,6 +542,7 @@ std::vector<Vertex> tessellate(const Series& series, const Axes& axes, Viewport 
         for (const auto& run : selectDisplay(displayData, axes, viewport)) {
             if (series.graph == Graph::Line || series.graph == Graph::Step) {
                 std::vector<Point> points;
+                points.reserve(series.graph == Graph::Step ? 2 * run.size() - 1 : run.size());
                 for (const auto& point : run) {
                     if (series.graph == Graph::Step && !points.empty())
                         points.push_back({point.screen.x, points.back().y});
@@ -629,7 +678,7 @@ std::vector<Vertex> pathGeometry(const std::vector<Point>& points, const Style& 
         }
     }
     std::vector<Vertex> output;
-    polygon(output, std::move(mapped), viewport);
+    polygon(output, mapped.data(), mapped.size(), viewport);
     return output;
 }
 

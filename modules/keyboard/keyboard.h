@@ -6,6 +6,7 @@
 #include "core/dsl.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <functional>
 #include <initializer_list>
@@ -265,10 +266,8 @@ public:
     void build() {
         if (!buildCheck_.start()) return;
         ui_.markComponent(id_);
-        const auto rows = mode_ == KeyboardMode::Letters
-            ? letterRows()
-            : mode_ == KeyboardMode::Symbols ? symbolRows() : moreSymbolRows();
-        const float rowCount = static_cast<float>(std::max<std::size_t>(1, rows.size()));
+        const auto rows = layout();
+        const float rowCount = static_cast<float>(rows.size());
         const float padding = std::max(0.0f, style_.padding);
         const float gap = std::max(0.0f, style_.gap);
         const float availableHeight = std::max(0.0f, height_ - padding * 2.0f - gap * (rowCount - 1.0f));
@@ -301,155 +300,86 @@ private:
     };
 
     struct KeySpec {
-        std::string label;
-        std::string text;
+        constexpr KeySpec(unsigned int codepoint, const char* label = nullptr)
+            : codepoint(codepoint), label(label) {}
+        constexpr KeySpec(const char* label, KeyboardAction action, float weight, bool primary = false)
+            : label(label), action(action), weight(weight), primary(primary) {}
+
+        unsigned int codepoint = 0; // Zero identifies a function key.
+        const char* label = nullptr;
         KeyboardAction action = KeyboardAction::Space;
         float weight = 1.0f;
-        bool sendsText = true;
         bool primary = false;
-        bool actionKey = false;
     };
 
-    std::vector<std::vector<KeySpec>> letterRows() const {
-        const std::vector<std::string> firstRow = uppercase_
-            ? std::vector<std::string>{"Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"}
-            : std::vector<std::string>{"q", "w", "e", "r", "t", "y", "u", "i", "o", "p"};
-        const std::vector<std::string> secondRow = uppercase_
-            ? std::vector<std::string>{"A", "S", "D", "F", "G", "H", "J", "K", "L"}
-            : std::vector<std::string>{"a", "s", "d", "f", "g", "h", "j", "k", "l"};
-        const std::vector<std::string> thirdRow = uppercase_
-            ? std::vector<std::string>{"Z", "X", "C", "V", "B", "N", "M"}
-            : std::vector<std::string>{"z", "x", "c", "v", "b", "n", "m"};
+    struct KeyRow {
+        template<std::size_t N>
+        constexpr KeyRow(const KeySpec (&keys)[N]) : data(keys), count(N) {}
+        const KeySpec* data;
+        std::size_t count;
+    };
 
-        return {
-            textRow(firstRow),
-            textRow(secondRow),
-            {
-                action(uppercase_ ? "ABC" : "abc", KeyboardAction::ToggleCase, 1.4f),
-                text(thirdRow[0]), text(thirdRow[1]), text(thirdRow[2]), text(thirdRow[3]),
-                text(thirdRow[4]), text(thirdRow[5]), text(thirdRow[6]),
-                action("back", KeyboardAction::Backspace, 1.4f)
-            },
-            {
-                action("123", KeyboardAction::ToggleSymbols, 1.2f),
-                action("Space", KeyboardAction::Space, 4.3f),
-                action("Enter", KeyboardAction::Enter, 1.4f, true),
-                action("Hide", KeyboardAction::Dismiss, 1.2f)
-            }
+    // Layouts share immutable rows. Only the labels and callbacks for the current page are built.
+    std::array<KeyRow, 4> layout() const {
+        using Action = KeyboardAction;
+        static constexpr KeySpec upper1[] = {'Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'};
+        static constexpr KeySpec upper2[] = {'A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L'};
+        static constexpr KeySpec upper3[] = {
+            {"ABC", Action::ToggleCase, 1.4f}, 'Z', 'X', 'C', 'V', 'B', 'N', 'M',
+            {"back", Action::Backspace, 1.4f}
         };
-    }
-
-    std::vector<std::vector<KeySpec>> symbolRows() const {
-        return {
-            textRow({"1", "2", "3", "4", "5", "6", "7", "8", "9", "0"}),
-            {
-                text("@"), text("#"), text("$"), text("_"), text("&"),
-                text("-"), text("+"), text("("), text(")"), text("/")
-            },
-            {
-                action("=\\<", KeyboardAction::ToggleSymbols, 1.55f),
-                text("*"), text("\""), text("'"), text(":"), text(";"), text("!"), text("?"),
-                action("back", KeyboardAction::Backspace, 1.55f)
-            },
-            {
-                action("ABC", KeyboardAction::ToggleLetters, 1.2f),
-                action("Space", KeyboardAction::Space, 4.3f),
-                action("Enter", KeyboardAction::Enter, 1.4f, true),
-                action("Hide", KeyboardAction::Dismiss, 1.2f)
-            }
+        static constexpr KeySpec lower1[] = {'q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p'};
+        static constexpr KeySpec lower2[] = {'a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l'};
+        static constexpr KeySpec lower3[] = {
+            {"abc", Action::ToggleCase, 1.4f}, 'z', 'x', 'c', 'v', 'b', 'n', 'm',
+            {"back", Action::Backspace, 1.4f}
         };
-    }
-
-    std::vector<std::vector<KeySpec>> moreSymbolRows() const {
-        return {
-            {
-                text("~"), text("`"), text("|"), text(core::dsl::utf8(0x2022)),
-                text(core::dsl::utf8(0x221A)), text(core::dsl::utf8(0x03C0)),
-                text(core::dsl::utf8(0x00F7)), text(core::dsl::utf8(0x00D7)),
-                text(core::dsl::utf8(0x00A7)), text(core::dsl::utf8(0x0394))
-            },
-            {
-                text(core::dsl::utf8(0x00A3)), text(core::dsl::utf8(0x00A2)),
-                text(core::dsl::utf8(0x20AC)), text(core::dsl::utf8(0x00A5)),
-                text("^"), text(core::dsl::utf8(0x00B0)), text("="), text("{"), text("}"), text("\\")
-            },
-            {
-                action("?123", KeyboardAction::ToggleSymbols, 1.55f),
-                text("%"), text(core::dsl::utf8(0x00A9)), text(core::dsl::utf8(0x00AE)),
-                text("TM", core::dsl::utf8(0x2122)), text(core::dsl::utf8(0x2713)),
-                text("["), text("]"),
-                action("back", KeyboardAction::Backspace, 1.55f)
-            },
-            {
-                action("ABC", KeyboardAction::ToggleLetters, 1.2f),
-                action("Space", KeyboardAction::Space, 4.3f),
-                action("Enter", KeyboardAction::Enter, 1.4f, true),
-                action("Hide", KeyboardAction::Dismiss, 1.2f)
-            }
+        static constexpr KeySpec letters4[] = {
+            {"123", Action::ToggleSymbols, 1.2f}, {"Space", Action::Space, 4.3f},
+            {"Enter", Action::Enter, 1.4f, true}, {"Hide", Action::Dismiss, 1.2f}
         };
-    }
-
-    static std::vector<KeySpec> textRow(const std::vector<std::string>& labels) {
-        std::vector<KeySpec> result;
-        result.reserve(labels.size());
-        for (const std::string& label : labels) {
-            result.push_back(text(label));
+        static constexpr KeySpec symbols1[] = {'1', '2', '3', '4', '5', '6', '7', '8', '9', '0'};
+        static constexpr KeySpec symbols2[] = {'@', '#', '$', '_', '&', '-', '+', '(', ')', '/'};
+        static constexpr KeySpec symbols3[] = {
+            {"=\\<", Action::ToggleSymbols, 1.55f}, '*', '"', '\'', ':', ';', '!', '?',
+            {"back", Action::Backspace, 1.55f}
+        };
+        static constexpr KeySpec more1[] = {
+            '~', 0x60, '|', 0x2022, 0x221A, 0x03C0, 0x00F7, 0x00D7, 0x00A7, 0x0394
+        };
+        static constexpr KeySpec more2[] = {
+            0x00A3, 0x00A2, 0x20AC, 0x00A5, '^', 0x00B0, '=', '{', '}', '\\'
+        };
+        static constexpr KeySpec more3[] = {
+            {"?123", Action::ToggleSymbols, 1.55f}, '%', 0x00A9, 0x00AE, {0x2122, "TM"},
+            0x2713, '[', ']', {"back", Action::Backspace, 1.55f}
+        };
+        static constexpr KeySpec symbols4[] = {
+            {"ABC", Action::ToggleLetters, 1.2f}, {"Space", Action::Space, 4.3f},
+            {"Enter", Action::Enter, 1.4f, true}, {"Hide", Action::Dismiss, 1.2f}
+        };
+        if (mode_ == KeyboardMode::Letters) {
+            if (uppercase_) return {upper1, upper2, upper3, letters4};
+            return {lower1, lower2, lower3, letters4};
         }
-        return result;
+        if (mode_ == KeyboardMode::Symbols) return {symbols1, symbols2, symbols3, symbols4};
+        return {more1, more2, more3, symbols4};
     }
 
-    static KeySpec text(std::string value, float weight = 1.0f) {
-        return {value, value, KeyboardAction::Space, weight, true, false, false};
-    }
-
-    static KeySpec text(std::string label, std::string value, float weight = 1.0f) {
-        return {std::move(label), std::move(value), KeyboardAction::Space, weight, true, false, false};
-    }
-
-    static KeySpec action(std::string label, KeyboardAction action, float weight, bool primary = false) {
-        return {label, {}, action, weight, false, primary, true};
-    }
-
-    static bool repeats(const KeySpec& key) {
-        return key.sendsText ||
-               key.action == KeyboardAction::Backspace ||
-               key.action == KeyboardAction::Space;
-    }
-
-    static void dispatchKey(const KeySpec& key,
-                            const std::string& textValue,
-                            KeyboardAction actionValue,
-                            const std::function<void(const std::string&)>& onText,
-                            const std::function<void(KeyboardAction)>& onAction) {
-        if (key.sendsText) {
-            if (onText) {
-                onText(textValue);
-            }
-            return;
-        }
-        if (onAction) {
-            onAction(actionValue);
-        }
-    }
-
-    void renderRow(const std::vector<KeySpec>& keys, int row, float y, float keyHeight) {
-        if (keys.empty()) {
-            return;
-        }
-
+    void renderRow(KeyRow keys, int row, float y, float keyHeight) {
         float totalWeight = 0.0f;
-        for (const KeySpec& key : keys) {
-            totalWeight += std::max(0.1f, key.weight);
+        for (std::size_t i = 0; i < keys.count; ++i) {
+            totalWeight += std::max(0.1f, keys.data[i].weight);
         }
 
         const float padding = std::max(0.0f, style_.padding);
         const float gap = std::max(0.0f, style_.gap);
-        const float availableWidth = std::max(0.0f, width_ - padding * 2.0f - gap * static_cast<float>(keys.size() - 1));
+        const float availableWidth = std::max(0.0f, width_ - padding * 2.0f - gap * static_cast<float>(keys.count - 1));
         const float unit = totalWeight > 0.0f ? availableWidth / totalWeight : availableWidth;
         float x = padding;
 
-        for (std::size_t index = 0; index < keys.size(); ++index) {
-            const KeySpec key = keys[index];
+        for (std::size_t index = 0; index < keys.count; ++index) {
+            const KeySpec& key = keys.data[index];
             const float keyWidth = std::max(0.0f, unit * std::max(0.1f, key.weight));
             renderKey(key, row, static_cast<int>(index), x, y, keyWidth, keyHeight);
             x += keyWidth + gap;
@@ -457,10 +387,11 @@ private:
     }
 
     void renderKey(const KeySpec& key, int row, int index, float x, float y, float width, float height) {
+        const bool actionKey = key.codepoint == 0;
         components::ButtonStyle buttonStyle;
-        buttonStyle.normal = key.primary ? style_.primaryKey : key.actionKey ? style_.actionKey : style_.key;
-        buttonStyle.hover = key.primary ? style_.primaryKeyHover : key.actionKey ? style_.actionKeyHover : style_.keyHover;
-        buttonStyle.pressed = key.primary ? style_.primaryKeyPressed : key.actionKey ? style_.actionKeyPressed : style_.keyPressed;
+        buttonStyle.normal = key.primary ? style_.primaryKey : actionKey ? style_.actionKey : style_.key;
+        buttonStyle.hover = key.primary ? style_.primaryKeyHover : actionKey ? style_.actionKeyHover : style_.keyHover;
+        buttonStyle.pressed = key.primary ? style_.primaryKeyPressed : actionKey ? style_.actionKeyPressed : style_.keyPressed;
         buttonStyle.text = key.primary ? style_.primaryText : style_.text;
         buttonStyle.icon = buttonStyle.text;
         buttonStyle.border = {0.0f, components::theme::color(0.0f, 0.0f, 0.0f, 0.0f)};
@@ -468,17 +399,43 @@ private:
         buttonStyle.radius = style_.radius;
         buttonStyle.pressScale = 0.985f;
 
-        const std::function<void(const std::string&)> onText = onText_;
-        const std::function<void(KeyboardAction)> onAction = onAction_;
-        const std::string textValue = key.text;
-        const KeyboardAction actionValue = key.action;
-        const bool repeatable = repeats(key);
-
         const std::string keyId = id_ + ".key." + std::to_string(row) + "." + std::to_string(index);
         RepeatState* repeat = &ui_.state<RepeatState>(keyId + ".repeat");
-        std::function<void(float)> onRepeatFrame;
+        ui_.stack(keyId)
+            .x(x)
+            .y(y)
+            .size(width, height)
+            .content([&] {
+                auto button = components::button(ui_, keyId + ".button");
+                button.size(width, height)
+                    .fontSize(style_.fontSize)
+                    .style(buttonStyle)
+                    .preserveFocusOnPress()
+                    .transition(transition_);
+                if (actionKey) {
+                    button.text(key.label);
+                    const bool repeats = key.action == KeyboardAction::Backspace || key.action == KeyboardAction::Space;
+                    bindKey(button, repeat, repeats, [action = key.action, onAction = onAction_] {
+                        if (onAction) onAction(action);
+                    });
+                } else {
+                    std::string text = core::dsl::utf8(key.codepoint);
+                    if (key.label) button.text(key.label);
+                    else button.text(text);
+                    bindKey(button, repeat, true, [text = std::move(text), onText = onText_] {
+                        if (onText) onText(text);
+                    });
+                }
+                button.build();
+            })
+            .build();
+    }
+
+    // Press and repeat own independent copies of the callback, even for mutable function objects.
+    template<typename Dispatch>
+    static void bindKey(components::ButtonBuilder& button, RepeatState* repeat, bool repeatable, Dispatch dispatch) {
         if (repeatable && repeat->pressed) {
-            onRepeatFrame = [repeat, key, textValue, actionValue, onText, onAction](float deltaSeconds) {
+            button.onFrame([repeat, dispatch](float deltaSeconds) {
                 if (!repeat->pressed) {
                     return;
                 }
@@ -491,35 +448,18 @@ private:
                 repeat->sinceRepeat += std::max(0.0f, deltaSeconds);
                 while (repeat->sinceRepeat >= repeatInterval) {
                     repeat->sinceRepeat -= repeatInterval;
-                    dispatchKey(key, textValue, actionValue, onText, onAction);
+                    dispatch();
                 }
-            };
+            });
         }
-        ui_.stack(keyId)
-            .x(x)
-            .y(y)
-            .size(width, height)
-            .content([&] {
-                components::button(ui_, keyId + ".button")
-                    .size(width, height)
-                    .text(key.label)
-                    .fontSize(style_.fontSize)
-                    .style(buttonStyle)
-                    .preserveFocusOnPress()
-                    .transition(transition_)
-                    .onPress([repeat, key, textValue, actionValue, onText, onAction] {
-                        repeat->pressed = true;
-                        repeat->elapsed = 0.0f;
-                        repeat->sinceRepeat = 0.0f;
-                        dispatchKey(key, textValue, actionValue, onText, onAction);
-                    })
-                    .onRelease([repeat] {
-                        repeat->pressed = false;
-                    })
-                    .onFrame(onRepeatFrame)
-                    .build();
-            })
-            .build();
+        button.onPress([repeat, dispatch = std::move(dispatch)] {
+            repeat->pressed = true;
+            repeat->elapsed = 0.0f;
+            repeat->sinceRepeat = 0.0f;
+            dispatch();
+        }).onRelease([repeat] {
+            repeat->pressed = false;
+        });
     }
 
     core::dsl::Ui& ui_;

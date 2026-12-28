@@ -151,6 +151,8 @@ struct Element {
         std::array<void *, 4> entries{};
     };
     mutable RuntimeBindings runtimeBindings;
+    // Non-owning. The owning tree rebuilds this link before dispatching input.
+    const Element* parent = nullptr;
     mutable std::unique_ptr<runtime::SpatialIndex> childSpatialIndex;
     struct RetainedSignatureCache {
         std::uint64_t epoch = 0, geometry = 0, value = 0;
@@ -1978,7 +1980,14 @@ public:
         hasBackdropBlur_ = false;
         stack_.clear();
         pendingRoot_ = {};
-        index_.clear();
+        if (recycled_) {
+            // Existing keys are storage only until the new declaration claims
+            // them. find() must never return an element from the old tree.
+            for (auto& entry : index_) entry.second = nullptr;
+            recycled_->unclaimed = index_.size();
+        } else {
+            index_.clear();
+        }
         generatedFocusRingOwner_.clear();
         generatedId_ = 0;
     }
@@ -2274,6 +2283,7 @@ private:
             void operator()(void* block) const noexcept { ::operator delete(block); }
         };
         std::vector<std::unique_ptr<void, Release>> blocks;
+        std::size_t unclaimed = 0;
 
         void collect(std::vector<std::unique_ptr<Element>>& nodes) {
             for (auto& node : nodes) {
@@ -2298,13 +2308,28 @@ private:
         }
     };
 
+    void finishRecycling() {
+        if (recycled_ && recycled_->unclaimed) {
+            for (auto it = index_.begin(); it != index_.end();) {
+                if (!it->second) it = index_.erase(it);
+                else ++it;
+            }
+        }
+        recycled_.reset();
+    }
+
     Element* addElement(ElementKind kind, const std::string& id) {
         auto element = recycled_ && !recycled_->blocks.empty() ? recycled_->take() : std::make_unique<Element>();
         element->kind = kind;
         element->id = id.empty() ? makeGeneratedId(kind) : resolveId(id);
         Element* raw = element.get();
-        if (!index_.emplace(raw->id, raw).second)
-            throw std::invalid_argument("EUI: duplicate element id '" + raw->id + "'. Use ui.scope() or a unique id.");
+        const auto entry = index_.try_emplace(raw->id, raw);
+        if (!entry.second) {
+            if (entry.first->second)
+                throw std::invalid_argument("EUI: duplicate element id '" + raw->id + "'. Use ui.scope() or a unique id.");
+            entry.first->second = raw;
+            --recycled_->unclaimed;
+        }
 
         if (stack_.empty()) {
             roots_.push_back(std::move(element));
@@ -2398,7 +2423,7 @@ private:
         std::string id;
         do {
             id = resolveId(std::string(prefix) + "." + std::to_string(generatedId_++));
-        } while (index_.count(id));
+        } while (find(id));
         return id;
     }
 
@@ -2492,6 +2517,7 @@ private:
         hasDependentVisuals_ = false;
         hasBackdropBlur_ = false;
         for (const auto& root : roots_) {
+            root->parent = nullptr;
             orderedRoots_.push_back(root.get());
             if (!changed || root.get() == changed) rebuildOrderedChildren(*root);
             hasDependentVisuals_ = hasDependentVisuals_ || root->subtreeHasDependentVisuals;
@@ -2522,6 +2548,7 @@ private:
         element.subtreeHasText = element.kind == ElementKind::Text;
         element.subtreeHasImage = element.kind == ElementKind::Image || element.kind == ElementKind::Svg;
         for (const auto& child : element.children) {
+            child->parent = &element;
             element.orderedChildren.push_back(child.get());
             rebuildOrderedChildren(*child);
             if (!element.stackingContext) {

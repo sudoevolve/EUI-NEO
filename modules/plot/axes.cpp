@@ -145,8 +145,7 @@ std::vector<Tick> Axis::ticks(int targetCount) const {
     std::vector<Tick> result;
     const auto add = [&](double value, bool major) {
         if (value >= range_.min && value <= range_.max && accepts(value, scale_))
-            result.push_back(
-                {value, major, major ? (formatter ? formatter(value) : formatNumber(value)) : ""});
+            result.push_back({value, major, major && formatter ? formatter(value) : ""});
     };
     if (scale_ == Scale::Log10 && logDistance(range_.max, range_.min) >= std::log(10.0)) {
         const int first = static_cast<int>(std::floor(std::log10(range_.min)));
@@ -196,14 +195,16 @@ std::vector<Tick> Axis::ticks(int targetCount) const {
         // 仅在默认短格式发生重名时提高精度；自定义 formatter 的语义由调用者决定。
         for (int precision = 6; precision <= std::numeric_limits<double>::max_digits10; ++precision) {
             bool unique = true;
-            std::vector<std::string> labels;
-            for (auto& tick : result)
-                if (tick.major) {
-                    tick.label = formatNumber(tick.value, precision);
-                    if (std::find(labels.begin(), labels.end(), tick.label) != labels.end())
-                        unique = false;
-                    labels.push_back(tick.label);
+            for (auto tick = result.begin(); tick != result.end(); ++tick) {
+                if (!tick->major)
+                    continue;
+                tick->label = formatNumber(tick->value, precision);
+                if (std::any_of(result.begin(), tick, [&](const Tick& other) {
+                        return other.major && other.label == tick->label;
+                    })) {
+                    unique = false;
                 }
+            }
             if (unique)
                 break;
         }

@@ -98,6 +98,19 @@ int main() {
         verifySummary(edited, 4000, 9000);
         verifySummary(data, 4000, 9000);
         verifySummary(data.append({1, 2, 3}, {-100, 1000, 0}), 0, data.size() + 3);
+        // Grow the partial block across summary-tree boundaries and finally into a new block.
+        Data growing;
+        for (std::size_t end : {1, 31, 32, 33, 64, 65, 127, 129, 513, 2049, 4095, 4097}) {
+            const auto start = growing.size();
+            const auto updated = growing.append({x.begin() + start, x.begin() + end},
+                                                {y.begin() + start, y.begin() + end});
+            verifySummary(growing, 0, start);
+            verifySummary(updated, 0, end);
+            verifySummary(updated, start, end);
+            verifySummary(updated, end / 3, end - 1);
+            require(updated.at(end - 1).x == x[end - 1], "partial block lost appended point");
+            growing = updated;
+        }
         Axes axes;
         axes.x.setRange({-30, 200});
         axes.y.setRange({-10, 70});
