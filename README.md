@@ -37,17 +37,17 @@ Requirements:
 - CMake 3.14+
 - A C++17 compiler: MSVC 19.29+ (Visual Studio 2019 16.11+), GCC/MinGW-w64 12+, or Clang 14+
 - Windows builds need the Windows SDK. macOS builds need Xcode Command Line Tools and a CMake-detectable CURL installation.
-- The default configuration uses GLFW + OpenGL. Linux builds also need development packages for OpenGL/EGL, CURL, X11, Wayland, and GLib/GIO because tray support is enabled by default. The [platform dependency guide](docs/development/build-and-release.md) has the complete Ubuntu/Debian install command, including optional backend tools and audio runtime packages.
+- The default Linux build uses GLFW + OpenGL and needs development packages for OpenGL/EGL, CURL, X11, Wayland, and xkbcommon. Tray support is on by default and requires GLib/GIO. See the [Ubuntu/Debian install command](docs/guides/integration.md#linux-配置阶段提示缺少系统库).
 
 SDL2 and Vulkan are build-time choices. SDL2 needs its development package or a dependency mode that allows CMake to fetch it. Vulkan needs the Vulkan SDK and `glslangValidator` on the build machine. See the [integration guide](docs/guides/integration.md) before changing the defaults.
 
-Add EUI-NEO under `3rd/EUI-NEO`, then create:
-
-If the GitHub clone fails, use the AtomGit mirror as a fallback:
+Clone the default branch from AtomGit in your project root.
 
 ```sh
 git clone https://atomgit.com/sudoevolve/EUI-NEO.git 3rd/EUI-NEO
 ```
+
+Create `CMakeLists.txt` in the project root.
 
 ```cmake
 cmake_minimum_required(VERSION 3.14)
@@ -66,6 +66,7 @@ eui_neo_configure_app(my_app)
 
 ```cpp
 #include "eui_neo.h"
+#include <string>
 
 namespace app {
 
@@ -82,17 +83,19 @@ void compose(eui::Ui& ui, const eui::Screen& screen) {
         .size(screen.width, screen.height)
         .padding(32.0f)
         .content([&] {
-            auto* count = &ui.state<eui::Signal<int>>("count");
+            auto* count = &ui.state<eui::Signal<unsigned>>("count");
             ui.text("title").text("Clicks: " + std::to_string(count->get())).fontSize(28.0f);
             components::button(ui, "add").text("+1").size(120, 40)
-                .onClick([count] { count->set(count->get() + 1); });
+                .onClick([count] { count->set(count->peek() + 1); });
         });
 }
 
 } // namespace app
 ```
 
-Reading a `Signal` in `compose` subscribes the UI to changes on the UI thread. Component chains can omit `.build()`. In Gallery, press **F12** and click a control to inspect its size and spacing. Choose **Starter** for a standalone snippet or **Copy C++** for the original declaration.
+`get()` subscribes the page during `compose`. The click handler reads the count with `peek()` and calls `set()` to schedule a refresh. Use [local recomposition](docs/guides/state.md#让-signal-只刷新一个区域) to update a single region. The button [builds automatically](docs/guides/components.md#组件什么时候生成) at the end of the statement.
+
+The [F12 layout inspector](docs/guides/layout.md#布局调试器) is off by default. Set `.layoutInspector(true)` separately on the main `DslAppConfig` or a child `DslWindowConfig`. Gallery enables it. Press **F12** and select a control to check its size and spacing. Choose **Starter** for a minimal snippet or **Copy C++** for the original declaration.
 
 Build:
 
@@ -151,6 +154,8 @@ tests/        Probe sources, fixture apps, and local benchmark notes
 
 Start with the [Documentation Index](docs/README.md). It separates application guides, architecture, development workflows, and repository records. Historical reviews, plans, and benchmark data live under `docs/internal/`.
 
+- [Examples with native screenshots](https://sudoevolve.github.io/EUI-NEO/#cases) · [Counter source](examples/eui_demo.cpp)
+- [LLM reference](site/llms.txt) · [UI replication skill](docs/skills/eui-neo-ui-replicator/SKILL.md) · [Workshop custom controls](components/workshop/SKILL.md)
 - [Contribution Guidelines](CONTRIBUTING.md)
 - [DSL Design And Current Implementation](docs/guides/dsl.md)
 - [Components](docs/guides/components.md)

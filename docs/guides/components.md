@@ -1,19 +1,17 @@
 # 组件
 
-组件层位于 `components/`。它不是另一套渲染系统，也不直接持有后端 primitive；组件只负责把常用 DSL 结构封装成更短、更稳定的 builder 调用。
-
-页面仍然由 `eui::Ui` 里的 `row`、`column`、`stack`、`rect`、`text`、`image`、`polygon` 等图元组成。组件内部也只声明 DSL 树，事件、hover、pressed、transition、dirty rect 和 framebuffer cache 都继续交给 内部 Runtime。
+`components/` 里的控件由原生 DSL 节点组合而成。事件分发、布局、动画和渲染缓存共用窗口的 Runtime。完整页面可参考 [eui_demo](../../examples/eui_demo.cpp) 和 [Gallery](../../apps/gallery/app.cpp)。
 
 ## 组件什么时候生成
 
-直接写链式声明即可。框架的组件构建器在临时对象销毁时自动生成节点，通常就是这一句的分号处。
+多数复合组件支持自动构建。下例的两个按钮在各自语句结束时依次生成。
 
 ```cpp
 components::button(ui, "save").text("保存").size(120, 36);
 components::button(ui, "close").text("关闭").size(120, 36);
 ```
 
-原来的 `.build()` 仍可用，会立即构建一次。以下情况可以显式控制时机。
+对支持自动构建的组件，`.build()` 立即生成节点，`.cancel()` 放弃本次声明。
 
 ```cpp
 auto button = components::button(ui, "submit");
@@ -22,11 +20,13 @@ if (canSubmit) button.build();
 else button.cancel();
 ```
 
-命名构建器默认在离开作用域时生成，多个局部对象按声明的逆序析构。若要保证排列顺序、马上查询节点，或让内容回调在局部数据销毁前执行，请在原容器内调用 `.build()`。副本共享完成状态，首次构建或取消后不会再生成节点。不要跨组合保存构建器。原生 DSL 在调用 `ui.text(...)`、`ui.row(...)` 等工厂时就会创建节点。
+命名构建器通常在离开作用域时生成，多个局部对象按声明的逆序析构。若需要固定排列顺序、立即查询节点或在局部数据销毁前执行内容回调，请在原容器内调用 `.build()`。复制构建器会共享完成标记，任一副本构建或取消后都不会再次生成节点。只有最后一个副本有机会自动构建，异常展开期间和组合帧结束后会跳过自动构建。不要跨组合保存构建器。
+
+`ui.row(...)`、`ui.text(...)` 等原生工厂立即创建节点。`components::text`、`label`、`image` 和 `panel` 直接返回原生构建器，不能用 `.cancel()` 撤销。`components::layoutDebugOverlay(...)` 会直接声明覆盖层，与 F12 布局检查器相互独立。
 
 ## 从 Gallery 复制示例
 
-在 Gallery 顶部点击 **Inspect / Copy C++** 或按 **F12**，再单击想使用的组件。
+Gallery 在窗口配置里显式开启了 `.layoutInspector(true)`。点击顶部 **Inspect / Copy C++** 或按 **F12**，再单击想使用的组件。应用自行创建的主窗口和子窗口都默认关闭检查器。
 
 - **Starter** 复制可放入 `compose(eui::Ui& ui, ...)` 的基础声明。项目需包含 `eui_neo.h`，重复使用时请改成唯一的 ID。轮播图需要自行提供图片。
 - **Copy C++** 复制 Gallery 原始组件声明，首行标有文件名和行号。页面变量、回调、资源和辅助函数需要按项目补齐。
@@ -60,9 +60,11 @@ else button.cancel();
 | `segmented` | 分段选择 |
 | `stepper` | 受控数字步进器，支持不同进制和位数 |
 | `tabs` | 标签页切换 |
+| [`navbar`](#navbar) | 侧栏导航，支持紧凑模式和按业务值选择 |
 | `scroll` | Runtime 滚动条 |
 | `scrollView` | 自动测量内容高度的滚动容器 |
 | `virtualList` | 固定行高虚拟列表 |
+| [`virtualMasonry`](#virtualmasonry) | 多列不等高卡片，按视口和预取范围生成节点 |
 | `markdown` | MD4C Markdown 显示组件 |
 | `dropdown` | 下拉选择 |
 | `datePicker` | dialog 式日期选择器，受控 `open/date` |
@@ -72,7 +74,7 @@ else button.cancel();
 | `form` | 标签与控件对齐的表单行、整行内容和操作区 |
 | `dialog` | 模态对话框 |
 | `sidebar` | 右侧抽屉式侧边栏容器 |
-| `toast` | 右上角 toast，支持自动消失 |
+| `toast` | 右下角提示，支持自动消失 |
 | `tooltip` | 轻量提示浮层，支持文本内容和圆润指针 |
 | `contextMenu` | 右键菜单 |
 | `menuBar` | 客户区菜单栏、级联菜单和键盘导航 |
@@ -91,6 +93,7 @@ else button.cancel();
 | `workshop::neumorphicButton` | 工坊拟态按钮，高定视觉组件示例 |
 | `workshop::heartSwitch` | 工坊爱心开关，内联 SVG 图标与庆祝动画 |
 | `workshop::tiltCard` | 工坊鼠标跟随倾斜卡片 |
+| [`workshop::cardSlider`](#workshop) | 图文卡片轮播，支持自动切换及倾斜效果 |
 
 ## API 标准
 
@@ -105,7 +108,7 @@ else button.cancel();
 | 表格 | `dataTable` |
 | 图表 | `lineChart`、`barChart`、`pieChart` |
 | Picker | `datePicker`、`timePicker`、`colorPicker` |
-| 复合控件 | `toggleSwitch`、`scrollView`、`virtualList`、`mouseArea`、`contextMenu` |
+| 复合控件 | `toggleSwitch`、`scrollView`、`virtualList`、`virtualMasonry`、`navbar`、`mouseArea`、`contextMenu` |
 | 文本包装 | `text`、`label` |
 
 命名规则：
@@ -130,7 +133,7 @@ else button.cancel();
 | 层级 | `zIndex(value)` | 普通复合组件及弹层；Dropdown 的弹层另有 `popupZIndex` |
 | 弹层定位 | `anchor(...)`、`screen(width, height)` | tooltip、dialog/picker 等屏幕级弹层，具体以组件 API 为准 |
 
-`Signal<T>` 绑定会订阅更新并写回值。普通值使用 `.bind(signal)`，弹层开关使用 `.bindOpen(signal)`，toast 可见性使用 `.bindVisible(signal)`。可再添加 `onChange` 或 `onOpenChange` 观察写入结果。
+`Signal<T>` 在组合时订阅更新，交互时先写回值，再调用观察回调。普通值使用 `.bind(signal)`，弹层开关用 `.bindOpen(signal)`，Toast 可见性用 `.bindVisible(signal)`，表格选中键用 `.bindSelection(signal)`。若需在写入前校验或拒绝新值，使用显式受控属性和回调。
 
 上表为组件公共属性的设计规范，不代表每个组件均支持全部属性；各组件支持的方法以对应小节和头文件声明为准。
 
@@ -148,9 +151,11 @@ else button.cancel();
 | `segmented` | 分段选择 | `items`、`selected`、`bind`、`onChange` | 页面持有 index | 本文、gallery |
 | `stepper` | 数字步进 | `value`、`bind`、`step`、`min/max`、`base`、`onChange` | 页面持有数值 | 本文、gallery |
 | `tabs` | 标签切换 | `items`、`selected`、`bind`、`onChange` | 页面持有 index | 本文、gallery |
+| `navbar` | 侧栏导航 | `items`、`selected`、`onChange`、`compact`、`brand`、`footer` | 页面持有当前业务值 | [Gallery](../../apps/gallery/app.cpp) |
 | `scroll` | Runtime 滚动条 | `scrollStateId`、`offset`、`viewport`、`content` | Runtime 管理滚动状态，页面可同步 offset | 本文 |
 | `scrollView` | 自动测量滚动容器 | `size`、`offset`、`content`、`contentKey`、`onChange` | Runtime 管理滚动状态，组件可缓存稳定内容高度 | 本文、gallery |
 | `virtualList` | 固定行高虚拟列表 | `size`、`itemCount`、`rowHeight`、`offset`、`overscanViewports`、`row`、`onChange` | Runtime 管理滚动状态，页面持有 offset；组件只 compose 可见 slot | 本文、gallery |
+| `virtualMasonry` | 不等高卡片 | `columns`、`itemCount`、`itemHeight`、`item`、`bind`、`overscanViewports` | 页面保存偏移和卡片数据 | [瀑布流](#virtualmasonry) |
 | `markdown` | Markdown 显示 | `markdown`、`width`、`theme`、`style` | 无业务状态，解析和行内布局按 source / 样式缓存 | 本文、markdown_viewer |
 | `dropdown` | 下拉选择 | `items`、`selected`、`bind`、`defaultOpen`、`open`、`bindOpen`、`onChange`、`onOpenChange` | selected 可受控；未提供 `onOpenChange` 时组件保留 open 状态 | 本文、gallery |
 | `datePicker` | 日期选择 | `open`、`date`、`screen`、`onChange`、`onOpenChange` | 页面持有 open/date，组件 draft 走 `ui.state` | 本文、gallery |
@@ -179,6 +184,7 @@ else button.cancel();
 | `workshop::neumorphicButton` | 拟态按钮 | `size`、`text`、`theme`、`transition`、`onClick` | 视觉按压态走 `ui.state`，页面处理业务回调 | 本文、gallery More |
 | `workshop::heartSwitch` | 爱心开关 | `size`、`checked`、`theme`、`transition`、`onChange` | 页面持有 checked，庆祝动画计时走 `ui.state` | 本文、gallery More |
 | `workshop::tiltCard` | 鼠标跟随倾斜卡片 | `size`、`title`、`subtitle`、`theme`、`maxTilt`、`transition` | 组件持有纯视觉 pointer/tilt 状态 | 本文、gallery More |
+| `workshop::cardSlider` | 图文轮播 | `items`、`currentIndex`、`autoPlay`、`interval`、`duration`、`tilt`、`onChange` | 组件维护过渡状态，可由页面指定索引 | [工坊](#workshop) |
 
 ## 基本约定
 
@@ -553,6 +559,23 @@ components::tabs(ui, "main.tabs")
 
 两者都支持 `size`、`items`、`selected`、`fontSize`、`style`、`theme`、`transition`、`onChange`。
 
+### navbar
+
+导航项按 `{id, label, icon, value}` 声明。`selected(...)` 与 `onChange(...)` 都使用 `NavbarItem::value`，调整显示顺序时可以保留当前选择。`id` 用于区分节点，`value` 用于路由，两者都应保持唯一。
+
+```cpp
+auto* page = &ui.state<int>("navigation.page");
+components::navbar(ui, "navigation")
+    .size(220, 480)
+    .brand("Workspace", 0xF015)
+    .items({{"overview", "概览", 0xF015, 0},
+            {"settings", "设置", 0xF013, 20}})
+    .selected(*page)
+    .onChange([page](int value) { *page = value; });
+```
+
+窄窗口可调整宽度并调用 `.compact()`。底部独立操作通过 `.footer(text, icon, onClick)` 声明。
+
 ### stepper
 
 `stepper` 是紧凑的受控数字步进器，适合调整数值、寄存器值、不同进制编号等场景。组件内部提供减号按钮、格式化数值显示和加号按钮。
@@ -630,7 +653,7 @@ components::scroll(ui, "list.scroll")
 
 ### scrollView
 
-`scrollView` 是在 `scroll` 之上的更高层封装：它负责创建 viewport、自动测量内容高度、在需要时显示滚动条，并把当前 offset 回传给页面状态。滚轮输入由 Runtime 转成带指数衰减的惯性运动；连续同向滚动会累加速度，反向输入立即反转，到达边界后停止。拖动滚动条仍然直接跟手，不使用惯性。整个过程中 Runtime 只更新滚动 transform 和 viewport dirty rect，不重新 compose 整个页面。
+`scrollView` 自动测量内容高度，按需显示滚动条，并把偏移回传给页面。滚轮惯性按时间衰减，同向滚动会累加速度，反向输入立即反转，到达边界后停止。直接拖动滚动条不使用惯性。普通滚动只更新变换和视口脏区。启用 `.composeOnScrollOffsetChange()` 或写回已订阅的 `Signal` 时，偏移变化也会触发重组。
 
 ```cpp
 components::scrollView(ui, "page.body")
@@ -679,11 +702,9 @@ components::scrollView(ui, "page.body")
 `virtualList` 是固定行高的纵向虚拟列表。它用 `itemCount * rowHeight` 作为总滚动高度，但只 compose 当前 viewport 和 overscan 范围内的可见 slot，适合几千到几百万行的列表。行回调里的 `index` 是真实数据行号，`rowId` 是可复用的可见 slot id；业务状态应该按真实 index 或数据 key 存在页面层，不要绑在 slot id 上。
 
 ```cpp
-// 放在页面状态中，随页面一起存活。
-eui::Signal<double> listOffset{0.0};
+auto& listOffset = ui.state<eui::Signal<double>>("logs.offset");
 
 components::virtualList(ui, "logs.virtual")
-    .theme(tokens)
     .size(520.0f, 300.0f)
     .itemCount(1000000)
     .rowHeight(32.0f)
@@ -706,13 +727,41 @@ components::virtualList(ui, "logs.virtual")
 
 超长列表建议用 `Signal<double>` 保存偏移，或使用 `.offset(double)` 配合 `.onPreciseChange([](double value) { ... })`。这样在列表末端也能保留小数位移。原有的 `Signal<float>` 和 `onChange(float)` 仍可用。
 
-`scrollbarInset` 为滚动条上下留白，不改变数据视口。行绘制依赖视口坐标时可启用 `composeOnScrollOffsetChange(true)`，在每次 offset 更新后重建可见槽位；默认只在跨槽位时重建。
+`scrollbarInset` 为滚动条上下留白，不改变数据视口。默认情况下，列表在首个预取行发生变化时请求重建槽位。若每一行的绘制依赖视口坐标，可启用 `composeOnScrollOffsetChange(true)`。`.bind(...)` 还会订阅偏移变化。如果只需记住滚动位置并跨行更新内容，使用普通 `double` 配合 `.offset(...)` 和 `.onPreciseChange(...)`。
 
 使用建议：
 
 - 固定行高、数据量很大时用 `virtualList`；普通复杂页面或内容高度由子元素自然撑开时继续用 `scrollView`。
 - 行内容应根据传入的真实 `index` 渲染，slot id 只用于内部元素稳定复用。
 - 组件内部使用局部坐标渲染可见行，避免超大滚动 offset 下的 float 精度问题。
+
+### virtualMasonry
+
+`virtualMasonry` 按当前最短列放置下一张卡片。`itemHeight(index, width)` 给出卡片的逻辑高度，`item(...)` 只为视口和预取区内的卡片声明节点。完整应用见[三列风景卡片](https://sudoevolve.github.io/EUI-NEO/#case/virtual_masonry)。
+
+```cpp
+auto& offset = ui.state<eui::Signal<float>>("tiles.offset");
+components::virtualMasonry(ui, "tiles")
+    .size(620, 360)
+    .columns(3)
+    .gap(12)
+    .itemCount(1000)
+    .bind(offset)
+    .overscanViewports(0.5f)
+    .itemHeight([](std::int64_t index, float width) {
+        return width * (0.6f + 0.2f * static_cast<float>(index % 3));
+    })
+    .item([](eui::Ui& body, const std::string& id, std::int64_t index,
+             float width, float height) {
+        body.rect(id + ".bg").size(width, height).radius(8).color("#4867DA");
+        body.text(id + ".label").position(12, 12).color("#FFFFFF")
+            .text("No. " + std::to_string(index + 1));
+    });
+```
+
+- 布局阶段仍要计算全部项目的位置。出现滚动条后，列宽改变可能导致再次测量。`itemHeight` 应直接使用已知尺寸或图片宽高比，避免在这里加载图片或发起网络请求。
+- 子节点以回调传入的 `id` 为前缀。若数据会重新排序，选中状态、收藏标记等业务数据应按稳定的数据键保存。
+- 可以通过 `.endReachedThresholdViewports(...)` 设置预加载阈值。靠近底部时 `.onEndReached(...)` 可能多次执行，分页加载要检查是否已有请求在途。
 
 ## 弹层和反馈
 
@@ -767,7 +816,7 @@ components::sidebar(ui, "workshop.sidebar")
 
 支持 `size`、`drawerWidth`、`open`、`title`、`eyebrow`、`theme`、`transition`、`zIndex`、`onOpenChange`、`content(...)`。
 
-`sidebar` 是基础抽屉容器，不属于工坊组件本身。默认只渲染标题、eyebrow 和关闭按钮，面板内部内容通过 `content(...)` 声明。打开时左侧 scrim 负责点击关闭并阻断背景 click/scroll/focus，右侧面板背景会吃掉空白区域的 click/scroll/focus，避免事件穿透到底层页面。Runtime 的 hit-test 会从最上层往下找；命中 sidebar 的 interactive scrim 或 panel 背景后会停止继续查找，因此底层输入框不会获得焦点。抽屉动效默认使用 `OutExpo` 和约 `0.92s` 的时长，个人觉得这种“先快速出现，再慢慢收住”的交互手感最好。
+`sidebar` 默认绘制标题、eyebrow 和关闭按钮。抽屉内容通过 `.content(...)` 声明。打开后，点击左侧遮罩会关闭抽屉，遮罩和面板背景都会阻断下层点击、滚动和焦点。默认过渡使用 `OutExpo`，时长约 `0.92s`。
 
 ### workshop
 
@@ -813,6 +862,8 @@ components::workshop::tiltCard(ui, "demo.tilt")
 
 `tiltCard` 使用 `Stack + Rect + Text + mouseArea` 组合卡片。组件内部用 `mouseArea` 提供稳定命中区，再通过 Runtime 级 `.runtimePointerTiltFrom(...)` 读取当前指针位置并直接驱动 `.rotateX(...)` / `.rotateY(...)` / `.perspective(...)` 变换，避免 hover 移动时反复触发组件重组。更通用的高频 pointer-follow 视觉变换可用 `.runtimePointerTransformFrom(...)` 直接驱动 rotate / translate / hover scale；只有 Runtime 暂时无法表达，或确实需要回调更新业务状态时，才应在组件内使用 `mouseArea.onMove(...)`。
 
+`components::workshop::cardSlider(ui, id)` 的 `.items(...)` 接收 `CardSliderItem{source, title, subtitle, description}` 列表。`.currentIndex(index)` 指定卡片，`.onChange(...)` 接收切换后的索引。`.autoPlay()` 启用自动切换，`.interval(seconds)` 控制切换间隔，`.duration(seconds)` 控制过渡时长。需要固定平面效果时使用 `.tilt(false)`。
+
 工坊组件允许持有少量纯视觉交互态，例如按下时切换内外阴影，但业务状态仍应留在页面或业务层。迁移网页组件时参考 [components/workshop/SKILL.md](../../components/workshop/SKILL.md)。
 
 ### toast
@@ -834,9 +885,9 @@ components::toast(ui, "saved.toast")
     .build();
 ```
 
-支持 `visible`、`screen`、`size`、`title`、`message`、`icon`、`style`、`theme`、`transition`、`zIndex`、`duration`、`onAutoDismiss`、`onDismiss`。
+支持 `visible`、`bindVisible`、`screen`、`size`、`title`、`message`、`icon`、`style`、`theme`、`transition`、`zIndex`、`duration`、`onAutoDismiss`、`onDismiss`。
 
-`duration(0.0f)` 表示不自动消失。关闭按钮是内部命中区，点击触发 `onDismiss`。
+`duration(0.0f)` 禁用自动关闭。手动关闭触发 `onDismiss`，超时触发 `onAutoDismiss`，未设置后者时回退到 `onDismiss`。使用 `.bindVisible(signal)` 时，两种关闭方式都会先写回 `false`。
 
 ### tooltip
 
@@ -1084,7 +1135,7 @@ components::pieChart(ui, "usage.pie")
 - DSL 已提供 `ui.loader(...).destroyOnHide()` / `.keepAlive()` 和 `ui.state<T>(id)` 作为实例状态基础；组件私有交互态应接入 `ui.state`，由当前页面和 Loader scope 管理生命周期。
 - `scroll` 只负责 offset 控制，不是完整 ScrollArea；需要自动测量内容时应优先用 `scrollView`。
 - `input` 会在控件内自绘 IME 预编辑组合串，并继续使用系统 IME 候选窗口。
-- chart 是轻量展示组件，当前只显示归一化百分比，不提供坐标轴刻度配置、图例布局和数据格式化回调。
+- `lineChart` 支持 `range(min, max)` 和等间距实时采样。若需要任意 X 坐标、科学坐标轴或三维绘图，使用[科学绘图模块](modules.md#科学绘图)。
 - `dialog`、`toast`、`contextMenu`、`datePicker`、`timePicker`、`colorPicker` 需要页面传入 open/visible 状态。Dropdown 支持内部开关状态，也可通过 `bindOpen` 或 `open + onOpenChange` 受控；MenuBar 内部保存展开路径。
 - 容器 transform 会继承到组件内部子树渲染，包含 2D transform 和 2.5D 透视投影；默认 hit-test 仍按布局矩形计算，组件确实需要跟随视觉变换时可在内部元素上开启 `.transformedHitTest()`。
 - Runtime 按绘制顺序从最上层往下命中 interactive 元素，同一位置只会触发最上层交互层；focus 命中会被上层 interactive blocker 阻断。

@@ -39,17 +39,17 @@ EUI-NEO 是一款轻量、开源的跨平台 C++17 桌面 UI 框架，支持 Win
 - CMake 3.14+
 - 支持 C++17 的编译器：MSVC 19.29+（Visual Studio 2019 16.11+）、GCC/MinGW-w64 12+ 或 Clang 14+
 - Windows 构建需要 Windows SDK。macOS 构建需要 Xcode Command Line Tools，并且 CMake 能检测到 CURL。
-- 默认配置使用 GLFW + OpenGL。Linux 构建还需要 OpenGL/EGL、CURL、X11、Wayland 和 GLib/GIO 的开发包，因为系统托盘默认启用。[平台依赖指南](docs/development/build-and-release.md)提供完整的 Ubuntu/Debian 安装命令，其中也包含可选后端工具和音频运行库。
+- Linux 默认使用 GLFW + OpenGL，需安装 OpenGL/EGL、CURL、X11、Wayland 和 xkbcommon 开发包。默认启用的系统托盘还需要 GLib/GIO。见 [Ubuntu/Debian 安装命令](docs/guides/integration.md#linux-配置阶段提示缺少系统库)。
 
 SDL2 和 Vulkan 由构建配置选择。SDL2 需要开发包，或使用允许下载依赖的构建模式。Vulkan 需要构建机安装 Vulkan SDK 和 `glslangValidator`。修改默认后端前请查看[集成指南](docs/guides/integration.md)。
 
-把 EUI-NEO 放到 `3rd/EUI-NEO`，然后创建：
-
-如果 GitHub 拉取失败，再使用 AtomGit 国内镜像：
+在项目根目录用 Git 拉取 AtomGit 的默认分支。
 
 ```sh
 git clone https://atomgit.com/sudoevolve/EUI-NEO.git 3rd/EUI-NEO
 ```
+
+在项目根目录创建 `CMakeLists.txt`。
 
 ```cmake
 cmake_minimum_required(VERSION 3.14)
@@ -68,6 +68,7 @@ eui_neo_configure_app(my_app)
 
 ```cpp
 #include "eui_neo.h"
+#include <string>
 
 namespace app {
 
@@ -84,17 +85,19 @@ void compose(eui::Ui& ui, const eui::Screen& screen) {
         .size(screen.width, screen.height)
         .padding(32.0f)
         .content([&] {
-            auto* count = &ui.state<eui::Signal<int>>("count");
+            auto* count = &ui.state<eui::Signal<unsigned>>("count");
             ui.text("title").text("Clicks: " + std::to_string(count->get())).fontSize(28.0f);
             components::button(ui, "add").text("+1").size(120, 40)
-                .onClick([count] { count->set(count->get() + 1); });
+                .onClick([count] { count->set(count->peek() + 1); });
         });
 }
 
 } // namespace app
 ```
 
-在 `compose` 中读取 `Signal` 后，UI 线程写入新值会自动刷新。组件链可省略 `.build()`。运行 Gallery 后按 **F12**，点击控件即可检查尺寸和边距，点 **Starter** 复制基础示例，点 **Copy C++** 复制原始声明。详见[状态模型](docs/guides/state.md)、[组件](docs/guides/components.md)和[布局调试器](docs/guides/layout.md#布局调试器)。
+`get()` 在 `compose` 中订阅计数变化，按钮回调用 `peek()` 读取当前值，`set()` 写入新值后自动请求刷新。只需更新一个区域时，参见[局部重组](docs/guides/state.md#让-signal-只刷新一个区域)。示例中的按钮在语句结束时[自动构建](docs/guides/components.md#组件什么时候生成)。
+
+[F12 布局检查器](docs/guides/layout.md#布局调试器)默认关闭。需要时在主窗口 `DslAppConfig` 或子窗口 `DslWindowConfig` 上分别设置 `.layoutInspector(true)`。Gallery 已开启，按 **F12** 选中控件后可查看尺寸和边距，用 **Starter** 复制基础示例，或用 **Copy C++** 复制原始声明。
 
 构建：
 
@@ -153,6 +156,8 @@ tests/        probe 源码、fixture 应用和本地 benchmark 记录
 
 从[文档目录](docs/README.md)查找使用指南、架构说明、开发流程和仓库记录。历史审查、计划和性能数据保存在 `docs/internal/`。
 
+- [官网案例与实机截图](https://sudoevolve.github.io/EUI-NEO/#cases) · [计数器源码](examples/eui_demo.cpp)
+- [AI 接入参考](site/llms.txt) · [UI 复刻 Skill](docs/skills/eui-neo-ui-replicator/SKILL.md) · [Workshop 自定义控件指南](components/workshop/SKILL.md)
 - [贡献与提交规范](CONTRIBUTING.md)
 - [DSL 设计与当前实现](docs/guides/dsl.md)
 - [组件](docs/guides/components.md)

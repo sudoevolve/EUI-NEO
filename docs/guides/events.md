@@ -137,7 +137,7 @@ ui.text("link")
     .build();
 ```
 
-`Row / Column / Stack / Flow / Rect / Polygon / Text / Image / Svg` 都可以通过 `.interactive()` 和 `.onClick(...)` 进入命中测试。`.onClick(...)` 会自动开启 interactive，并把 cursor 设置为手型。
+`Row / Column / Stack / Flow / Rect / Polygon / Text / Image / Svg / Shadertoy` 都可以通过 `.interactive()` 和 `.onClick(...)` 进入命中测试。`.onClick(...)` 会自动开启 interactive，并把 cursor 设置为手型。
 
 通用交互方法：
 
@@ -205,6 +205,8 @@ components::mouseArea(ui, "stage.input")
 
 键盘按键与文本输入是两条独立通道。焦点元素通过 `onKeyEvent` 接收完整的 `Press/Repeat/Release`，并返回是否消费；未消费的事件继续交给 `DslAppConfig::onKeyEvent` 或当前 `DslWindowConfig::onKeyEvent`。文字、粘贴和 IME 预编辑只进入 `onTextInput`。
 
+只有当前窗口在 `DslAppConfig` 或 `DslWindowConfig` 中显式设置 `.layoutInspector(true)` 后，Runtime 才会先于焦点控件和应用快捷键处理 F12 的 `Press`。再次按 F12 或按 Esc 可退出[布局检查器](layout.md#布局调试器)。检查期间和切换当帧，页面收不到点击、按键、文字、手势和文件拖放。在检查面板外仍可滚动视口，控件的滚轮操作会被拦截。
+
 ```cpp
 .focusable()
 .onKeyEvent([](const eui::KeyEvent& event) -> bool {
@@ -229,9 +231,9 @@ Runtime 统一负责命中测试、clip、disabled、transform、按下捕获和
 
 热区 ID 使用语义后缀：独立输入区用 `.input`，透明阻挡层用 `.hit` 或 `.block`，遮罩用 `.backdrop` 或 `.dismiss`。可视控件自身就是热区时，沿用该控件 ID，不额外复制一层透明热区。
 
-## Rect 状态
+## 图形状态
 
-只有 `Rect` 目前内置 hover / pressed 视觉状态：
+`Rect` 和 `Polygon` 可以直接声明 hover / pressed 颜色。
 
 ```cpp
 ui.rect("button.bg")
@@ -286,13 +288,12 @@ ui.stack(id)
 每次 update 大致流程：
 
 1. `consumePointerEvents(window, pointerScale)` 按原始顺序消费当前窗口的 move/press/release/cancel；连续 move 可以合并，按钮边沿不会合并。
-2. `consumeKeyEvents()`、`consumeTextInput()` 和 `consumeScrollInput()` 分别消费当前窗口的独立队列。
-3. 每个 pointer press 按 topmost focus hit-test 更新 focused element；上层 interactive blocker 会阻断焦点穿透。
-4. 逐个 pointer 事件查找最上层 interactive 元素；已有 active 捕获时优先派发给捕获元素。
-5. 更新 `InteractionState`，记录唯一 `activeButton`，只有匹配按钮的 release/cancel 能结束捕获。
-6. 派发 pointer/scroll、焦点 `onKeyEvent`、应用级 `onKeyEvent` 以及独立的 `onTextInput`。
-7. 根据 hover 设置窗口后端手型 cursor。
-8. Rect 根据交互状态推进 hover / press 缓动并标记 dirty rect。
+2. 读取当前窗口的按键、文本、滚轮、手势和文件拖放队列。已开启的检查器优先处理检查快捷键和选取操作。
+3. 同步滚动状态，处理滚轮输入并推进惯性滚动。
+4. 按输入顺序派发指针和手势事件。左键按下时更新焦点，顶层交互元素可以阻止焦点穿透。
+5. 指针事件优先交给已捕获指针的元素。只有匹配 `activeButton` 的 release 或取消事件能结束这次捕获。
+6. 派发焦点控件和应用级按键事件，再处理文本输入和文件拖放。
+7. 更新 IME 光标位置和系统光标样式，合并受影响的绘制区域。
 
 ## 外部链接
 
@@ -314,22 +315,15 @@ eui::platform::openUrl("https://github.com/sudoevolve/EUI-NEO");
 
 ## 刷新分层
 
-页面代码只需要关心 `app::requestUpdate()`：当自建后台线程、socket 或其他外部状态变化需要 UI 更新时，调用它请求下一帧重新 compose。
+- UI 回调修改普通页面状态后，点击等事件通常已请求重组。组合期间读取的 `Signal` 会订阅更新，在 UI 线程写入新值即可通知相应页面或 `reactiveContent` 区域。
+- 自建线程、socket 或文件监听器产生新数据时，先用同步机制把结果交给 UI 线程，再用 `app::requestUpdate()` 请求页面重组。后台线程不能直接修改 UI 状态。
+- Runtime 内部的 `core::platform::requestFrame()` 只唤醒事件循环并安排下一帧，`composeRequested()` 表示需要重组，`requestFullPaint()` 请求整屏重画。
 
-内部按层级区分：
+## 重组和重绘
 
-- `core::platform::requestFrame()`：只唤醒事件循环并安排下一帧。
-- `Runtime::composeRequested()`：Runtime 内部请求重新 compose。
-- `Runtime::requestFullPaint()`：Runtime 内部请求整屏重画。
-- dirty rect：普通 hover / press / transition / scroll 等视觉变化只标记局部脏区。
+纯视觉变化可以直接重绘。hover 和按压会标记受影响的区域，过渡动画会覆盖变化前后的视觉范围，普通滚动会使视口失效。
 
-## 与脏区渲染
-
-交互状态变化不会默认整页重绘：
-
-- hover / press：只标记对应 rect 的 dirty rect。
-- transition：标记旧视觉区域和新视觉区域的 union。
-- click 修改 app 状态：Runtime 设置 `composeRequested()`，`include/eui/dsl_app.h` 重新 compose，并保守触发 full paint。
+点击后重组哪些节点取决于[状态依赖和局部更新请求](state.md)。输入后的局部重组仍会检查布局和树结构。改变树结构或窗口尺寸会扩大绘制范围。输入后回退到整页组合时，默认应用循环会请求整屏重绘。
 
 ## 当前限制
 

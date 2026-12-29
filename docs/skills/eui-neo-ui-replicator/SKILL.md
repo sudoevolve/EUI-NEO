@@ -1,6 +1,6 @@
 ---
 name: eui-neo-ui-replicator
-description: Design or replicate high-quality desktop interfaces in the EUI-NEO C++ DSL. Use when Codex needs to recreate screenshots, mockups, web pages, product UI, or create an original competition-grade desktop UI/UX concept from user requirements and reference research, prioritizing Row/Column/Stack/Flow layout, built-in components from components/, theme tokens, short non-looping motion, Bing image placeholders when media is unavailable, and only falling back to Rect/Text/Image/SVG/Polygon primitives or new lightweight components when no built-in component can express the target.
+description: Design or replicate desktop interfaces in EUI-NEO C++17 from screenshots, mockups, web pages, or product requirements. Use for layout, built-in controls, theme tokens, reactive state, keyboard interaction, and visual verification of native EUI-NEO apps.
 ---
 
 # EUI-NEO UI Designer And Replicator
@@ -16,15 +16,18 @@ When the user provides only a product idea, vague requirements, or a desired sty
 Before writing code, inspect these local sources when available:
 
 - `README.md` or `README.zh-CN.md` for app setup and public entry points.
-- `site/llms.txt` as a navigation aid for public APIs and build options; confirm exact signatures in public headers and `docs/guides/` because the summary is not exhaustive.
+- `site/llms.txt` for API and build options. Check the public headers in the target checkout or SDK before using automatic component builds, signal subscriptions, reactive layouts, or the inspector.
 - `docs/guides/dsl.md` for DSL element capabilities.
+- `docs/guides/components.md`, `docs/guides/state.md`, and `docs/guides/layout.md` for builder lifetime, signal subscriptions, and layout inspection.
+- `examples/eui_demo.cpp` for the standalone counter. Under `site/cases/`, see `signal_binding.cpp`, `reactive_regions.cpp`, `multi_window.cpp`, and `async_task.cpp`. The [example gallery](https://sudoevolve.github.io/EUI-NEO/#cases) pairs source with native screenshots.
 - `docs/guides/*.md` with searches for `Row`, `Column`, `Stack`, `Flow`, `SizeValue`, `ignoreLayout`, and component names for layout and component behavior.
 - `apps/gallery/app.cpp` and `apps/gallery/pages/*.h` only as references for idiomatic multi-page composition.
 - `components/components.h` for the exported component list.
 - `components/workshop/SKILL.md` when porting an effect-heavy or CSS-like custom component.
 
-Create runnable user apps under `apps/`, not under `examples/`, unless the user explicitly asks to modify the built-in gallery or examples. Prefer a directory app such as `apps/my_app/app.cpp` when the UI may grow, has multiple pages, uses app-specific custom components, or needs assets. Put distinct pages in `apps/my_app/pages/`, app-specific custom or primitive-built components in `apps/my_app/components/`, and app-local media in `apps/my_app/assets/`. A single-file `apps/my_app.cpp` is fine only for a very small single-view experiment with no app-specific component modules.
-Before creating code, choose and state the app target name. The target name comes from the flat file stem (`apps/my_app.cpp` -> `my_app`) or directory name (`apps/my_app/app.cpp` -> `my_app`). Build that exact target for verification.
+In an existing external project, keep its CMake target and source layout. For a new standalone app, use a C++17 target with `eui_neo_configure_app(target)` and include `eui_neo.h` in the UI source. The helper supplies the window entry point and runtime assets. See `docs/guides/integration.md` for SDK and source builds.
+
+Inside the EUI-NEO repository, place user apps under `apps/`. The target name comes from the flat file stem (`apps/my_app.cpp` → `my_app`) or directory name (`apps/my_app/app.cpp` → `my_app`). Choose the target before writing code and build it for verification.
 
 Create a short implementation inventory:
 
@@ -106,6 +109,8 @@ Use `Stack` for overlays, absolute local coordinates, backgrounds behind content
 
 Use `Flow` for chips, tags, filter buttons, compact action groups, and any horizontal content that should wrap.
 
+For a mockup sized in logical units, use `.logicalWindowSize(width, height)` on the main or child window configuration. `.windowSize(...)` takes native window units. Read actual layout dimensions from `screen.width` and `screen.height` on each page composition.
+
 Use `components::scrollView` for scrollable measured content. Use `components::virtualList` for very large fixed-height lists and `components::virtualMasonry` for large variable-height grids where composing every item would be wasteful. Use low-level `components::scroll` only when manually binding a runtime scroll state is necessary.
 
 `scrollView` creates and measures its own wrap-content root. Make every child report its real height, and do not add a viewport-height wrapper around variable content unless that child is intentionally fixed-height; otherwise the measured scroll range will be wrong.
@@ -140,8 +145,8 @@ Treat retained GPU layers and per-primitive caches as resources with an explicit
 Before declaring a performance fix complete, validate all of these:
 
 - Static page: CPU and GPU return to idle after input and transitions stop.
-- Scroll: visible slots remain bounded; CPU/GPU work does not scale with total item count.
-- Drag or slider: pointer-to-visual mapping is stable at both endpoints and does not trigger full-page compose per move.
+- Scroll: verify the number of composed items stays within the viewport and overscan budget. A masonry layout may still compute placement for every item. Keep `itemHeight` inexpensive and create controls in `item`.
+- Drag or slider: verify both endpoints, and count page and region compositions when the value changes. A page-level signal read can trigger full composition even if the slider belongs to a reactive region.
 - Dense primitive view: changes remain readable at the current zoom while primitive count stays within the per-row budget.
 
 Keep one logical wrapping grid in one `Flow`. Do not split one continuous card grid into multiple sibling flows, because each flow wraps independently and will restart from a new line.
@@ -154,23 +159,32 @@ Prefer `.padding(...)` on containers over extra spacer containers. Prefer `.gap(
 
 Use `.ignoreLayout()` only for decorative or debug overlays that should not affect measurement. Use `.zIndex(...)` only for drawing and hit-test order; it does not remove an element from layout.
 
-For responsive pages, branch at clear layout thresholds and keep both branches structurally simple:
+For responsive pages, branch at a width where both columns fit. This fragment takes the available `width` and `height` and two no-argument content callbacks, `composeFilters` and `composeResults`.
 
 ```cpp
 const bool twoColumns = width >= 820.0f;
 if (twoColumns) {
-    ui.row("page.grid").size(width, height).gap(18.0f).content([&] {
-        ui.column("page.grid.left").size(leftWidth, leftHeight).gap(18.0f).content([&] {
-            // sections
-        }).build();
-        ui.column("page.grid.right").size(rightWidth, rightHeight).gap(18.0f).content([&] {
-            // sections
-        }).build();
-    }).build();
+    const float columnWidth = (width - 18.0f) / 2;
+    ui.row("page.grid")
+        .size(width, height)
+        .gap(18.0f)
+        .content([&] {
+            ui.column("page.grid.left")
+                .size(columnWidth, height)
+                .content(composeFilters);
+            ui.column("page.grid.right")
+                .size(columnWidth, height)
+                .content(composeResults);
+        });
 } else {
-    ui.column("page.grid.single").size(width, singleHeight).gap(18.0f).content([&] {
-        // same sections in single-column order
-    }).build();
+    ui.column("page.grid.single")
+        .width(width)
+        .height(eui::SizeValue::wrapContent())
+        .gap(18.0f)
+        .content([&] {
+            composeFilters();
+            composeResults();
+        });
 }
 ```
 
@@ -192,11 +206,29 @@ Use these built-ins first:
 - Surfaces, typography, and diagnostics: `components::card`, `components::panel`, `components::text`, `components::image`, `components::layoutDebugOverlay`, `components::theme`
 - Workshop components: `components::workshop::heartSwitch`, `components::workshop::neumorphicButton`, `components::workshop::cardSlider`, `components::workshop::tiltCard`
 
-This is a component and composition index, not an exhaustive API reference. The framework surface also includes the core DSL primitives (`Rect`, `Text`, `Image`, `Svg`, `Polygon`, `Row`, `Column`, `Stack`, `Flow`, loaders, transitions, animation, focus, accessibility, and Runtime bindings), public services (`eui::audio`, `eui::network`, `eui::image`, `eui::platform`, `eui::json`, `eui::window`, `eui::async`, `eui::animation`, and `eui::Signal`), and optional modules (`modules/keyboard`, `modules/serial`, `modules/plot`, and the examples-only `modules/ffmpeg`). Use these current guides as the API map: `dsl.md`, `layout.md`, `events.md`, `state.md`, `animation.md`, `keyboard-accessibility.md`, `images.md`, `dynamic-textures.md`, `audio.md`, `network.md`, `async.md`, `platform.md`, `modules.md`, and `shadertoy.md`; `integration.md` covers application setup and public facades. Verify exact names in headers when a guide and code disagree.
-
-For controlled components, keep business state in the page or owning model. Pass current values into the component and update them through `onChange`, `onOpenChange`, or `onDismiss`. When a builder supports signals, call the builder method `.bind(signal)`, `.bindOpen(signal)`, or `.bindVisible(signal)`; `eui::Signal<T>` itself has no `bind` method.
+Use the public namespaces `eui::audio`, `eui::network`, `eui::image`, `eui::platform`, `eui::json`, `eui::window`, and `app::async`. Transitions use `eui::Transition`, `eui::Ease`, and `eui::AnimProperty`. See the topic guides under `docs/guides/` and `modules.md` for optional keyboard, serial, plotting, and FFmpeg integrations.
 
 Place global overlays near the end of root composition so they sit above normal content. Call `.screen(screen.width, screen.height)` on dialogs, date/time/color pickers, toasts, and context menus so they can constrain overlays to the window.
+
+## Builder Lifetime
+
+- DSL factories such as `ui.rect`, `ui.text`, and `ui.row` create nodes immediately. Wrappers such as `components::text`, `panel`, and `image` return DSL builders. They do not support cancellation.
+- Temporary component builders such as `components::button(ui, "save").text("Save");` build at the end of the statement. A named builder normally builds when it leaves scope, in reverse declaration order. Copies share completion state.
+- Use `.build()` inside the original container when order, immediate lookup, or the lifetime of captured values matters. Use `.cancel()` to skip an unbuilt component. The first build or cancellation wins. Keep builders within the current composition.
+- Keep element IDs unique in the current scope. A layout does not introduce an ID scope. Use `ui.scope(key, ...)` with stable business keys for repeated controls. Use `ui.requestFocus("email")` to focus an input by its public ID.
+
+## State and Recomposition
+
+Use `ui.state<T>(id)` for state that survives composition within a page or loader. Store shared data in a model that outlives every subscribing window. A loader using `destroyOnHide()` releases its scoped state when hidden. Keep pointers to that state out of longer-lived windows and background tasks.
+
+- During composition, `signal.get()` and `signal.value()` subscribe the current page or region. A new composition replaces that reader's dependencies. Each window reading a shared signal subscribes independently.
+- Write on the UI thread with `signal.set(value)` or assignment. Equal comparable values skip notification. `signal.peek()` returns a const reference without subscribing. Copy it to retain a snapshot. Call `signal.notify()` after an in-place mutation such as `rows.get().push_back(row)`.
+- A builder's `.bind(signal)` reads the current value and writes changes back. Other bindings include `.bindOpen(...)` for dialogs, `.bindVisible(...)` for toasts, and `.bindSelection(...)` for tables with stable row keys. The signal must outlive its control callbacks. Write-back precedes the observer, even when `.onChange(...)` appears before `.bind(...)`. To reject invalid input before writing, use an explicit value and validate it in the change callback.
+- For background work, return data from the worker and update live signals from the UI completion callback of `app::async::runOnce` or `app::async::restart`. Verify the model is still alive before accessing it. Calling `app::requestUpdate()` does not make cross-thread signal access safe.
+
+Use `.reactiveContent([](eui::Ui& body) { ... })` on an independent top-level `row`, `column`, `stack`, or `flow` to recompose its children locally. Put the relevant reads and bindings inside that callback. Keep the root geometry independent of those values. Use ordinary `.content(...)` for nested layouts. Registering a nested reactive layout or passing a null callback throws `std::invalid_argument`.
+
+The runtime retains the callback after `compose` returns. Use the supplied `body` and capture dimensions, theme tokens, and stable model pointers by value. Never retain references to local builders, local variables, or `screen`. A read of the same signal by the surrounding page, a focus change, or an active inspector can require full page composition.
 
 ## Current Input Contract
 
@@ -208,6 +240,8 @@ Use the current event model:
 - Clickable controls support Tab / Shift+Tab navigation and Enter / Space activation. Supply `.accessibleName(...)` for icon-only buttons; follow `docs/guides/keyboard-accessibility.md` for focus scopes and semantics.
 - Pointer callbacks use `action`, `button`, `buttons`, and `modifiers`.
 - Middle, right, X1, and X2 interactions must be enabled explicitly with `.acceptedButtons(...)`; left is the default.
+- A control's `.onFileDrop(...)` receives `const eui::FileDropEvent&` and `const eui::Rect&`. The main or child window callback receives just the event when coordinates are unreliable or no interactive node is hit. See `site/cases/file_drop.cpp`.
+- For gestures, apply incremental pan, scale, and rotation to a shared transform. Test the actual input device before claiming touch support for a platform. See `site/cases/touch_gestures.cpp`.
 
 For `components::input`, `.password()` masks each UTF-8 code point in the rendered field, keeps the original value for binding and callbacks, forces single-line layout, disables copy/cut, provides an eye button to toggle the current display, and omits the value from the accessibility snapshot. Do not log or render the original value elsewhere. Password mode is a display and privacy contract; it is not encryption or secure storage.
 
@@ -245,8 +279,7 @@ ui.image("hero.placeholder")
     .bingDaily(0, "zh-CN")
     .cover()
     .radius(18.0f)
-    .transition(pageTransition())
-    .build();
+    .transition(eui::Transition::make(0.18f, eui::Ease::OutCubic));
 ```
 
 Use `components::image(...)` when theme defaults are useful; use `ui.image(...)` when the placeholder needs exact primitive control. Do not leave major media frames blank unless the design intentionally uses an empty-state treatment. Keep placeholder ids clear, such as `.placeholder`, so they are easy to replace with final assets.
@@ -306,67 +339,71 @@ Do not add new user apps to `examples/`. Core API examples belong in `examples/`
 
 ### C++ Formatting
 
-Write generated and edited DSL composition with one builder call per line, including `.build()`, indented beneath the receiver. Expand callback bodies, conditionals, and loops onto multiple lines; do not place a whole control or nested `.content(...)` body on one line. List sample variants and configuration array entries on separate lines; short color tuples may stay inline. Separate configuration, controls, and samples with blank lines. Review readability before finishing, and avoid comments that merely explain compressed code. Apply this convention to touched code without reformatting unrelated files.
+Indent builder chains beneath the receiver, with one call per line. Omit redundant `.build()` calls on temporary components that support automatic construction. Expand callbacks, conditionals, and loops onto multiple lines. Keep short color tuples inline and separate configuration from controls with blank lines. Preserve the formatting of unrelated code.
 
 Write application files so the UI reads from top to bottom. Put `dslAppConfig()` near the top, then `compose()` as the root overview, then the page or region composition functions in visual order, and put small reusable helpers after the UI sections. Use short forward declarations when needed to keep this order. Comments should label meaningful sections such as root layout, sidebar, content host, Home, Settings, overlays, and custom primitive pieces; avoid line-by-line comments that repeat the code.
 
-Use this shape for `apps/<target>/app.cpp` or `apps/<target>.cpp`:
+This complete app keeps the title outside the reactive region. Only the controls inside the region read the volume signal.
 
 ```cpp
-#include <algorithm>
-
 #include "eui_neo.h"
+#include <algorithm>
+#include <string>
 
 namespace app {
 
-namespace {
-
-components::theme::ThemeColorTokens themeColors() {
-    auto tokens = components::theme::dark();
-    tokens.primary = {0.28f, 0.48f, 0.92f, 1.0f};
-    return tokens;
-}
-
-eui::Transition pageTransition() {
-    return eui::Transition::make(0.24f, eui::Ease::OutCubic);
-}
-
-} // namespace
+struct AudioSettings {
+    eui::Signal<float> volume{65.0f};
+};
 
 const DslAppConfig& dslAppConfig() {
     static const DslAppConfig config = DslAppConfig{}
-        .title("Replicated UI")
-        .pageId("replicated_ui")
-        .windowSize(1280, 820);
+        .title("Audio settings")
+        .pageId("audio_settings")
+        .logicalWindowSize(480, 280)
+        .clearColor("#F5F7FC");
     return config;
 }
 
 void compose(eui::Ui& ui, const eui::Screen& screen) {
-    const auto tokens = themeColors();
+    auto* settings = &ui.state<AudioSettings>("settings");
+    auto tokens = components::theme::light();
+    tokens.primary = "#4867DA";
+    const float width = std::max(0.0f, screen.width - 64.0f);
 
-    ui.stack("root")
-        .size(screen.width, screen.height)
-        .content([&] {
-            ui.rect("root.bg")
-                .fill()
-                .color(tokens.background)
-                .build();
+    components::text(ui, "title", tokens)
+        .position(32, 24)
+        .size(width, 40)
+        .text("Audio settings")
+        .fontSize(26);
 
-            ui.column("page")
-                .size(screen.width, screen.height)
-                .padding(32.0f)
-                .gap(18.0f)
-                .content([&] {
-                    components::text(ui, "page.title", tokens)
-                        .size(std::max(0.0f, screen.width - 64.0f), 42.0f)
-                        .text("Replicated UI")
-                        .fontSize(32.0f)
-                        .lineHeight(38.0f)
-                        .build();
-                })
-                .build();
-        })
-        .build();
+    ui.column("volume")
+        .position(32, 80)
+        .size(width, 164)
+        .gap(12)
+        .reactiveContent([settings, tokens, width](eui::Ui& body) {
+            const int level = static_cast<int>(settings->volume.get());
+            components::text(body, "volume.label", tokens)
+                .size(width, 26)
+                .text("Volume " + std::to_string(level) + "%");
+
+            components::slider(body, "volume.slider")
+                .size(width, 32)
+                .theme(tokens)
+                .accessibleName("Volume")
+                .range(0, 100)
+                .step(1)
+                .bind(settings->volume);
+
+            components::button(body, "volume.reset")
+                .size(std::min(width, 140.0f), 40)
+                .text("Reset")
+                .theme(tokens)
+                .transition(eui::Transition::make(0.18f, eui::Ease::OutCubic))
+                .onClick([settings] {
+                    settings->volume.set(65.0f);
+                });
+        });
 }
 
 } // namespace app
@@ -374,13 +411,18 @@ void compose(eui::Ui& ui, const eui::Screen& screen) {
 
 ## Custom Component Pattern
 
-When primitives become a repeated or interactive unit, wrap them in a small builder:
+For a reusable visual composed of several primitives, use an app-local builder. This example opts into the same single-build behavior as built-in controls through `ui.componentBuild()`. A custom class with only a `build()` method still needs an explicit call.
 
 ```cpp
 class BadgeBuilder {
 public:
     BadgeBuilder(eui::Ui& ui, std::string id)
         : ui_(ui), id_(std::move(id)) {}
+
+    ~BadgeBuilder() noexcept(false) {
+        if (buildCheck_.automatic()) build();
+    }
+    void cancel() { buildCheck_.start(); }
 
     BadgeBuilder& size(float width, float height) { width_ = width; height_ = height; return *this; }
     BadgeBuilder& text(std::string value) { text_ = std::move(value); return *this; }
@@ -391,6 +433,8 @@ public:
     }
 
     void build() {
+        if (!buildCheck_.start()) return;
+        ui_.markComponent(id_);
         const auto transition = eui::Transition::make(0.18f, eui::Ease::OutCubic);
 
         ui_.stack(id_)
@@ -400,8 +444,7 @@ public:
                     .fill()
                     .color(fill_)
                     .radius(height_ * 0.5f)
-                    .transition(transition)
-                    .build();
+                    .transition(transition);
 
                 ui_.text(id_ + ".text")
                     .fill()
@@ -412,15 +455,14 @@ public:
                     .color(textColor_)
                     .horizontalAlign(eui::HorizontalAlign::Center)
                     .verticalAlign(eui::VerticalAlign::Center)
-                    .transition(transition)
-                    .build();
-            })
-            .build();
+                    .transition(transition);
+            });
     }
 
 private:
     eui::Ui& ui_;
     std::string id_;
+    decltype(ui_.componentBuild()) buildCheck_ = ui_.componentBuild();
     std::string text_ = "Badge";
     float width_ = 96.0f;
     float height_ = 30.0f;
@@ -429,7 +471,7 @@ private:
 };
 ```
 
-If the component belongs in `components/` or `components/workshop/`, follow existing builder shape: lowerCamelCase factory, `style(...)`, `theme(...)`, `transition(...)`, stable child ids, no business-state ownership unless it is purely internal visual interaction state.
+Call `BadgeBuilder(ui, "status").theme(tokens).text("Ready");` during composition. For a container accepting user content, invoke `ui.componentContent(callback, ui)` inside the layout's `.content(...)` to make those children individually selectable in the inspector. Shared library components should follow the existing lowerCamelCase factory, `style(...)`, `theme(...)`, and `transition(...)` conventions and leave business state with the caller.
 
 ## Interaction And Animation
 
@@ -447,21 +489,25 @@ Add `.animate(eui::AnimProperty::Frame)` only when layout frame changes should a
 
 Use `.transformedHitTest()` only when the hit area must follow visual transforms.
 
+## Layout Inspection
+
+Leave F12 available to application key handlers unless the user requests the layout inspector. Both Debug and Release default to off. Opt in per window with `app::DslAppConfig{}.layoutInspector(true)` on the main window or `app::DslWindowConfig{}.layoutInspector(true)` on a child. Children do not inherit the main setting. The debug overlay is independent.
+
+Gallery opts in. Press F12 or select **Inspect / Copy C++**, then pick a control. Inspect size, padding, and margin in logical units. Use **Parent** or **Child** to refine the selection. **Starter** copies a declaration for `compose`. **Copy C++** may reference Gallery-specific helpers and assets. Press Esc or F12 to close.
+
+F12 inspection needs no source lookup callback. If the app provides source snippets, register them during each composition with `ui.enableLayoutInspector(sourceFor, starterFor)`. Neither registration nor `ui.openLayoutInspector()` enables inspection on a window that has not opted in.
+
 ## Verification
 
-After implementing a replica:
+For an app in this repository, replace `my_app` with its target name. For an external project use its own build directory, generator, and target.
 
 ```powershell
 git diff --check
 cmake -S . -B build -DEUI_BUILD_USER_APPS=ON
-cmake --build build --config Release --target <app_target> --parallel
+cmake --build build --config Release --target my_app --parallel
 ```
 
-The configure step is required when an existing cache previously disabled `EUI_BUILD_USER_APPS`. Use `gallery` only when the task explicitly modified the built-in gallery or shared framework/component behavior. Build an `examples/<name>.cpp` target only when that example was explicitly changed:
-
-```powershell
-cmake --build build --config Release --target gallery --parallel
-```
+Run the target and exercise its main interactions. When changing shared components, also build `gallery`. For the audio example, drag the slider and use the keyboard, verify that the label follows both endpoints, then reset to 65%. Compare page and region callback counts with the inspector closed. Check resizing and focus changes separately.
 
 If Vulkan-specific rendering, shaders, or retained cache behavior is touched, also verify the Vulkan build directory or target used by the repository.
 
@@ -475,6 +521,8 @@ Before finishing, review the diff and confirm:
 - Missing media uses real assets when available or Bing daily placeholders when not.
 - Original designs include a brief, reference techniques, and a clear design direction.
 - Business state is page-owned.
+- Signal reads are scoped to the intended page or region. Retained callbacks and bindings only access live state.
+- Unconfigured windows retain their normal F12 behavior.
 - Ids are stable and child ids are namespaced.
 - Overlay components are composed above normal content.
 - No unrelated framework behavior or dependency was changed.

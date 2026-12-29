@@ -1,6 +1,6 @@
 # DSL 设计与当前实现
 
-当前推荐写法是声明式 DSL：应用只描述页面结构、样式、交互回调和目标状态，内部 Runtime 负责布局、状态缓存、事件、动画、脏区渲染和后端 primitive 同步。
+在 `app::compose` 中声明节点、样式和回调。Runtime 根据节点 ID 维护布局、交互、动画和渲染资源。完整应用可参考 [eui_demo](../../examples/eui_demo.cpp)。
 
 ## 核心元素
 
@@ -28,6 +28,7 @@ enum class ElementKind {
 - `Text`：文本图元，支持字体、字号、颜色、换行、行高、对齐、透明度和 transform。
 - `Image`：图片图元，支持本地图片、网络图片、本地 SVG、Bing daily、cover/contain/stretch。
 - `Svg`：内联 SVG 图元，通过 `ui.svg(...).source(svgMarkup)` 声明并复用 Image 的布局、动画和渲染路径。
+- `Shadertoy` 在指定区域运行着色器，可调整离屏分辨率和时间倍率，详见 [Shadertoy 指南](shadertoy.md)。
 
 组件不进入 core 枚举。组件层只是组合 DSL 图元，例如 `components::button(ui, id)` 内部使用 `Stack + Rect + Row + Text`。
 
@@ -98,7 +99,9 @@ static const DslAppConfig config = DslAppConfig{}
 
 `.transparent(true)` 与 `decorated` 同属创建期窗口属性：GLFW 后端以 `GLFW_TRANSPARENT_FRAMEBUFFER` 请求带 alpha 的 framebuffer，Vulkan 后端据此选择受支持的 composite-alpha 模式，用于无边框自绘圆角窗口。平台是否真的授予以 `eui::window::framebufferTransparent(window)` 为准（SDL2 后端不支持；X11 无合成器时会拒绝）。启用后应用应把 `clearColor` 的 alpha 设为 0，并自绘圆角根表面；未启用时行为与从前逐像素一致。
 
-Debug 配置只控制诊断输出，不参与业务状态。`showDebugStatsInTitle` 控制窗口标题中的 FPS、CPU/GPU 和渲染统计；`debugTitleInterval` 控制标题统计刷新间隔（秒）。`showDebugOverlay` 与 `onDebugOverlay` 用于注入布局边界、性能标记等调试框，回调在每次页面 compose 后执行；未设置回调时不会绘制任何额外内容。Debug 构建默认开启标题统计和覆盖层开关，Release 构建默认关闭。
+`showDebugStatsInTitle` 控制标题中的 FPS、CPU/GPU 和渲染统计，`debugTitleInterval` 指定刷新间隔，单位为秒。`showDebugOverlay` 启用且已注册 `onDebugOverlay` 时，主窗口在页面组合后绘制自定义调试层，输入后需要重组时会执行整页组合。未设置回调时，单独打开开关不会绘制覆盖层。Debug 构建默认开启标题统计和覆盖层开关，Release 默认关闭。
+
+F12 [布局检查器](layout.md#布局调试器)与标题统计和调试覆盖层独立。Debug 和 Release 都默认将 F12 作为普通按键分发。需要检查布局时，在主窗口 `DslAppConfig` 或对应子窗口 `DslWindowConfig` 中显式设置 `.layoutInspector(true)`。
 
 `DslAppConfig` 的标题、页面 ID、图标和字体路径、托盘文本与图标路径都由配置对象以 `std::string` 持有。setter 可以安全接收局部或临时 `std::string`；调用返回后不会保留调用方字符串的指针。
 
@@ -111,7 +114,7 @@ Debug 配置只控制诊断输出，不参与业务状态。`showDebugStatsInTit
 后台生产者并释放所持有的外部 GPU 图像引用。回调也可能在应用初始化失败的清理路径执行，
 必须容忍资源尚未创建，不应抛异常。参见 [外部 GPU 图像的生命周期](dynamic-textures.md)。
 
-托盘后台运行默认关闭。需要托盘的页面可以在 `DslAppConfig` 中显式调用 `.tray(true)`，例如串口工具。启用托盘后，关闭或最小化窗口会隐藏到托盘并释放图形资源；托盘 `Show` 会重新显示窗口，`Exit` 才真正退出。
+托盘后台运行默认关闭。要让主窗口关闭后驻留托盘，在 `DslAppConfig` 中调用 `.tray(true)`。托盘可用且没有子窗口时，关闭主窗口会隐藏到托盘。最小化不会触发这条路径。配置和平台依赖见[系统托盘](platform.md#系统托盘)。
 
 不设置 `.textFont(...)` 时使用 `core/render/text.cpp` 里的全局默认文本字体；不设置 `.iconFont(...)` 时使用全局默认图标字体。默认字体优先从可执行文件旁的 `assets/`、工作目录 `assets/`、上级运行目录 `assets/` 查找；找不到内置字体资源时会回退到平台系统字体，避免单 exe 漏带 assets 后普通文本整段不可见。
 
@@ -154,10 +157,13 @@ if (!eui::Color::tryFromHex(userInput, color)) {
 容器：
 
 ```cpp
-ui.row("toolbar")
-ui.column("content")
-ui.stack("root")
+ui.row("toolbar");
+ui.column("content");
+ui.stack("root");
+ui.flow("tags");
 ```
+
+`.content(...)` 在声明时同步添加子节点。需要独立刷新的顶层布局可用 `.reactiveContent(...)`，在回调里读取 `Signal`。具体的更新范围和回调生命周期见[状态模型](state.md)。
 
 通用布局属性：
 
@@ -212,7 +218,7 @@ ui.loader("editor.loader")
 
 模式：
 
-- `destroyOnHide()`：`active(false)` 时不 compose 内容，并释放该 loader scope 下通过 `ui.state<T>(id)` 创建的实例状态。
+- `destroyOnHide()` 在执行 `.active(false).content(...)` 时跳过内容并释放这个 Loader 作用域下的实例状态。如果直接省略整段 Loader 声明，隐藏逻辑不会执行。
 - `keepAlive()`：`active(false)` 时不 compose 内容，但保留该 loader scope 下的实例状态，下一次 active 后恢复。
 
 Loader 内部会给内容 id 增加 scope 前缀，避免不同 loader 中的同名元素和实例状态相互串扰。组件作者可以用 `ui.state<T>(id)` 存放纯交互状态；状态 key 会自动包含当前 `pageId` 和 loader scope。
@@ -238,7 +244,7 @@ ui.loader("counter.loader")
 
 ## 通用交互 DSL
 
-`Row / Column / Stack / Flow / Rect / Polygon / Text / Image / Svg` 都支持通用交互方法：
+`Row / Column / Stack / Flow / Rect / Polygon / Text / Image / Svg / Shadertoy` 共享以下交互方法。
 
 ```cpp
 .interactive(true)
@@ -258,6 +264,8 @@ ui.loader("counter.loader")
 .onTextInput(callback)
 .onScroll(callback)
 .onDrag(callback)
+.onGesture(callback)
+.onFileDrop(callback)
 ```
 
 `.onClick(...)` 会自动开启 interactive，并把 cursor 设置为手型。Runtime 会做 topmost hit-test、按下捕获、点击判定和回调派发。命中测试按实际绘制顺序从最上层往下找，同一位置只会选中第一个命中的 interactive 元素；`zIndex` 越高越靠上，同级同 z 时后声明的元素更靠上。默认命中使用布局矩形；需要旋转、缩放或 2.5D 投影后的视觉区域参与命中时，用 `.hitTestMode(eui::dsl::HitTestMode::Transformed)` 或 `.transformedHitTest()`。`HitTestMode::Layout` 是默认布局命中，`Transformed` 会按当前投影矩阵反算命中，`None` 表示该元素自身不参与命中。
@@ -669,9 +677,9 @@ ui.stack("card")
 
 ## 组件写法
 
-组件层在 `components/`，不要直接持有 primitive，也不要绕过 Runtime。
+`ui.row(...)`、`ui.text(...)` 等原生工厂在调用时就创建节点。`components::button(...)` 这类复合组件会在链式声明结束时自动生成节点。命名构建器默认在离开作用域时逆序生成，如需控制顺序可调用 `.build()`，放弃本次声明可用 `.cancel()`。副本共享完成状态，具体规则见[组件什么时候生成](components.md#组件什么时候生成)。
 
-当前组件：
+常用组件如下，完整索引见[组件指南](components.md)。
 
 - `components::panel(ui, id)`：返回套用 theme token 的 `RectBuilder`。
 - `components::text(ui, id)`：返回套用 theme token 文本色的 `TextBuilder`。
@@ -687,9 +695,11 @@ ui.stack("card")
 - `components::input(ui, id)`：基础文本输入，页面传 value，组件回调 next value。
 - `components::segmented(ui, id)`：分段选择，点击回调 next index。
 - `components::tabs(ui, id)`：标签页切换，点击回调 next index。
+- `components::navbar(ui, id)` 按 `NavbarItem::value` 选择导航项，支持紧凑模式、品牌区和底部内容。
 - `components::scroll(ui, id)`：滚动条，绑定 Runtime scroll state 后由 Runtime 更新 thumb transform。
-- `components::scrollView(ui, id)`：普通滚动区域，适合内容量可完整 compose 的页面；滚轮由 Runtime 按时间推进惯性，滚动内容通过 Runtime transform 移动，滚轮和滚动条拖动不触发整页 compose。
+- `components::scrollView(ui, id)` 自动测量可完整构建的滚动内容。普通滚动由 Runtime 更新变换，按偏移调整内容的页面可以显式请求重组。
 - `components::virtualList(ui, id)`：固定行高虚拟列表，适合超长纵向列表；组件按 `offset + viewport + overscan` 只 compose 可见 slot，行回调收到真实 index、宽度和行高。回调 id 是可见 slot id，不是业务行 id；需要保存行级业务状态时，用真实 index 或业务 key 存在页面状态里。
+- `components::virtualMasonry(ui, id)` 按列宽计算卡片高度，布局时将新卡片排入当前最短列，构建视口及预取区内的卡片。
 - `components::dropdown(ui, id)`：下拉选择，页面传 selected，组件回调 next index；开关状态可内部保存并以 `defaultOpen` 初始化，也可用 `bindOpen` 或 `open + onOpenChange` 受控。
 - `components::datePicker(ui, id)`：dialog 式日期选择器，页面传 date/open，面板内调整是 draft，点击 `Done` 后才回调 next date。
 - `components::timePicker(ui, id)`：dialog 式时间选择器，页面传 time/open，面板内调整是 draft，点击 `Done` 后才回调 next time。
@@ -704,20 +714,16 @@ ui.stack("card")
 - `components::lineChart(ui, id)`：折线图，通过 `.style(components::LineStyle::...)` 支持 Linear / Curve / Step 线型，折线段使用 capsule polygon 绘制，hover 数据点显示 tooltip。
 - `components::barChart(ui, id)`：柱状图，hover 柱子显示 tooltip。
 - `components::pieChart(ui, id)`：饼图，用 `Polygon` 绘制扇区，hover 扇区显示 tooltip。
+- `components::workshop::cardSlider(ui, id)` 用于图文卡片轮播，支持自动切换、倾斜效果和索引回调。
 
-按钮示例：
+下面的按钮把计数保存在当前页面作用域。点击后 `Signal` 通知读取它的组合更新。
 
 ```cpp
-components::button(ui, "save")
+auto* count = &ui.state<eui::Signal<int>>("clicks");
+components::button(ui, "counter")
     .size(180.0f, 54.0f)
-    .icon(0xF0C7)
-    .text("Save")
-    .colors(normal, hover, pressed)
-    .transition(0.18f)
-    .onClick([] {
-        // state change
-    })
-    .build();
+    .text("Clicks " + std::to_string(count->get()))
+    .onClick([count] { count->set(count->peek() + 1); });
 ```
 
 ## Runtime 行为
@@ -725,12 +731,12 @@ components::button(ui, "save")
 内部 Runtime 负责：
 
 - 持有 `Ui`。
-- 调用 `ui.layout()` 计算逻辑坐标。
-- 按 id 缓存 Rect / Polygon / Text / Image / Svg primitive 实例，其中 Image 与 Svg 共用 image instance 和渲染路径。
-- 每帧回收已经不在 DSL 树里的 primitive、交互状态和 dirty key 实例。
+- 计算整页或受影响顶层容器的逻辑坐标。
+- 按 ID 缓存 Rect / Polygon / Text / Image / Svg / Shadertoy 实例，Image 与 Svg 共用图片渲染路径。
+- 树结构等发生变化后，清理失效的图元、交互状态和脏区记录。`ui.state` 的生命周期由[状态作用域](state.md#状态的作用域与生命周期)管理。
 - 统一处理 pointer event、hit-test、press capture、click。
 - disabled 父节点会禁用整棵子树的交互、焦点、文本输入和 IME 光标状态。
-- 维护 scroll state；滚轮输入在 Runtime 内累加速度并按时间衰减，滚动条拖动则直接更新 offset。两种路径都只更新滚动 transform 和 dirty rect，不触发整页 compose。少数需要滚动时重组可见内容的组件可以显式使用 `.composeOnScrollOffsetChange()`，例如 `components::virtualList`。
+- 维护滚动状态。滚轮输入累加速度并按时间衰减，滚动条拖动直接更新偏移。普通滚动只需更新变换和脏区。开启 `.composeOnScrollOffsetChange()` 或写入已订阅的偏移 `Signal` 时也会触发重组。
 - interactive blocker 会阻断下层 hover / click / focus；弹层、侧边栏、遮罩和面板背景应声明透明或实体 hit rect 来吃掉事件。
 - 维护 hover / press 动画状态。
 - 推进 transition 动画。
@@ -743,12 +749,12 @@ components::button(ui, "save")
 - 处理 DPI scale。
 - render / shutdown。
 
-纯 hover / press / transition 视觉变化不会重新 compose 页面。click 回调通常会修改 app 状态，因此 Runtime 会设置 `composeRequested()`，`include/eui/dsl_app.h` 再重新 compose 并保守触发 full paint。
+单纯的 hover、按压和过渡动画可以直接更新视觉属性。点击回调改变页面状态后，Runtime 按依赖和更新请求决定重组哪些顶层区域，必要时重新执行 `app::compose`。绘制范围单独判定，树结构或窗口尺寸变化会触发整屏重绘。详见[刷新分层](events.md#刷新分层)。
 
 ## 当前限制
 
 - 已有基础 z-index、矩形 clip 和 Runtime scroll state；复杂圆角 clip、嵌套滚动区域的事件冒泡还没做。
-- `components::scrollView` 是推荐的普通滚动区域；超长固定行高数据使用 `components::virtualList`，避免一次性 compose 全部行。底层 `components::scroll` 只负责滚动条，需要和内容容器绑定同一个 Runtime scroll state。
+- 普通页面使用 `components::scrollView`。固定行高长列表使用 `components::virtualList`，多列不等高卡片使用 `components::virtualMasonry`。底层 `components::scroll` 只负责滚动条，需要和内容容器绑定同一个滚动状态。
 - 已有独立键盘 Press/Repeat/Release、应用级快捷键、focus / text input / 选择 / 剪贴板 / 撤销 / 重做 / IME 预编辑组合串和系统候选窗口定位。
 - 还没有事件冒泡。
 - 已有左/中/右/X1/X2 button 事件、click / press / release / pointer move / hover / context menu / key / text input / scroll / 多按钮 drag 回调；局部坐标或组合手势开发使用 `components::mouseArea`，简单点击直接绑定可视图元。

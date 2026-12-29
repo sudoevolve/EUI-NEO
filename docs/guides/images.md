@@ -183,7 +183,7 @@ if (result.ready && result.ok) {
 }
 ```
 
-`requestText` 是后台请求，不阻塞 UI。请求完成后会通过统一 async 队列回到 UI 主线程，唤醒 GLFW 事件循环，`include/eui/dsl_app.h` 会在收到完成信号后重新 compose。
+`requestText` 在后台执行。GLFW 和 SDL2 的事件循环都支持在任务完成后唤醒 UI 线程并请求重组。读取、消费结果及复用请求 key 的区别见[文本 API](network.md#文本-api)。
 
 Gallery 的 Bing 页面包含本地 PNG、本地 SVG、Bing daily 图片和 Bing API 文本示例。
 

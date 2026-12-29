@@ -72,7 +72,11 @@ Bug 修复 PR 必须写明：
 
 具体 API 和目录约定见 [组件文档](docs/guides/components.md)。
 
-文档入口为 [docs/README.md](docs/README.md)。使用指南放 `docs/guides/`，架构说明放 `docs/architecture/`，构建流程放 `docs/development/`；计划、审查、验收和性能数据放 `docs/internal/`，不混入官网文档。文件名使用小写英文与连字符，历史记录使用 `YYYY-MM-DD-topic.md`。文档移动或功能更新时，同步网站中英文目录、README、`llms.txt` 与 sitemap，并执行 `python scripts/check_docs.py`。
+文档入口为 [docs/README.md](docs/README.md)。使用指南放 `docs/guides/`，架构说明放 `docs/architecture/`，构建流程放 `docs/development/`；计划、审查、验收和性能数据放 `docs/internal/`，不混入官网文档。文件名使用小写英文与连字符，历史记录使用 `YYYY-MM-DD-topic.md`。
+
+修改公共 API 时，对照示例检查中英文 README、[llms.txt](site/llms.txt)、[UI 复刻 Skill](docs/skills/eui-neo-ui-replicator/SKILL.md) 和 [Workshop 指南](components/workshop/SKILL.md)。快速开始与官网案例从 AtomGit 的 `main` 分支拉取源码，SDK 下载链接指向[最新发布页](https://github.com/sudoevolve/EUI-NEO/releases/latest)。
+
+新增或移动公开文档时，同步 `docs/README.md`、`site/app.js` 中英文目录、`site/llms.txt` 与 `site/sitemap.xml`，执行 `python scripts/check_docs.py`。
 
 ## 性能优化要求
 

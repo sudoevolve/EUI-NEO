@@ -6,20 +6,6 @@
 
 ## 状态的作用域与生命周期
 
-```text
-只在本次 compose 中使用             -> 局部变量
-当前页面需要在多次 compose 间记住   -> ui.state<PageState>("page")
-组件自己的光标、草稿、动画辅助状态   -> ui.state<ComponentState>(componentId)
-组件当前值和变更回调                 -> 受控组件 value/open/checked + onChange
-想减少受控组件绑定样板代码           -> Signal<T> + bind(...)
-hover、pressed、滚动、拖动、动画     -> Runtime 状态和 Runtime binding
-跨页面、跨窗口或独立业务生命周期     -> app/domain 对象
-需要程序重启后恢复                   -> app/domain 对象 + 显式持久化
-后台线程产生新数据                   -> 回到 UI 线程，或同步后 requestUpdate()
-```
-
-更完整的决策表：
-
 | 场景 | 推荐方案 | 不推荐 |
 | --- | --- | --- |
 | 本轮布局计算、颜色混合、临时数组 | compose 局部变量 | `ui.state`、全局变量 |
@@ -61,7 +47,7 @@ hover、pressed、滚动、拖动、动画     -> Runtime 状态和 Runtime bind
 
 ## compose 和状态是什么关系
 
-事件、定时器、文本输入、部分组件回调或显式更新请求会让 Runtime 请求重新 compose。compose 会清空并重新生成 DSL 元素树，但不会自动清空 `StateStore`：
+事件、定时器、文本输入或显式更新请求可以触发重组。整页重组会重新声明 DSL 树，局部重组只重建目标顶层布局的子节点。两条路径都会保留 `StateStore` 中仍然有效的状态。
 
 ```cpp
 void compose(eui::Ui& ui, const eui::Screen& screen) {
@@ -128,15 +114,15 @@ void compose(eui::Ui& ui, const eui::Screen& screen) {
 
 - 第一次访问时默认构造 `T`。
 - 后续使用相同作用域、相同 id、相同类型访问时返回同一个对象。
-- 状态 key 会包含当前 page id 和 loader scope。
+- 状态键包含当前页面 ID 以及 `ui.scope(...)` 和 Loader 形成的作用域前缀。
 - page id 改变后会访问另一组状态；旧 page id 的状态不会仅因为切页而立即自动删除。
 - 同一个文本 id 使用不同类型时是不同状态项，但不建议故意依赖这个特性。
 - StateStore 内的对象地址在正常 compose 期间保持稳定。
-- Runtime 关闭、`clearState()` 或对应 loader scope 被释放后，对象会销毁。
+- `ui.releaseStateScope(id)` 按当前作用域解析 ID，释放该前缀下的状态。`ui.clearState()` 会清空该 Ui 的全部状态。手动释放、Loader 销毁或窗口 Runtime 关闭后，指向已销毁状态的引用和指针都会失效。
 
 ### 为什么回调建议捕获指针
 
-不要捕获 compose 栈上引用别名，也不要捕获临时 builder 的 `this`：
+事件回调可能在本轮组合结束后才执行。按值捕获状态指针可以避免依赖组合栈上的局部对象或临时构建器。
 
 ```cpp
 PageState* state = &ui.state<PageState>("page");
@@ -148,7 +134,7 @@ components::button(ui, "next")
     .build();
 ```
 
-这里按值捕获的是 StateStore 中对象的指针，而不是 compose 局部变量本身。该指针只在所属 `Ui` / loader scope 存活期间有效；不要把它保存到生命周期更长的全局对象、后台任务或另一个窗口中。
+指针只在对应状态仍然存活时有效。需要跨窗口共享或交给后台任务的数据应由生命周期明确的业务对象持有。
 
 ### 稳定 id 规则
 
@@ -182,7 +168,7 @@ ui.loader("settings")
     });
 ```
 
-- `destroyOnHide()`：loader 关闭时释放该 scope 下的 `ui.state`。
+- `destroyOnHide()` 会在 `.active(false).content(...)` 时释放这个作用域下的状态。直接跳过整段 Loader 声明不会执行释放逻辑。
 - `keepAlive()`：loader 关闭时保留状态，下次打开继续使用。
 - Runtime 关闭：清空所有 `Ui` 状态。
 
@@ -191,7 +177,7 @@ Loader 默认模式是 `destroyOnHide()`；只有确实需要保留隐藏页面�
 选择原则：
 
 - 临时弹层、可重新初始化页面使用 `destroyOnHide()`。
-- 返回后需要保留输入内容、滚动位置或草稿时使用 `keepAlive()`。
+- 如果希望再次打开时恢复输入内容或草稿，使用 `keepAlive()`。需要保留的滚动位置也要写入持久状态。
 - 不要让 loader 内状态指针逃逸到比 loader 更长寿的对象中。
 
 ## 组件私有状态
@@ -228,28 +214,16 @@ DragState* state = &ui.state<DragState>(id + ".drag");
 通用组件默认是受控组件：页面传入当前值，组件通过回调请求更新。
 
 ```cpp
-PageState* state = &ui.state<PageState>("page");
+auto* volume = &ui.state<float>("audio.volume");
 
 components::slider(ui, "volume")
-    .value(state->volume)
-    .onChange([state](float next) {
-        state->volume = std::clamp(next, 0.0f, 1.0f);
-    })
-    .build();
+    .value(*volume)
+    .onChange([volume](float next) {
+        *volume = std::clamp(next, 0.0f, 1.0f);
+    });
 ```
 
-数据流是：
-
-```text
-state->volume
-    -> slider.value(...)
-    -> 用户操作
-    -> onChange(next)
-    -> 页面更新 state->volume
-    -> 下一次 compose 再传回 slider
-```
-
-`onChange` 的含义是“组件建议的新值”，不是“组件已经拥有了新的业务状态”。页面可以接受、校验、修正或忽略它。
+页面可以接受、校验、修正或忽略 `onChange` 传入的值。下一次组合会重新读取 `*volume`。
 
 标准命名：
 
@@ -260,8 +234,9 @@ state->volume
 | 选中项 | `selected(...)` | `onChange(...)` | tabs、segmented、radio、dropdown |
 | 连续位置 | `index(float)` | `onChange(float)` | carousel |
 | 弹层开关 | `open(bool)` | `onOpenChange(bool)` | dropdown、dialog、sidebar |
-| 短暂可见性 | `visible(bool)` | dismiss 回调 | toast |
-| 滚动位置 | `offset(float)` | `onChange(float)` | scrollView、virtualList |
+| 短暂可见性 | `visible(bool)` | `onDismiss()`、`onAutoDismiss()` | toast |
+| 滚动位置 | `offset(float)` | `onChange(float)` | scrollView、virtualList、virtualMasonry |
+| 双精度滚动位置 | `offset(double)` | `onPreciseChange(double)` | virtualList |
 | 表格选择 | `selectedKeys(vector<string>)`、`bindSelection(signal)` | `onSelectionChange(vector<string>)` | dataTable；需唯一业务 key |
 
 Dropdown 未提供 `onOpenChange` 时，开关状态保存在组件内部，`defaultOpen` 或 `open` 仅指定初始值；`bindOpen` 或 `open + onOpenChange` 切换为受控模式。DataTable 默认不启用选择，`bindSelection` 默认启用单选；显式启用选择但未绑定时，组件内部保存选中 key。类型化数据缓存与 revision 规则见[桌面指南](desktop-ui.md#类型化表格与选择)。
@@ -304,14 +279,16 @@ ui.column("audio").size(320, 100).content([&] {
 | `index(...)` | `bind(signal)` | `index(signal.get()).onChange(...)` |
 | `offset(...)` | `bind(signal)` | `offset(signal.get()).onChange(...)` |
 | `open(...)` | `bindOpen(signal)` | `open(signal.get()).onOpenChange(...)` |
-| `visible(...)` | `bindVisible(signal)` | `visible(signal.get()).onDismiss(...)` |
+| `virtualList.offset(double)` | `bind(Signal<double>&)` | `offset(signal.get()).onPreciseChange(...)` |
+| `visible(...)` | `bindVisible(signal)` | `visible(signal.get()).onDismiss(...).onAutoDismiss(...)` |
+| `selectedKeys(...)` | `bindSelection(signal)` | `selectedKeys(signal.get()).onSelectionChange(...)` |
 
 ### 哪些写入会刷新
 
 - 在组合期间用 `get()`、`value()` 或 `.bind(...)` 读取时，Runtime 记录依赖。每次重新组合会重新记录，条件分支不再读取的值会自动解绑。多个窗口读取同一个 Signal 时，各自收到更新。
 - 在 UI 线程调用 `state->volume.set(0.8f)` 或 `state->volume = 0.8f`，下次更新会读取最新值。连续写入合并为一次请求。可比较的值相等时跳过通知。避免在组合中反复改写刚读取的值。
-- 只取快照可用 `peek()`，它不会订阅。直接改动 `get()` 或 `value()` 返回的可写引用后要调用 `notify()`，例如 `items.get().push_back(item)` 后调用 `items.notify()`。
-- 在 compose 中临时创建 `Signal`，下一次 compose 仍会被重新创建。
+- `peek()` 返回 `const T&`，不会订阅。需要保留当时的值时，用 `auto snapshot = items.peek()` 复制一份。直接改动 `get()` 或 `value()` 返回的可写引用后要调用 `notify()`，例如 `items.get().push_back(item)` 后调用 `items.notify()`。
+- 将绑定的 `Signal` 存在 `ui.state` 或业务对象中，确保事件回调执行时它还在。不要把组合函数里的临时 `Signal` 传给 `bind`。复制构造只复制当前值，新对象不会继承原对象的订阅。
 - `Signal` 不是线程安全容器。
 - `bind(...)` 和 `onChange(...)` 可以按任意顺序组合。交互发生时先写回 Signal，再通知回调。多次设置同一个绑定或回调时，各自以最后一次为准。`bindOpen`、`bindVisible` 和 `bindSelection` 遵循同一规则。
 
@@ -349,7 +326,9 @@ void compose(eui::Ui& ui, const eui::Screen&) {
 }
 ```
 
-回调会保留到后续更新，使用传入的 `body` 和生命周期足够长的状态。按值捕获需要的尺寸或稳定指针，避免引用局部变量。嵌套布局请用普通 `.content(...)`。若页面其他地方也读取了同一 Signal，或焦点变化等情况需要完整组合，Runtime 会更新整页。
+`reactiveContent` 只能用于顶层 `Row`、`Column`、`Stack` 或 `Flow`，嵌套使用或传入空回调会抛出 `std::invalid_argument`。回调会保留到后续更新。使用传入的 `body` 声明内容，按值捕获尺寸和稳定的状态指针，避免引用栈上临时对象。嵌套布局用普通 `.content(...)`。
+
+在区域回调里调用 `get()` 或 `bind(...)` 才能把读取归到该区域。多个独立区域可以订阅同一个值。若在区域外的整页组合中也读取了这个值，变化时默认更新整页。焦点切换、待处理的焦点请求或正在使用布局检查器也可能使 Runtime 回退到整页组合。可运行示例见[分区刷新的订单页](https://sudoevolve.github.io/EUI-NEO/#case/reactive_regions)。
 
 可以用区域回调执行次数衡量重组范围。以下对照使用 100 个独立顶层布局，初次组合后进行 20 轮更新，每轮连续写同一个 Signal 两次。
 
@@ -366,12 +345,13 @@ void compose(eui::Ui& ui, const eui::Screen&) {
 在输入事件回调中，若变化仅影响一个独立的顶层布局，可以使用 `ui.requestRootUpdate`。主窗口和子窗口都会在输入分发结束后执行，保留顶层容器自身的布局属性。以下函数和状态由页面持有。
 
 ```cpp
-eui::Signal<bool> enabled{false};
-
 void drawSettings(eui::Ui& ui, const eui::Screen&) {
-    components::checkbox(ui, "enabled").bind(enabled)
-        .onChange([&ui](bool) { ui.requestRootUpdate("settings", drawSettings); })
-        .build();
+    auto* enabled = &ui.state<bool>("settings.enabled");
+    components::checkbox(ui, "enabled").checked(*enabled)
+        .onChange([&ui, enabled](bool next) {
+            *enabled = next;
+            ui.requestRootUpdate("settings", drawSettings);
+        });
 }
 
 void compose(eui::Ui& ui, const eui::Screen& screen) {
@@ -381,7 +361,7 @@ void compose(eui::Ui& ui, const eui::Screen& screen) {
 }
 ```
 
-回调不要按引用捕获临时局部变量。相同目标使用最后一次声明，不同目标冲突、目标无效或存在待处理的焦点请求时会回退到完整组合。仅当所有变化都局限在指定区域时才手动请求局部更新。多个区域共享状态时优先使用自动刷新。
+回调不要按引用捕获临时局部变量。对同一目标的重复请求取最后一次，不同目标冲突、目标无效或存在待处理的焦点请求时会回退到整页组合。显式请求会覆盖页面级 Signal 的更新范围判断，调用方必须保证本次变化只影响该容器。跨区域共享状态时优先使用自动订阅。
 
 ### 滚动内容只声明一次
 
@@ -487,7 +467,7 @@ public:
 
 ### app::async 完成回调
 
-`app::async` 的完成回调由框架主线消费；框架内部的网络和图片任务会显式唤醒 UI。页面任务修改状态后，应确认所在调用链会请求更新；不确定时调用 `app::requestUpdate()`。
+默认应用循环在 UI 线程派发 `app::async` 完成回调。派发成功会触发主窗口和受管理子窗口的更新，回调内修改普通字段后无需额外调用 `app::requestUpdate()`。自定义事件循环需将 `core::async::dispatchReady()` 的返回值纳入更新判断。
 
 注意状态生命周期：如果任务完成前页面或 loader scope 可能销毁，不要让异步回调长期持有裸 `ui.state` 指针；应把结果交给生命周期更长的业务对象，或者使用任务取消和页面存活检查。
 
@@ -499,7 +479,7 @@ public:
 2. 调用 `app::requestUpdate()` 唤醒 UI。
 3. 在 UI 线程 compose 或回调中读取并展示结果。
 
-不要从后台线程无同步读写 `ui.state`、`Signal` 或 DSL 元素。
+后台线程只处理独立数据。读取或修改 `ui.state`、`Signal` 和 DSL 元素的操作应回到 UI 线程。
 
 ## 派生状态
 
@@ -546,8 +526,8 @@ StateStore 没有线程安全保证，而且页面或 loader 释放后指针会�
 
 ### StateStore
 
-- 只有按稳定 id 和类型存取，没有公开的单项查询、删除、重置或枚举 API。
-- 未在本轮 compose 访问的普通状态不会自动回收；主要依靠 loader scope 释放或 Runtime shutdown。
+- 状态按稳定 ID 和类型存取。`ui.releaseStateScope(id)` 清理整个作用域，`ui.clearState()` 清理全部状态。没有按类型单独删除某一项的接口。
+- 本轮组合没有访问的普通状态会继续保留。动态创建作用域时应在业务对象移除后释放相应状态。
 - 改变 page id 不会主动清理旧 page id 对应的状态。
 - 没有状态版本、变更通知、脏标记或调试面板。
 - 没有序列化、持久化、迁移或热重载支持。
@@ -574,67 +554,6 @@ StateStore 没有线程安全保证，而且页面或 loader 释放后指针会�
 - UI 事件一般会触发 compose，外部修改普通字段后可用 `app::requestUpdate()`。
 - Signal 的更新范围为页面或显式声明的顶层 `reactiveContent`，不支持任意嵌套子树的独立重组。
 
-## 改进方案和优先级
-
-下面是建议的渐进路线。目标是保留当前简单、显式的模型，而不是一次性引入复杂响应式框架。
-
-### P1：补齐状态生命周期和更新基础 API
-
-建议优先增加：
-
-- `ui.resetState<T>(id)`：显式重置单个状态。
-- `ui.releaseState(id)` / `releaseStateScope(id)` 的完整公开说明。
-- Debug 模式下检测同一 id 的异常类型变化。
-- Debug 状态统计：条目数量、scope、类型和长期未访问状态。
-- 明确的 UI 线程断言，尽早发现后台线程误用。
-
-价值：解决当前最容易出现的状态泄漏、错误复用和生命周期不可见问题，且不改变现有编程模型。
-
-### P2：派生值
-
-若同一项昂贵的计算在多个区域重复执行，可以考虑提供只读派生值及缓存。
-
-### P3：提供明确的页面状态宿主
-
-当页面变复杂时，可增加轻量 Page/ViewModel 约定：
-
-```cpp
-struct MyPageState { /* UI state */ };
-class MyPageModel { /* business state and actions */ };
-```
-
-框架可以提供：
-
-- 页面进入、离开和销毁钩子。
-- 异步任务自动跟随页面取消。
-- 页面状态与业务模型的明确注入入口。
-- 多窗口实例各自持有 PageState，共享显式传入的 Model。
-
-不建议直接引入重量级全局 Store；先把 ownership 和生命周期做好。
-
-### P4：持久化和历史能力
-
-在业务模型层提供可选能力：
-
-- 显式 serialize/deserialize。
-- schema version 和迁移。
-- dirty tracking。
-- command/undo/redo。
-- 可测试的状态快照。
-
-这些能力不应默认塞进 `ui.state`，因为组件草稿、hover 和缓存通常不应该被持久化。
-
-### P5：更细粒度的重组
-
-如果性能数据证明页面级 compose 成为瓶颈，再考虑：
-
-- loader/subtree 级 compose 请求。
-- 嵌套区域的独立依赖追踪。
-- keyed component scope。
-- 更细粒度的局部脏标记。
-
-在没有性能证据前，优先保留当前显式 compose + Runtime 高频状态的简单结构。
-
 ## 新代码检查清单
 
 提交状态相关代码前检查：
@@ -652,8 +571,6 @@ class MyPageModel { /* business state and actions */ };
 
 ## 参考
 
-- Flutter：控件接收当前 value，交互通过 changed callback 让父级更新状态。
-- Qt QML：对象暴露 property，属性变化通过 handler 表达。
 - EUI-NEO 组件规范：见 [组件](components.md)。
 - Loader scope 和 DSL 生命周期：见 [DSL](dsl.md)。
 - Runtime 事件和更新请求：见 [事件](events.md)。

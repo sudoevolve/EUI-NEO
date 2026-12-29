@@ -1,6 +1,16 @@
 # 桌面表单、菜单与数据选择
 
-本指南介绍菜单栏、表格多选和设置对话框，以及控件如何共用表单行。
+表单中的受控组件可以直接绑定页面模型中的 Signal。下表列出常用绑定的值类型，信号对象需要覆盖控件回调的整个生命周期。
+
+| 控件 | 绑定方法 | 状态类型 |
+| --- | --- | --- |
+| 输入框 | `input.bind` | `eui::Signal<std::string>` |
+| 下拉框选中项 | `dropdown.bind` | `eui::Signal<int>` |
+| 下拉框展开状态 | `dropdown.bindOpen` | `eui::Signal<bool>` |
+| 滑块 | `slider.bind` | `eui::Signal<float>` |
+| 表格选中行键 | `dataTable.bindSelection` | `eui::Signal<std::vector<std::string>>` |
+
+绑定时读取当前值会建立订阅。若表单需要独立刷新，将绑定和派生值的读取放入同一个顶层布局的 `reactiveContent` 回调，见[局部重组](state.md#让-signal-只刷新一个区域)。普通临时组件链在语句结束时构建，下面的 `.build()` 用于显式指定构建时机。
 
 ## 尺寸与布局
 
@@ -77,8 +87,9 @@ ui.stack("modal").size(screen.width, screen.height).zIndex(components::layer::Di
 ## Slider 业务范围
 
 ```cpp
+auto& limitMiBPerSecond = ui.state<eui::Signal<float>>("settings.limit");
 components::slider(ui, "limit").size(320, 28)
-    .range(0, 500).step(5).bind(limitMiBPerSecond).build();
+    .range(0, 500).step(5).bind(limitMiBPerSecond);
 ```
 
 `value/bind/onChange` 都使用业务值，拖动中的视觉位置也吸附步长。步长相对最小值，两个端点总是可达；0 步长表示连续。方向键移动一步，连续模式为范围的 1%；PageUp/Down 移动十步，连续模式为 10%；Home/End 到端点。range 与 bind 的调用先后不影响结果。

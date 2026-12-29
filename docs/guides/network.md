@@ -5,7 +5,7 @@
 - 图片节点加载 `http/https` 图片和 Bing 每日图。
 - 页面示例请求文本 API，再把结果写入 `ui.text(...)`。
 
-后台执行由 内部 async 统一调度；页面开发自己的耗时任务推荐使用 `app::async`，见 `docs/guides/async.md`。
+网络请求由框架线程池调度。自定义后台任务使用 [`app::async`](async.md)，在 UI 线程的完成回调中写入页面状态或 Signal。
 
 ## 平台支持
 
@@ -29,7 +29,9 @@ if (result.ready && result.ok) {
 }
 ```
 
-`requestText` 只会为同一个 key 启动一次后台请求。请求完成后会通过统一 async 队列回到 UI 主线程，唤醒 GLFW 事件循环，并让 `include/eui/dsl_app.h` 重新 compose 页面。
+同一个 key 的请求在运行中或结果仍被缓存时，重复调用 `requestText` 会被忽略，即使传入的 URL 不同。任务完成后，窗口事件循环被唤醒，UI 线程更新缓存并请求重组。GLFW 和 SDL2 都支持这一流程。
+
+`textResult(key)` 读取快照并保留结果。`consumeTextResult(key)` 取出已完成的结果并移除缓存，之后可以用同一个 key 发起新请求。请求未完成时，后者返回 `ready == false` 并保留任务。如果消费后仍需显示结果，将正文保存在页面模型中，避免每次重组都重新发起请求。
 
 ## JSON
 

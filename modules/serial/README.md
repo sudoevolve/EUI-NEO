@@ -1,6 +1,6 @@
 # Serial Module
 
-Cross-platform serial port communication module.
+Link `eui::module_serial` to use the cross-platform serial port API. Enable `EUI_ENABLE_MODULES` before adding EUI-NEO from source, or use an SDK that exports the serial target.
 
 The UI example is [examples/serial_tool.cpp](examples/serial_tool.cpp).
 Enable `EUI_ENABLE_MODULES=ON` and `EUI_BUILD_APPS=ON`, then build target
@@ -12,18 +12,25 @@ and is registered when `EUI_BUILD_TEST_FIXTURES=ON`.
 
 ## Usage
 
+Run blocking I/O on a worker thread. Pass a device path such as `COM3` or `/dev/ttyUSB0` and a worker-owned output string. This example sends an AT command and reads one line.
+
 ```cpp
 #include "modules/serial/serial.h"
+#include <string>
 
-core::serial::SerialPort port;
-auto result = port.open("COM3", 115200);
-if (result) {
-    port.writeString("AT\r\n");
+int queryDevice(const char* device, std::string& response) {
+    response.clear();
+    core::serial::SerialPort port;
+    if (!port.open(device, 115200)) return -1;
+    if (!port.writeString("AT\r\n")) return -1;
     char reply[256];
-    int n = port.readString(reply, '\n', sizeof(reply), 1000);
-    port.close();
+    const int n = port.readString(reply, '\n', sizeof(reply) - 1, 1000);
+    if (n > 0) response.assign(reply, n);
+    return n;
 }
 ```
+
+Reserve one extra byte for the trailing NUL. A positive count includes the delimiter. A timeout returns zero. A full buffer without a delimiter returns `-3`. Only use the returned text on success.
 
 ## API
 

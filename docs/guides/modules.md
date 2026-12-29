@@ -31,45 +31,63 @@ cmake -S . -B build -DEUI_ENABLE_MODULES=ON
 串口工具不再由 `EUI_BUILD_USER_APPS` 控制。输出仍与核心示例相同，多配置生成器位于
 `build/Release/`。FFmpeg 使用独立的 `EUI_BUILD_FFMPEG_VIDEO_EXAMPLE=ON` 开关，
 可以与 `EUI_BUILD_APPS=OFF` 一起使用；依赖及运行方式见
-[FFmpeg 说明](https://github.com/sudoevolve/EUI-NEO/blob/dev/modules/ffmpeg/README.md)。
+[FFmpeg 说明](../../modules/ffmpeg/README.md)。
 
 ## 使用模块
 
-应用只需要包含模块头文件并实例化模块对象。键盘模块可以在实例化时绑定输入控件 id：
+源码接入时，在 `add_subdirectory` 或 `FetchContent_MakeAvailable` 前开启 `EUI_ENABLE_MODULES`。使用已安装的 SDK 时，先通过 `find_package(EuiNeo CONFIG REQUIRED)` 导入目标。SDK 需包含对应模块。
+
+| 模块 | 链接目标 | 应用头文件 |
+| --- | --- | --- |
+| [屏幕键盘](../../modules/keyboard/README.md) | `eui::module_keyboard` | `modules/keyboard/keyboard.h` |
+| [串口](../../modules/serial/README.md) | `eui::module_serial` | `modules/serial/serial.h` |
+| [科学绘图](../../modules/plot/README.md) | `eui::module_plot` | `modules/plot/plot.h` |
+
+在[集成指南](integration.md)的 `eui_neo_configure_app(my_app)` 后添加 `target_link_libraries(my_app PRIVATE eui::module_keyboard)`，将 `main.cpp` 替换为下例。
 
 ```cpp
+#include "eui_neo.h"
 #include "modules/keyboard/keyboard.h"
+#include <string>
 
-std::string name;
-std::string note;
+namespace app {
 
-modules::keyboard::KeyboardPanelController keyboard({
-    {"name.input", name},
-    {"note.input", note, true},
-});
+const DslAppConfig& dslAppConfig() {
+    static const auto config = DslAppConfig{}
+        .title("Keyboard").logicalWindowSize(960, 640)
+        .clearColor("#F5F7FC");
+    return config;
+}
+
+struct FormState {
+    std::string name;
+    modules::keyboard::KeyboardPanelController keyboard{{"name.input", name}};
+};
 
 void compose(eui::Ui& ui, const eui::Screen& screen) {
-    components::input(ui, "name.input")
-        .value(name)
-        .onChange([&](const std::string& value) { name = value; })
-        .build();
-
-    keyboard.compose(ui, "keyboard", screen.width, screen.height);
+    auto* form = &ui.state<FormState>("form");
+    components::input(ui, "name.input").position(32, 32).size(260, 36)
+        .placeholder("Name")
+        .value(form->name)
+        .onChange([form](const std::string& value) { form->name = value; });
+    form->keyboard.compose(ui, "keyboard", screen.width, screen.height);
 }
+
+} // namespace app
 ```
 
-键盘会在绑定的输入框获得焦点时自动打开，将输入写回绑定的字符串，并支持多行 Enter、主题/强调色更新、拖动和边缘缩放。
+控制器借用绑定的字符串，输入框与键盘应读写同一份数据。这里用 `ui.state` 保持两者的地址和生命周期稳定。输入框获得焦点后键盘自动打开。多行输入、主题切换和缩放见[完整键盘示例](../../modules/keyboard/examples/keyboard.cpp)。
 
 ## 科学绘图
 
-`plot` 分支的模块现已同步到 `dev`。绘图模块默认关闭，需同时设置 `EUI_ENABLE_MODULES=ON` 和 `EUI_ENABLE_PLOT=ON`；核心 `eui::neo` 不会反向依赖绘图模块。应用显式链接 `eui::module_plot`，并包含 `modules/plot/plot.h` 等模块头文件。
+绘图模块默认关闭。源码构建需要同时设置 `EUI_ENABLE_MODULES=ON` 和 `EUI_ENABLE_PLOT=ON`，应用显式链接 `eui::module_plot`。核心 `eui::neo` 不依赖绘图模块。
 
 源码接入时，在配置 EUI-NEO 之前启用模块：
 
 ```cmake
 set(EUI_ENABLE_MODULES ON CACHE BOOL "Build optional modules")
 set(EUI_ENABLE_PLOT ON CACHE BOOL "Build scientific plotting")
-add_subdirectory(EUI-NEO)
+add_subdirectory(3rd/EUI-NEO)
 add_executable(my_plot main.cpp)
 eui_neo_configure_app(my_plot)
 target_link_libraries(my_plot PRIVATE eui::module_plot)
@@ -79,7 +97,7 @@ target_link_libraries(my_plot PRIVATE eui::module_plot)
 
 性能基准默认不构建、不注册到 CTest。只有显式设置 `EUI_PLOT_BUILD_BENCHMARKS=ON` 才启用 Gallery GPU、数值/空间及交互性能基准；这些测试负载较高，建议单独执行。
 
-OpenGL 与 Vulkan 支持二维 GPU 光栅化，设备子像素精度不足时使用 CPU 参考路径。三维/体数据的 OpenGL 交互视口使用 GPU，Vulkan 当前使用 CPU 参考渲染后上传。详细 API、采集线程、预算及导出限制见[模块 README](https://github.com/sudoevolve/EUI-NEO/blob/dev/modules/plot/README.md)和[快速开始](https://github.com/sudoevolve/EUI-NEO/blob/dev/modules/plot/docs/科学绘图快速开始.md)。
+OpenGL 与 Vulkan 支持二维 GPU 光栅化，设备子像素精度不足时使用 CPU 参考路径。三维/体数据的 OpenGL 交互视口使用 GPU，Vulkan 当前使用 CPU 参考渲染后上传。详细 API、采集线程、预算及导出限制见[模块 README](../../modules/plot/README.md)和[快速开始](../../modules/plot/docs/科学绘图快速开始.md)。
 
 ## 开发约束
 

@@ -2,7 +2,7 @@
 
 > EUI-NEO is a lightweight, open-source C++17 desktop UI framework for Windows, macOS and Linux, licensed under Apache 2.0. It integrates with CMake without requiring Qt or the Flutter SDK. The default build uses GLFW and OpenGL. SDL2 and Vulkan are build-time options.
 
-Use this file as the starting point when answering questions or generating EUI-NEO applications. Prefer the public facade and current examples over inferred APIs.
+Match the headers, library and examples to the application's checkout or SDK. Rebuild dependent targets when upgrading the SDK.
 
 Canonical sources:
 
@@ -12,19 +12,25 @@ Canonical sources:
 - Public umbrella header: https://github.com/sudoevolve/EUI-NEO/blob/main/include/eui_neo.h
 - Exported components: https://github.com/sudoevolve/EUI-NEO/blob/main/components/components.h
 
-## Fastest Correct Path
+## Application setup
 
 For a normal application:
 
 1. Use C++17 and CMake 3.14 or newer.
-2. Include only `eui_neo.h` in application UI code.
+2. Include `eui_neo.h` for the core framework and the standard headers your code uses.
 3. Put application functions in namespace `app`.
 4. Define `const DslAppConfig& dslAppConfig()` and `void compose(eui::Ui&, const eui::Screen&)`.
 5. Create the executable and call `eui_neo_configure_app(target)`. Do not add a framework app-main source manually.
 6. Compose structure with `ui.row`, `ui.column`, `ui.stack`, and `ui.flow`; use `components::*` for standard controls.
-7. Give every element a stable, unique ID. Temporary component builders build at the end of the statement. Use `.build()` for immediate construction or `.cancel()` to skip construction.
+7. Give every element a stable, unique ID in its scope. For repeated content, derive IDs from the item key.
 
-Minimal source-tree integration:
+From the project root, clone the default branch from AtomGit.
+
+```sh
+git clone https://atomgit.com/sudoevolve/EUI-NEO.git 3rd/EUI-NEO
+```
+
+Create `CMakeLists.txt` in the project root.
 
 ```cmake
 cmake_minimum_required(VERSION 3.14)
@@ -39,40 +45,40 @@ add_executable(my_app main.cpp)
 eui_neo_configure_app(my_app)
 ```
 
-Minimal application:
+Minimal application with a locally updated counter in `main.cpp`
 
 ```cpp
 #include "eui_neo.h"
+#include <string>
 
 namespace app {
 
 const DslAppConfig& dslAppConfig() {
     static const DslAppConfig config = DslAppConfig{}
-        .title("My App")
+        .title("Counter")
         .pageId("my_app")
-        .windowSize(960, 640);
+        .logicalWindowSize(480, 320)
+        .clearColor("#F5F7FC");
     return config;
 }
 
 void compose(eui::Ui& ui, const eui::Screen& screen) {
-    ui.column("root")
-        .size(screen.width, screen.height)
-        .padding(32.0f)
-        .gap(12.0f)
-        .content([&] {
-            ui.text("title")
-                .text("Hello EUI-NEO")
-                .fontSize(28.0f)
-                .build();
+    auto* count = &ui.state<eui::Signal<unsigned>>("count");
+    auto theme = components::theme::light();
+    theme.primary = "#4867DA";
 
-            components::button(ui, "primary_action")
-                .text("Continue")
-                .onClick([] {
-                    // Update application-owned state here.
-                })
-                .build();
-        })
-        .build();
+    ui.column("counter")
+        .size(screen.width, screen.height)
+        .align(eui::Align::CENTER, eui::Align::CENTER)
+        .gap(12.0f)
+        .reactiveContent([count, theme](eui::Ui& body) {
+            body.text("value").fontSize(48).color(theme.primary)
+                .text(std::to_string(count->get()));
+            components::button(body, "increment").theme(theme).text("+1")
+                .onClick([count] { count->set(count->peek() + 1); });
+            components::button(body, "reset").theme(theme, false).text("Reset")
+                .onClick([count] { count->set(0); });
+        });
 }
 
 } // namespace app
@@ -91,7 +97,7 @@ For a downloaded SDK, replace `add_subdirectory(...)` with:
 find_package(EuiNeo CONFIG REQUIRED)
 ```
 
-Keep `add_executable(...)` and `eui_neo_configure_app(...)` unchanged. Configure with `-DCMAKE_PREFIX_PATH=/path/to/eui-neo-sdk`.
+Keep `add_executable(...)` and `eui_neo_configure_app(...)` unchanged. Configure with `-DCMAKE_PREFIX_PATH=/path/to/eui-neo-sdk`. Choose the SDK matching the target architecture. The runtime archive contains applications and their assets.
 
 ## Public Programming Model
 
@@ -103,11 +109,26 @@ Keep `add_executable(...)` and `eui_neo_configure_app(...)` unchanged. Configure
 - Page/runtime state: `ui.state<T>(stableId)` persists a value across composition. Business state may also live in a page/controller object.
 - Controlled values: pass the current value to a component and update owner state in `onChange`, or use `eui::Signal<T>` with the component's `bind(...)` method when supported.
 - Animation: create a short `eui::Transition`, pass it with `.transition(...)`, and select animated properties with `.animate(...)` when required.
-- Multiple windows: use `app::openWindow(DslWindowConfig, composeFn)`.
-- The layout inspector is off by default. Set `.layoutInspector(true)` on each window configuration that should handle F12.
+- Multiple windows: call `app::openWindow(config, composeFn)` with an `app::DslWindowConfig` from an event handler. Each window has its own UI state. Keep shared signals in a model that outlives all readers.
 - The [website examples](https://sudoevolve.github.io/EUI-NEO/#cases) pair native screenshots with C++ source and build commands.
 
 Composition is declarative. Do not create backend drawing objects in UI code, and do not poll GLFW or SDL input from a component.
+
+## State and recomposition
+
+- Read a signal with `get()` or `value()` during composition to subscribe the current page or reactive region. `peek()` returns a `const T&` without subscribing. Copy it to retain a snapshot.
+- Use `set(value)` or assignment on the UI thread. Equal writes are skipped for comparable values. Call `notify()` after mutating through a writable reference, for example `rows.get().push_back(row)` followed by `rows.notify()`.
+- Bind through the component builder. Examples include `slider.bind(volume)` for `Signal<float>`, `dropdown.bindOpen(open)` for `Signal<bool>`, and `dataTable.bindSelection(keys)` for `Signal<std::vector<std::string>>`. The signal must outlive the callbacks. For a bound slider, write-back precedes the `onChange` observer.
+- For local updates, put reads and bindings inside `.reactiveContent([](eui::Ui& body) { ... })` on a top-level `row`, `column`, `stack` or `flow`. The callback rebuilds the root's children and may run after `compose` returns. Capture dimensions and stable state pointers by value. Use the callback's UI parameter. A nested reactive root or empty callback throws `std::invalid_argument`.
+- Reads in the outer `compose` subscribe the page too. Changes to window size, focus or the active inspector can require full composition. Avoid an additional `app::requestUpdate()` after writing a subscribed signal. See the [per-region counters](https://sudoevolve.github.io/EUI-NEO/#case/reactive_regions).
+- For background work, return data from the worker in `app::async::runOnce` or `app::async::restart` and update the live model in its UI completion callback. Replacing or canceling a key suppresses pending callbacks from its previous generation. A wake-up does not synchronize shared data.
+
+## Builder lifetime and inspection
+
+- Direct DSL factories such as `ui.text("title")` create a node immediately. Wrappers such as `components::text`, `label`, `image` and `panel` return DSL builders and do not support `.cancel()`.
+- Composite controls such as `components::button` support automatic construction. A temporary builds at the end of the statement. Named builders normally build at scope exit in reverse declaration order. Copies share completion state and only the last one can auto-build. Use `.build()` inside the intended parent to fix order or query nodes immediately. Use `.cancel()` to skip construction. Never retain a builder across compositions.
+- F12 belongs to the application by default in Debug and Release. Enable inspection per window with `app::DslAppConfig{}.layoutInspector(true)` or `app::DslWindowConfig{}.layoutInspector(true)`. Child windows do not inherit the setting. Neither `showDebugOverlay` nor `ui.enableLayoutInspector(sourceFor, starterFor)` enables F12. The latter registers source providers for the current composition.
+- Gallery opts in. Press F12, select a component, then choose **Starter** for a minimal declaration or **Copy C++** for the Gallery source with its local dependencies. Escape or F12 exits inspection.
 
 ## Layout Rules
 
@@ -159,6 +180,7 @@ Use `components::theme::dark()` or `components::theme::light()` as the base toke
 - Pointer buttons are `Left`, `Middle`, `Right`, `X1`, and `X2`.
 - Standard interaction accepts only the left button by default. Enable other drag or press buttons explicitly with `.acceptedButtons(...)`.
 - Pointer capture belongs to the button that started the interaction. Do not emulate capture with global polling.
+- Use `.onFileDrop(...)` with `(const eui::FileDropEvent&, const eui::Rect&)` on a control or just the event on a window configuration. Check `hasPosition`. Missing coordinates or no interactive hit routes the drop to the window. An interactive overlay blocks underlying targets even without a drop handler.
 - `.onGesture(...)` receives `eui::GestureEvent` Begin/Update/End/Cancel with incremental pan, scale, and rotation. SDL2 and Windows/Linux GLFW share raw multi-touch tracking; a second contact cancels single-pointer activation. Native touchpad availability depends on OS, driver, and compositor protocols; physical device validation remains required.
 
 Do not generate any of these removed APIs:
@@ -201,15 +223,15 @@ CMake cache options:
 - Module examples belong in `modules/<module>/examples/`; FFmpeg lives in `modules/ffmpeg/` and requires `EUI_ENABLE_MODULES=ON` plus `EUI_BUILD_FFMPEG_VIDEO_EXAMPLE=ON` (default OFF, independent of `EUI_BUILD_APPS`).
 - Runtime packages read the CMake-generated `eui-runtime-apps.txt` manifest of enabled applications.
 - `EUI_BUILD_USER_APPS=ON|OFF` for repository `apps/`
-- `EUI_ENABLE_MODULES=ON|OFF`
+- `EUI_ENABLE_MODULES=ON|OFF` defaults to ON at the repository root and OFF in an external project. Set it before adding the source dependency. Link `eui::module_keyboard` or `eui::module_serial` and include the corresponding module header. With an installed SDK, check which targets it exports.
 - `EUI_ENABLE_PLOT=ON|OFF` defaults to OFF. Enable it together with module discovery, link `eui::module_plot` explicitly and include `modules/plot/plot.h`; it is not part of the core target. Supports XY, heatmap, contour, vector, acquisition and 3D/volume views plus PNG/SVG/PDF export. OpenGL/Vulkan use GPU rasterization for 2D when supported; Vulkan 3D currently uses CPU rendering and upload. High-load benchmarks also default to OFF; opt in with `EUI_PLOT_BUILD_BENCHMARKS=ON`. See the module guide for setup and limits.
-- `EUI_ENABLE_TRAY=ON|OFF`
+- `EUI_ENABLE_TRAY=ON|OFF` controls Linux tray support at build time. Applications opt in separately with `.tray(true)` on `DslAppConfig`.
 
-Use a separate build directory for each backend combination. Vulkan requires a Vulkan SDK. SDL2 can use a system package or be fetched by CMake in auto/fetch dependency mode; strict bundled mode does not provide SDL2. Linux tray builds require GLib/GIO development files unless tray support is explicitly disabled.
+Use separate build directories for backend combinations. The default Linux source build needs OpenGL/EGL, CURL, X11, Wayland and xkbcommon development files. Install GLib/GIO for the default tray backend or disable it with `-DEUI_ENABLE_TRAY=OFF`. Windows needs the Windows SDK. macOS needs Xcode Command Line Tools and CURL. Vulkan requires a Vulkan SDK and `glslangValidator`. SDL2 can use a system package or be fetched in auto/fetch dependency mode. Strict bundled mode does not provide SDL2.
 
 ## Accuracy Rules For Code Generation
 
-- Treat public headers and current `main` examples as authoritative when prose and code disagree.
+- Prefer the public headers and examples from the selected release or checkout when prose and code disagree.
 - Prefer `#include "eui_neo.h"`; normal applications do not need to include `core/` headers.
 - Prefer `eui_neo_configure_app(target)`; do not manually add `core/app/glfw_app_main.cpp` or `core/app/sdl2_app_main.cpp`.
 - Never invent builder methods. Check the relevant header under `components/` or `core/dsl.h`.
@@ -225,23 +247,23 @@ Use a separate build directory for each backend combination. Vulkan requires a V
 ### Getting Started
 
 - [Documentation index](https://sudoevolve.github.io/EUI-NEO/docs/README.md): public guides organized by topic; repository plans, reviews, and benchmark records live in `docs/internal/` and are excluded from the published site.
-- [Integration guide](https://sudoevolve.github.io/EUI-NEO/docs/guides/integration.md): SDK, `find_package`, FetchContent, and application entry-point boundaries.
+- [Integration guide](https://sudoevolve.github.io/EUI-NEO/docs/guides/integration.md): AtomGit, FetchContent, SDK setup, Linux dependencies and application entry points.
 
 ### Fundamentals
 
 - [DSL reference](https://sudoevolve.github.io/EUI-NEO/docs/guides/dsl.md): builders, primitives, layout, sizing, transitions, and loaders.
-- [Layout](https://sudoevolve.github.io/EUI-NEO/docs/guides/layout.md): row, column, stack, flow, sizing, and scrolling.
-- [State](https://sudoevolve.github.io/EUI-NEO/docs/guides/state.md): persistent state and signals.
-- [Events](https://sudoevolve.github.io/EUI-NEO/docs/guides/events.md): current keyboard, text, pointer, focus, and input dispatch.
+- [Layout](https://sudoevolve.github.io/EUI-NEO/docs/guides/layout.md): row, column, stack, flow, sizing and the per-window F12 layout inspector.
+- [State](https://sudoevolve.github.io/EUI-NEO/docs/guides/state.md): state ownership, signal subscriptions, snapshots and local recomposition.
+- [Events](https://sudoevolve.github.io/EUI-NEO/docs/guides/events.md): keyboard, text input, pointer capture, gestures and file drops.
 - [Animation](https://sudoevolve.github.io/EUI-NEO/docs/guides/animation.md): transitions, easing, and transforms.
 
 ### Controls and Data
 
-- [Components](https://sudoevolve.github.io/EUI-NEO/docs/guides/components.md): component APIs and examples.
-- [Desktop UI](https://sudoevolve.github.io/EUI-NEO/docs/guides/desktop-ui.md): forms, dropdown popups, range sliders, typed tables, menus, and high-DPI windows.
+- [Components](https://sudoevolve.github.io/EUI-NEO/docs/guides/components.md): component APIs, builder lifetime and Gallery source copying.
+- [Desktop UI](https://sudoevolve.github.io/EUI-NEO/docs/guides/desktop-ui.md): signal types for forms, dropdowns, range sliders and table selection, menus and high-DPI windows.
 - [Keyboard and control semantics](https://sudoevolve.github.io/EUI-NEO/docs/guides/keyboard-accessibility.md): navigation, focus, overlays, and semantic snapshots.
 - [Markdown viewport](https://sudoevolve.github.io/EUI-NEO/docs/guides/markdown-viewport.md): visible-content construction and cache contracts.
-- [UI design skill](https://sudoevolve.github.io/EUI-NEO/docs/skills/eui-neo-ui-replicator/SKILL.md): detailed rules for generating or replicating polished EUI-NEO interfaces.
+- [UI design skill](https://sudoevolve.github.io/EUI-NEO/docs/skills/eui-neo-ui-replicator/SKILL.md): translating a design into a working EUI-NEO application.
 
 ### Media and Rendering
 
@@ -252,20 +274,22 @@ Use a separate build directory for each backend combination. Vulkan requires a V
 
 ### Services and Extensions
 
-- [Async](https://sudoevolve.github.io/EUI-NEO/docs/guides/async.md): asynchronous tasks and runtime result collection.
-- [Network](https://sudoevolve.github.io/EUI-NEO/docs/guides/network.md): asynchronous requests and caching.
-- [Platform capabilities](https://sudoevolve.github.io/EUI-NEO/docs/guides/platform.md): windows, dialogs, URLs, clipboard, and tray.
+- [Async](https://sudoevolve.github.io/EUI-NEO/docs/guides/async.md): run-once tasks, restarts, cancellation and UI-thread completion callbacks.
+- [Network](https://sudoevolve.github.io/EUI-NEO/docs/guides/network.md): text and image requests, caching and consuming results.
+- [Platform capabilities](https://sudoevolve.github.io/EUI-NEO/docs/guides/platform.md): child windows, shared signals, dialogs, URLs, window movement and tray.
 - [Linux IME](https://sudoevolve.github.io/EUI-NEO/docs/platform/linux-ime-cursor.md): X11 positioning and troubleshooting.
 - [Modules](https://sudoevolve.github.io/EUI-NEO/docs/guides/modules.md): optional keyboard, serial, scientific plotting, and video examples, with module-local build rules.
 
 ### Architecture and Maintenance
 
-- [Rendering architecture](https://sudoevolve.github.io/EUI-NEO/docs/architecture/rendering.md): renderer boundaries and backend flow.
+- [Rendering architecture](https://sudoevolve.github.io/EUI-NEO/docs/architecture/rendering.md): page and region updates, dirty rectangles and rendering backends.
 - [Retained layer cache](https://sudoevolve.github.io/EUI-NEO/docs/architecture/retained-layers.md): cache lifecycle, constraints, and backend behavior.
 - [Development and release guide](https://sudoevolve.github.io/EUI-NEO/docs/development/build-and-release.md): repository builds, tests, packaging, and maintenance.
 
 ## Repository references
 
+- [Workshop porting guide](https://github.com/sudoevolve/EUI-NEO/blob/main/components/workshop/SKILL.md): custom controls, component construction and interaction layers.
+- [Counter](https://github.com/sudoevolve/EUI-NEO/blob/main/examples/eui_demo.cpp): application entry point and page-level signal updates.
 - [Quick Start and project overview](https://github.com/sudoevolve/EUI-NEO/blob/main/README.md): canonical app and CMake setup.
 - [Chinese README](https://github.com/sudoevolve/EUI-NEO/blob/main/README.zh-CN.md): Chinese project overview and Quick Start.
 - [Runnable examples](https://github.com/sudoevolve/EUI-NEO/tree/main/examples): compact API demonstrations.

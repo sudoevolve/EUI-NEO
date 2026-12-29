@@ -1,43 +1,22 @@
 # 异步任务
 
-页面代码通过 `app::async` 启动后台任务。任务在框架线程池里执行，完成回调会回到 UI 主线程，回调里可以安全修改页面状态。自建后台线程修改页面状态后，应调用 `app::requestUpdate()` 唤醒 UI。
+`app::async` 的工作函数在线程池执行，完成回调在 UI 线程派发。工作函数按值捕获输入并返回计算结果，在完成回调中更新仍存活的页面模型或 `eui::Signal<T>`。如果页面或 loader 可能提前销毁，请在销毁前取消任务，或用弱引用检查模型生命周期。
 
-## 推荐 API
+自建线程应通过线程安全的队列传递结果，用 `app::requestUpdate()` 唤醒 UI，再由 UI 线程取走数据。唤醒操作不提供数据同步，后台线程不能直接访问 `ui.state` 或读写 Signal。参见[状态模型](state.md)和[任务重启与取消示例](https://sudoevolve.github.io/EUI-NEO/#case/async_task)。
 
-```cpp
-namespace app::async {
+## 常用接口
 
-enum class Status {
-    Idle,
-    Running,
-    Done,
-    Failed,
-    Canceled
-};
+任务使用非空字符串作为 key。同一应用的窗口共享任务记录。不同窗口需要独立任务时，把窗口或业务标识放进 key。
 
-struct CancelToken {
-    bool canceled() const;
-};
+| `app::async` 接口 | 行为 |
+| --- | --- |
+| `runOnce(key, work, then)` | 仅当 key 为 `Idle` 时启动，返回是否接受任务 |
+| `restart(key, work, then)` | 使同名旧任务的结果失效，返回是否接受新任务 |
+| `status(key)` | 返回 `Status`，取值为 `Idle`、`Running`、`Done`、`Failed`、`Canceled` |
+| `running(key)` | 等价于 `status(key) == Status::Running` |
+| `cancel(key)` | 标记现有任务为取消，未找到 key 时返回 `false` |
 
-template <typename T>
-struct Result {
-    bool ok = false;
-    T value{};
-    std::string error;
-};
-
-bool runOnce(std::string key, WorkFn work, ThenFn then);
-bool restart(std::string key, WorkFn work, ThenFn then);
-Status status(const std::string& key);
-bool running(const std::string& key);
-bool cancel(const std::string& key);
-template <typename T> Result<T> success(T value);
-template <typename T> Result<T> failure(std::string error);
-
-} // namespace app::async
-```
-
-`runOnce`、`restart`、`status`、`cancel` 是核心接口；`running` 是 `status(key) == Status::Running` 的便捷写法。
+`work` 可无参，也可接收 `const app::async::CancelToken&`。返回值可以是 `T`、`void` 或 `app::async::Result<T>`。`then` 接收 `Result<T>`，通过 `ok` 判断成功与否，成功时读取 `value`，失败时读取 `error`。`Result<void>` 没有 `value`。用 `success(value)`、`success()`、`failure<T>(message)` 或 `failure(message)` 构造结果。
 
 ## runOnce
 
@@ -132,8 +111,8 @@ components::button(ui, "cancel.scan")
 
 如果任务被 `cancel` 或新的 `restart` 替换，旧任务完成后的回调不会再更新 UI。
 
-这也适用于后台已经完成、但 UI 尚未派发的回调：派发前会核对任务身份。`cancel` 不会中断已经开始执行的回调；`forget` 可释放 Done、Failed、Canceled 状态，之后相同 key 可以重新启动，旧身份不会复用。取消、重启与 UI 回调的执行顺序应由 UI 线程协调。
+派发前会核对任务身份，所以取消或替换也能拦截已经完成但尚未派发的旧结果。`cancel` 无法中断已经开始执行的回调。由 UI 线程协调取消和重启。需要再次使用同一个 key 时调用 `app::async::restart`，公共接口没有 `app::async::forget`。
 
 ## 框架内部复用
 
-`core/network` 的文本请求、`core/image` 的网络图片和 Bing daily 下载都复用同一个异步线程池。任务完成后会唤醒 GLFW 主循环，主循环派发完成回调并触发重新 compose 或重绘。
+文本请求、网络图片和 Bing 每日图下载共用框架线程池。后台完成后唤醒当前窗口后端的事件循环，由 UI 线程派发回调。GLFW 和 SDL2 都走这条路径。

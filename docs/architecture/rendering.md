@@ -379,8 +379,8 @@ bool showDebugOverlay();
 double frameRateLimit();
 int initialWindowWidth();
 int initialWindowHeight();
-bool initialize(GLFWwindow* window);
-bool update(GLFWwindow* window,
+bool initialize(eui::window::Handle window);
+bool update(eui::window::Handle window,
             float deltaSeconds,
             int windowWidth,
             int windowHeight,
@@ -395,7 +395,9 @@ void shutdown();
 
 `showDebugStatsInTitle()` 用于控制窗口标题中的调试统计，`debugTitleUpdateInterval()` 返回标题统计刷新周期。`Debug` 构建默认开启，`Release` 构建默认关闭；可以通过 `DslAppConfig::showDebugStatsInTitle(false)` 手动关闭。标题会显示 FPS、进程 CPU 占用估算，以及当前渲染后端一次 frame 的平均提交耗时。这里的 `GPU ms` 是渲染帧耗时指标，不等同于系统任务管理器里的整机 GPU 占用率。
 
-`showDebugOverlay()` 只在 `DslAppConfig` 同时启用 `showDebugOverlay(true)` 并设置 `onDebugOverlay(...)` 回调时返回 `true`。Runtime 会在业务 `compose` 后调用该回调，因此布局调试框或性能标记属于独立的诊断层，不会混入业务组件；Release 构建默认不调用该层。
+自定义叠层开关在 Debug 默认开启，Release 默认关闭。只有开关开启且配置了 `onDebugOverlay(...)` 回调时，`app::showDebugOverlay()` 才返回 `true`。主窗口在业务 `compose` 之后、同一次页面组合中调用该回调。
+
+F12 布局检查器有独立的窗口开关。主、子窗口分别在初始化时读取 `DslAppConfig` 和 `DslWindowConfig` 的 `.layoutInspector(true)` 设置，默认均为关闭。检查器活动时由 Runtime 在页面内容之后生成检查叠层，见[布局调试器](../guides/layout.md#布局调试器)。
 
 渲染统计字段用于拆分 Runtime、render cache 和后端提交成本：
 
@@ -411,7 +413,7 @@ void shutdown();
 
 这些诊断字段用于区分 CPU/Runtime 重绘、GPU cache 同步和窗口系统 present 的耗时。
 
-DSL app 一般不直接实现这些函数，而是包含 `include/eui/dsl_app.h`，然后实现：
+普通应用包含 `eui_neo.h`，在 `namespace app` 中实现以下两个函数。
 
 ```cpp
 const DslAppConfig& dslAppConfig();
@@ -420,32 +422,15 @@ void compose(eui::Ui& ui, const eui::Screen& screen);
 
 ### DSL App 更新流程
 
-`include/eui/dsl_app.h` 当前不会每轮循环都重新 compose。
+主窗口更新入口位于 `include/eui/detail/dsl_app_impl.h`，子窗口入口位于 `core/app/dsl_window_runtime.h`。两者都把输入处理、依赖追踪和局部更新交给各自的 Runtime。
 
-它只在这些情况 compose：
+1. 首次显示、逻辑尺寸变化或收到显式 UI 更新请求时，先执行整页组合。主窗口的系统主题变化也会触发整页组合。随后执行 `Runtime::update`，派发输入并推进交互和动画。
+2. 组合期间，`Signal::get()` 和 `value()` 记录当前页面或顶层 `reactiveContent` 区域的读取关系。写入发生在 UI 线程，变化会标记订阅者并请求一帧。同一订阅者在本轮处理前多次收到通知只需标记一次。每次重组时重新收集依赖。
+3. 需要重组时，`applyRootUpdate()` 尝试在原作用域中重建受影响顶层布局的子节点。普通页面订阅失效时默认整页重组。显式 `ui.requestRootUpdate` 仅适用于调用者确定所有受影响内容都在该根节点内的情况。
+4. 检查器活动、焦点切换、多个显式根更新冲突或目标失效时，Runtime 回退到整页组合。主窗口在启用自定义调试叠层或输入处理后改变主题时也走整页路径。
+5. 输入后发生重组时，再执行一次 `deltaSeconds = 0` 的更新，让新节点和交互实例在本帧同步，避免动画时间推进两次。
 
-- 首次运行。
-- 逻辑窗口尺寸变化。
-- Runtime 检测到点击回调导致业务状态变化，并设置 `composeRequested()`。
-
-流程大致是：
-
-```text
-如果首次或逻辑尺寸变化:
-    composeFrame()
-
-changed = runtime.update(...)
-
-如果 runtime.composeRequested():
-    composeFrame()
-    runtime.update(..., deltaSeconds = 0)
-    runtime.requestFullPaint()
-    changed = true
-
-return changed
-```
-
-点击后多做一次 `deltaSeconds = 0` 的 Runtime update，是为了让新 DSL 树和 Runtime 缓存实例马上同步。否则可能出现“新声明 + 旧实例坐标”混在同一帧里，导致文本或控件短暂错位。
+局部重组限定的是被重新声明的节点。布局计算、绘制脏区和最终呈现各自判断更新范围。示例和限制见[状态模型](../guides/state.md#让-signal-只刷新一个区域)。
 
 ### 脏区渲染
 
@@ -468,7 +453,7 @@ return changed
 7. full paint 时重画整棵 UI。
 8. 局部变化时：
    - 绑定 cache framebuffer。
-   - 对 dirty rect 开 `glScissor`。
+   - 设置当前后端的裁剪矩形，OpenGL 使用 `glScissor`。
    - 清理 dirty rect 内背景。
    - 只重画与 dirty rect 相交的元素。
    - 把 cache blit 到默认 framebuffer 或 swapchain image。
@@ -538,7 +523,7 @@ Runtime 使用 `promoteBackdropBlurDirtyRegions()` 扩展受影响的脏区：
 - framebuffer 尺寸变化。
 - Runtime cache 创建或重建。
 - retained layer 创建或重建后用于同步接管的下一帧。
-- 点击回调导致业务状态变化并重新 compose。
+- 输入回调触发重组，窗口回退到整页组合并请求完整绘制。
 - 脏区合并后覆盖面积过大等情况触发整帧绘制策略。
 - 调用 `Runtime::requestFullPaint()`。
 

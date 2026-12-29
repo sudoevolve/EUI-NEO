@@ -7,6 +7,10 @@
 布局检查器在 Debug 和 Release 构建中都默认关闭，F12 按普通按键分发。要在主窗口使用检查器，请在 `app::dslAppConfig()` 中显式设置 `.layoutInspector(true)`。Gallery 已在自己的配置里开启。
 
 ```cpp
+#include "eui_neo.h"
+
+namespace app {
+
 const DslAppConfig& dslAppConfig() {
     static const auto config = DslAppConfig{}.layoutInspector(true);
     return config;
@@ -18,9 +22,11 @@ void compose(eui::Ui& ui, const eui::Screen&) {
             .onClick([&ui] { ui.openLayoutInspector(); });
     });
 }
+
+} // namespace app
 ```
 
-子窗口不继承主窗口的开关，需要单独设置 `DslWindowConfig{}.layoutInspector(true)`。只用 F12 检查布局时，无需在 `compose` 中注册回调。若要像 Gallery 一样提供可复制的源码，可在组合时调用 `ui.enableLayoutInspector(sourceFor, starterFor)`。关闭检查器时，注册回调和调用 `ui.openLayoutInspector()` 均不会打开检查器。
+子窗口需要在自己的 `app::DslWindowConfig` 中显式设置 `.layoutInspector(true)`。仅用 F12 查看布局时可以省略示例按钮。若需提供 Gallery 的源码复制功能，请在每次整页组合时调用 `ui.enableLayoutInspector(sourceFor, starterFor)` 注册源码回调。该调用只提供源码，窗口配置未开启检查器时，`ui.openLayoutInspector()` 也不会生效。
 
 1. 按 **F12** 或点击示例按钮。移动鼠标预览命中区域，单击锁定组件。检查期间会拦截页面点击和键盘输入，避免误触。鼠标放在滚动视口上时仍可用滚轮浏览。
 2. 青色框显示位置和尺寸，橙色框显示外边距范围，蓝紫色框显示扣除内边距后的区域。面板坐标与宽高使用逻辑单位，Margin 和 Padding 按左、上、右、下排列。旋转后的轮廓显示轴对齐包围框。
@@ -79,9 +85,9 @@ enum class Align {
 DSL 写法：
 
 ```cpp
-.justifyContent(core::Align::CENTER)
-.alignItems(core::Align::CENTER)
-.align(core::Align::CENTER, core::Align::CENTER)
+.justifyContent(eui::Align::CENTER)
+.alignItems(eui::Align::CENTER)
+.align(eui::Align::CENTER, eui::Align::CENTER)
 ```
 
 ## 尺寸模式
@@ -108,8 +114,8 @@ DSL 写法：
 .width(240.0f)
 .height(70.0f)
 .size(240.0f, 70.0f)
-.width(core::SizeValue::fill())
-.height(core::SizeValue::wrapContent())
+.width(eui::SizeValue::fill())
+.height(eui::SizeValue::wrapContent())
 .fill()
 .wrapContent()
 ```
@@ -150,8 +156,8 @@ DSL 写法：
 ui.column("lane")
     .size(240.0f, 96.0f)
     .padding(12.0f)
-    .justifyContent(core::Align::CENTER)
-    .alignItems(core::Align::CENTER)
+    .justifyContent(eui::Align::CENTER)
+    .alignItems(eui::Align::CENTER)
     .content([&] {
         ui.rect("lane.bg")
             .fill()
@@ -226,7 +232,7 @@ Gap：
 `Row` / `Column` 主轴上支持基础 flex 分配：
 
 ```cpp
-.width(core::SizeValue::fill())
+.width(eui::SizeValue::fill())
 .flexGrow(1.0f)
 .flexShrink(1.0f)
 
@@ -243,13 +249,11 @@ Gap：
 
 ## Measure / Layout 流程
 
-Runtime 每次 compose 后会调用：
+Runtime 在整页组合后为所有顶层容器计算布局。若一个顶层 `Row`、`Column`、`Stack` 或 `Flow` 用 `.reactiveContent(...)` 声明子树，更新时可以只重建该容器的子节点，保留容器自身的尺寸、位置和样式。窗口尺寸或焦点变化时，布局范围可能扩大到整页。
 
-```cpp
-ui.layout(screen);
-```
+`.reactiveContent(...)` 只接受顶层布局和非空回调，嵌套使用会抛出 `std::invalid_argument`。普通子布局使用 `.content(...)`。依赖收集和捕获规则见[状态模型](state.md)。
 
-内部流程：
+每棵需要更新的树都会经过以下步骤。
 
 1. 把 DSL `Element` 树转换为 `core::Node` 树。
 2. 调用 `measure(availableWidth, availableHeight)` 计算尺寸。
@@ -264,7 +268,7 @@ ui.layout(screen);
 ui.row("toolbar")
     .size(420.0f, 64.0f)
     .gap(12.0f)
-    .alignItems(core::Align::CENTER)
+    .alignItems(eui::Align::CENTER)
     .content([&] {
         components::button(ui, "save")
             .size(120.0f, 44.0f)
@@ -291,8 +295,8 @@ Row 会：
 ui.column("panel.content")
     .size(360.0f, 260.0f)
     .gap(10.0f)
-    .justifyContent(core::Align::CENTER)
-    .alignItems(core::Align::CENTER)
+    .justifyContent(eui::Align::CENTER)
+    .alignItems(eui::Align::CENTER)
     .content([&] {
         ui.text("title")
             .size(300.0f, 42.0f)
@@ -341,7 +345,7 @@ Stack 会按声明顺序绘制，后声明的元素盖在前面的元素上。St
 ```cpp
 ui.flow("toolbar.actions")
     .width(520.0f)
-    .height(core::SizeValue::wrapContent())
+    .height(eui::SizeValue::wrapContent())
     .gap(12.0f)
     .lineGap(10.0f)
     .content([&] {
@@ -378,7 +382,7 @@ ui.flow("toolbar.actions")
 
 ## 当前限制
 
-- `Flow` 当前是基础流式换行容器，只处理从左到右换行，不支持按行对齐策略或瀑布流能力。
+- `Flow` 从左到右排列并自动换行。多列不等高卡片由 [virtualMasonry](components.md#virtualmasonry) 按列累计高度排布。
 - `flexGrow / flexShrink` 已可用，fixed 子项也会按主轴分配结果重新测量，但仍不包含完整 CSS flexbox 的 basis / wrap / order 等语义。
 - `clip` 仍是基础矩形裁剪；更完整的滚动容器建议优先用 `components::scrollView`。
 - `z-index` 只影响同级绘制和 topmost hit-test，不参与布局。

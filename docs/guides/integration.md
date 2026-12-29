@@ -1,13 +1,15 @@
 # 集成指南
 
-本文面向把 EUI-NEO 接入外部 C++ 项目的用户。普通应用只需要两个文件：
+外部项目通过 CMake 引入 EUI-NEO。以下示例只需两个文件。
 
 ```text
 CMakeLists.txt
 main.cpp
 ```
 
-EUI-NEO 会通过 `eui_neo_configure_app()` 自动加入窗口入口、输入处理、渲染后端、平台链接选项和运行资源；应用不需要引用 `core/`，也不需要自行编写窗口主循环。
+准备 CMake 3.14+ 和 C++17 编译器。FetchContent 示例还需要 Git。Windows 需要 Windows SDK，macOS 需要 Xcode Command Line Tools 和 CURL。Linux 默认构建依赖 OpenGL/EGL、CURL、X11、Wayland、xkbcommon 和 GLib/GIO，见[系统包安装命令](#linux-配置阶段提示缺少系统库)。
+
+`eui_neo_configure_app()` 为目标添加窗口入口、输入处理、渲染后端、平台链接选项和运行资源。应用实现 `app::dslAppConfig()` 和 `app::compose()`，无需自写窗口主循环。升级 SDK 时，请用配套的头文件和库重新编译依赖目标。
 
 应用主窗口和 DSL 子窗口在首次有效内容绘制完成后、紧接首次提交之前显示，`onStart` 执行时窗口仍隐藏。
 请让入口管理初次显示，避免在 `onStart` 或首次 `compose` 中直接调用原生显示窗口接口。
@@ -35,6 +37,7 @@ eui_neo_configure_app(my_app)
 
 ```cpp
 #include "eui_neo.h"
+#include <string>
 
 namespace app {
 
@@ -43,25 +46,33 @@ const DslAppConfig& dslAppConfig() {
         .title("My App")
         .pageId("my_app")
         .appId("my_app")
-        .windowSize(960, 640);
+        .logicalWindowSize(480, 320)
+        .clearColor("#F5F7FC");
     return config;
 }
 
 void compose(eui::Ui& ui, const eui::Screen& screen) {
+    auto* count = &ui.state<eui::Signal<unsigned>>("count");
+    auto theme = components::theme::light();
+    theme.primary = "#4867DA";
     ui.column("root")
         .size(screen.width, screen.height)
-        .padding(32.0f)
+        .align(eui::Align::CENTER, eui::Align::CENTER)
+        .gap(12)
         .content([&] {
-            ui.text("title")
-                .text("Hello EUI-NEO")
-                .fontSize(28.0f)
-                .build();
-        })
-        .build();
+            ui.text("value").fontSize(48).color(theme.primary)
+                .text(std::to_string(count->get()));
+            components::button(ui, "add").theme(theme).text("+1")
+                .onClick([count] { count->set(count->peek() + 1); });
+            components::button(ui, "reset").theme(theme, false).text("Reset")
+                .onClick([count] { count->set(0); });
+        });
 }
 
 } // namespace app
 ```
+
+`get()` 在组合时订阅计数变化。按钮回调运行在 UI 线程，`set()` 写入新值后会请求刷新。需要控制局部重组范围时，参见[状态模型](state.md)。临时组件在语句结束时自动构建，命名构建器的顺序和取消规则见[组件指南](components.md#组件什么时候生成)。
 
 ## 方式一：FetchContent（推荐）
 
@@ -84,19 +95,8 @@ include(FetchContent)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-set(eui_neo_repository "https://github.com/sudoevolve/EUI-NEO.git")
-execute_process(
-    COMMAND git ls-remote ${eui_neo_repository} HEAD
-    RESULT_VARIABLE eui_neo_github_status
-    OUTPUT_QUIET ERROR_QUIET
-    TIMEOUT 8
-)
-if(NOT eui_neo_github_status EQUAL 0)
-    set(eui_neo_repository "https://atomgit.com/sudoevolve/EUI-NEO.git")
-endif()
-
 FetchContent_Declare(eui_neo
-    GIT_REPOSITORY ${eui_neo_repository}
+    GIT_REPOSITORY https://atomgit.com/sudoevolve/EUI-NEO.git
     GIT_TAG main
     GIT_SHALLOW TRUE
 )
@@ -106,15 +106,7 @@ add_executable(my_app main.cpp)
 eui_neo_configure_app(my_app)
 ```
 
-示例使用 `main` 分支以便每次配置时获取最新代码。需要可复现构建时，请将 `GIT_TAG` 固定为正式版本或具体 commit。
-
-上面的配置会先检测 GitHub；如果 GitHub 不可访问，会自动切换到 AtomGit 国内镜像。无需额外传入 CMake 变量。
-
-如果需要手动准备源码，也可以直接克隆镜像，再使用“方式二”的本地源码接入：
-
-```sh
-git clone https://atomgit.com/sudoevolve/EUI-NEO.git 3rd/EUI-NEO
-```
+`GIT_TAG main` 跟随 AtomGit 的默认分支。首次配置由 CMake 拉取源码。已有本地副本时，可使用方式二。
 
 构建运行：
 
@@ -135,6 +127,12 @@ cmake --build build --parallel
 ```
 
 ## 方式二：使用 `3rd/EUI-NEO` 源码
+
+在项目根目录拉取源码。已有 `3rd/EUI-NEO` 目录时可跳过这一步。
+
+```sh
+git clone https://atomgit.com/sudoevolve/EUI-NEO.git 3rd/EUI-NEO
+```
 
 项目结构：
 
@@ -165,7 +163,7 @@ eui_neo_configure_app(my_app)
 
 ## 方式三：Release SDK / `find_package`
 
-从 GitHub Releases 下载与平台和架构匹配的 SDK，解压或安装到固定目录。SDK 包含头文件、库、CMake 配置和运行资源，外部项目不需要携带 EUI-NEO 源码。
+从[最新发布页](https://github.com/sudoevolve/EUI-NEO/releases/latest)下载与目标平台和架构匹配的 `sdk` 包。解压后将 `CMAKE_PREFIX_PATH` 指向包含 `include/`、`lib/` 和 `share/` 的目录。`runtime` 包用于运行 Gallery 等示例。
 
 项目中的 `CMakeLists.txt`：
 
@@ -199,7 +197,7 @@ cmake --build build --config Release --parallel
 
 ## 后端选择
 
-默认配置是 GLFW + OpenGL。每种后端组合使用独立构建目录：
+默认配置是 GLFW + OpenGL。以下选项适用于从源码构建框架。已编译的 SDK 使用打包时选定的后端。每种后端组合使用独立构建目录。
 
 ```sh
 # SDL2 窗口后端
@@ -217,7 +215,7 @@ cmake -S . -B build-sdl2-vulkan \
 - GLFW 通常由 EUI-NEO 的内置依赖提供。
 - SDL2 需要系统 SDL2 开发包；`FetchContent` 模式下 CMake 可按依赖配置拉取 SDL2。
 - Vulkan 构建机需要 Vulkan SDK 和对应的 `glslangValidator`；目标机需要 Vulkan loader 与显卡驱动。
-- Linux 如果不需要系统托盘，可以配置 `-DEUI_ENABLE_TRAY=OFF`，避免额外的 GTK/GLib 开发依赖。
+- Linux 如果不需要系统托盘，可以配置 `-DEUI_ENABLE_TRAY=OFF`，省去 GLib/GIO 开发依赖。
 
 ## 构建仓库自带示例
 
@@ -291,7 +289,11 @@ sudo apt-get install -y libasound2 libpulse0
 cmake -S . -B build -DEUI_ENABLE_TRAY=OFF
 ```
 
-### Debug 标题显示统计信息
+### F12 与诊断选项
+
+Debug 和 Release 默认都将 F12 交给应用。主窗口需要检查布局时，在 `DslAppConfig` 链上添加 `.layoutInspector(true)`。子窗口使用自己的 `DslWindowConfig` 开关。Gallery 已开启检查器，支持选取节点、查看尺寸和复制声明，详见[布局调试器](layout.md#布局调试器)。
+
+标题统计与自定义调试叠层独立配置，均不影响 F12。
 
 Debug 构建默认会在窗口标题显示 FPS、CPU/GPU 和渲染统计。可以在配置中关闭：
 

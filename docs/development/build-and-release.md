@@ -61,7 +61,9 @@ cmake --build build-vk --target gallery --parallel
 
 ## CMake Targets
 
-项目导出 `eui::neo` 静态库 target。顶层构建时 `EUI_BUILD_APPS` 和 `EUI_BUILD_USER_APPS` 默认开启，分别构建 `examples/*.cpp` 与已启用模块的示例，以及 `apps/` 下的较长/多页面应用；作为其他项目的子目录接入时，两者默认关闭，只提供库和辅助函数。核心 API 示例添加到 `examples/<name>.cpp`；模块示例添加到 `modules/<module>/examples/` 并由模块脚本注册；复杂应用添加到 `apps/<name>/app.cpp`。仓库示例通过 `eui_neo_configure_bundled_app()` 登记发布清单，FFmpeg 仍需显式开启独立开关。
+项目导出 `eui::neo`，默认构建静态库，`EUI_BUILD_SHARED=ON` 时构建动态库。顶层构建时 `EUI_BUILD_APPS` 和 `EUI_BUILD_USER_APPS` 默认开启，分别构建 `examples/*.cpp` 与已启用模块的示例，以及 `apps/` 下的较长/多页面应用；作为其他项目的子目录接入时，两者默认关闭，只提供库和辅助函数。核心 API 示例添加到 `examples/<name>.cpp`；模块示例添加到 `modules/<module>/examples/` 并由模块脚本注册；复杂应用添加到 `apps/<name>/app.cpp`。仓库示例通过 `eui_neo_configure_bundled_app()` 登记发布清单，FFmpeg 仍需显式开启独立开关。
+
+[官网案例](https://sudoevolve.github.io/EUI-NEO/#cases)的独立源码和实机截图放在 `site/cases/`，由 `site/cases.js` 登记。官网从 `site/app.js` 生成各案例的 `CMakeLists.txt`，通过 FetchContent 从 AtomGit 拉取 `main`。这些案例不进入仓库的运行包清单。
 
 - `eui::neo`：核心 DSL、Runtime、图元、组件可用的库 target。
 - `eui_neo_configure_app(target)`：加入所选后端 app main、链接 `eui::neo`、配置平台可执行文件选项并复制 `assets/`。
@@ -441,7 +443,8 @@ chore(deps): trim bundled third-party sources
 发布前确认：
 
 - `git status --short` 为空。
-- `vX.Y.Z` tag 指向预期提交。
+- `vX.Y.Z` tag 指向预期提交，版本号与顶层 `CMakeLists.txt` 的 `project(... VERSION ...)` 一致。
+- 从中英文 README、集成指南和 `site/llms.txt` 复制示例，检查源码与 SDK 两种接入方式。运行 `python scripts/check_docs.py` 核对文档链接、官网目录、案例资源和 sitemap。
 - Windows、Linux、macOS workflow 均通过。
 - Release workflow 的 unit tests 会从非源码工作目录验证随包 Shadertoy JSON、fragment 和图片；显式 Vulkan 构建还会验证随包 SPIR-V。
 - OpenGL/Vulkan 独立配置的 build、Shadertoy 示例、全部 probe/unit/fixture 和 schema/docs 检查均通过。

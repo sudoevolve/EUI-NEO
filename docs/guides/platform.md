@@ -1,8 +1,34 @@
 # 平台能力
 
-页面代码通过 `eui/platform.h` 使用平台能力；底层实现位于 `core/platform/platform.h` / `core/platform/platform.cpp`。这里放跨平台、非业务的系统集成能力，例如打开 URL、文件选择对话框、托盘、IME 光标位置同步。
+应用包含 `eui_neo.h`，通过 `app::openWindow` 创建 DSL 子窗口，通过 `eui::platform` 调用系统对话框和 URL 处理程序。窗口管理器接管拖动和缩放的接口在 `eui::window`。
 
-`core/` 中的 API 命名必须保持通用。文件选择只表达“选择文件”，不要在核心层写成媒体、图片、配置文件等业务概念；具体业务类型由调用方传入选项。
+## 子窗口与共享状态
+
+在按钮等事件回调里调用 `app::openWindow`。窗口请求会排队处理，直接在 `compose` 中无条件打开窗口会在每次重组时重复创建。下面的函数接收应用持有的计数，子窗口读取同一个 Signal。
+
+```cpp
+void openPreview(eui::Signal<unsigned>& count) {
+    auto config = app::DslWindowConfig{}
+        .title("Preview").pageId("preview")
+        .logicalWindowSize(360, 180);
+    app::openWindow(config, [&count](eui::Ui& ui, const eui::Screen&) {
+        ui.text("value").position(24, 24).fontSize(32)
+            .text(std::to_string(count.get()));
+    });
+}
+```
+
+各窗口有独立的 `ui.state`。共享模型必须在所有预览窗口关闭前保持有效，不能把临时变量或可被卸载的页面状态借给子窗口。UI 线程写入共享 Signal 后，已订阅的窗口会收到更新请求。见[多窗口预览源码](https://sudoevolve.github.io/EUI-NEO/#case/multi_window)。
+
+子窗口继承应用的 `uiScale`。需要阻止父窗口输入时设置 `.modal(true)`。F12 布局检查器默认关闭，子窗口要在自己的配置上显式设置 `.layoutInspector(true)`。拖入文件的窗口回调由各窗口通过 `.onFileDrop(...)` 指定，详见[文件拖放](events.md#filedropevent)。
+
+## 系统托盘
+
+应用默认不驻留托盘。在主窗口的 `DslAppConfig` 上添加 `.tray(true)` 可请求启用，见[串口工具](../../modules/serial/examples/serial_tool.cpp)。`.trayTitle(...)` 和 `.trayIcon(...)` 分别指定托盘标题和图标路径，留空时沿用窗口标题和图标。
+
+托盘初始化成功且没有打开的子窗口时，关闭主窗口会隐藏窗口并释放图形资源。托盘菜单的 **Show** 恢复窗口并请求完整重绘，**Exit** 退出应用。最小化仍由窗口系统处理。
+
+Linux 构建默认启用托盘支持，优先使用 GLib/GIO，也可使用 GTK3 和 libappindicator 后端。构建时设置 `-DEUI_ENABLE_TRAY=OFF` 可省去托盘依赖。应用中的 `.tray(true)` 需要对应的后端支持。
 
 ## 打开 URL
 
@@ -194,6 +220,8 @@ resizeHandle.onPress([] {
   和释放之后的调用仍返回 `false`，应用应保留程序化回退。
 
 ## 平台依赖
+
+系统文件对话框使用以下平台接口和工具。
 
 - Windows：使用系统 Common Dialog，不需要额外运行时工具。
 - macOS：使用系统 `osascript` 调用 `choose file`、`choose file name` 或 `choose folder`。

@@ -2,7 +2,7 @@ const copy = {
   zh: {
     "nav.home": "概览", "nav.cases": "案例", "nav.start": "快速开始", "nav.components": "组件",
     "nav.docs": "文档", "nav.rendering": "渲染",
-    "hero.license": "Apache 2.0 开源",
+    "hero.latest": "最新版", "hero.license": "Apache 2.0 开源",
     "hero.title": "轻量跨平台 C++17 UI 框架",
     "hero.lede": "用 CMake 接入，无需安装 Qt 或 Flutter SDK。内置表格、图表、菜单等桌面控件，开箱即用。",
     "hero.browse": "浏览案例", "gallery.source": "查看 EUI Gallery 源码",
@@ -12,8 +12,8 @@ const copy = {
     environment: "原生应用实机截图 · Windows 10 / GLFW / OpenGL",
     source: "源码与构建", download: "下载源码", loading: "正在读取…", error: "读取失败，请重试。", retry: "重新加载",
     "start.lede": "用 CMake 的 FetchContent 接入源码。eui_neo_configure_app() 负责添加窗口入口、链接库并部署运行资源。",
-    "start.prep": "需要 Git、CMake 3.14+ 和 C++17 编译器。Linux 默认构建还需 OpenGL/EGL、CURL、X11、Wayland 和 GLib/GIO 开发包。",
-    "start.files": "将 main.cpp 和 CMakeLists.txt 放在同一目录。首次配置会拉取 v0.6.9 源码，默认使用 GLFW 和 OpenGL。",
+    "start.prep": "需要 Git、CMake 3.14+ 和 C++17 编译器。Linux 默认构建还需 OpenGL/EGL、CURL、X11、Wayland、xkbcommon 和 GLib/GIO 开发包。",
+    "start.files": "将 main.cpp 和 CMakeLists.txt 放在同一目录。首次配置从 AtomGit 拉取源码，默认使用 GLFW 和 OpenGL。",
     "start.run": "在该目录执行「构建」命令。Visual Studio 生成 build/Release/my_app.exe，Ninja 和 Make 默认将程序放在 build 目录下。",
     "start.deps": "平台依赖", "start.guide": "集成指南", build: "构建", copy: "复制", copied: "已复制", failed: "请手动复制",
     "component.ref": "组件指南", controls: "输入与选择", data: "布局与数据", overlays: "菜单与弹层", style: "样式与交互",
@@ -29,7 +29,7 @@ const copy = {
   en: {
     "nav.home": "Overview", "nav.cases": "Examples", "nav.start": "Quick start", "nav.components": "Components",
     "nav.docs": "Docs", "nav.rendering": "Rendering",
-    "hero.license": "Open source · Apache 2.0",
+    "hero.latest": "Latest release", "hero.license": "Open source · Apache 2.0",
     "hero.title": "A lightweight, cross-platform C++17 UI framework",
     "hero.lede": "Add EUI-NEO to an existing CMake project without installing Qt or the Flutter SDK. Tables, charts and menus come built in.",
     "hero.browse": "Examples", "gallery.source": "View EUI Gallery source",
@@ -39,8 +39,8 @@ const copy = {
     environment: "Native app screenshots · Windows 10 / GLFW / OpenGL",
     source: "Source and build", download: "Download C++", loading: "Loading…", error: "Unable to load the file.", retry: "Try again",
     "start.lede": "FetchContent pulls in the source. eui_neo_configure_app() adds the window entry point, links the library and deploys runtime assets.",
-    "start.prep": "Install Git, CMake 3.14+ and a C++17 compiler. The default Linux build also needs development packages for OpenGL/EGL, CURL, X11, Wayland and GLib/GIO.",
-    "start.files": "Save main.cpp and CMakeLists.txt in one directory. CMake fetches v0.6.9 on first configure and selects GLFW and OpenGL by default.",
+    "start.prep": "Install Git, CMake 3.14+ and a C++17 compiler. The default Linux build needs development packages for OpenGL/EGL, CURL, X11, Wayland, xkbcommon and GLib/GIO.",
+    "start.files": "Save main.cpp and CMakeLists.txt in one directory. CMake fetches the source from AtomGit on first configure. GLFW and OpenGL are the defaults.",
     "start.run": "Run both commands in Build from that directory. Launch build/Release/my_app.exe for Visual Studio builds, or my_app in the build directory for Ninja or Make.",
     "start.deps": "Dependencies", "start.guide": "Integration guide", build: "Build", copy: "Copy", copied: "Copied", failed: "Copy manually",
     "component.ref": "Component guide", controls: "Input & selection", data: "Layout & data", overlays: "Menus & overlays", style: "Style & interaction",
@@ -70,7 +70,7 @@ const docs = [
     href: "../docs/README.md",
     zh: { title: "文档目录", desc: "全部指南与参考。" },
     en: { title: "Documentation Index", desc: "All guides and references." },
-    tags: "documentation index guide 文档 目录"
+    tags: "documentation index guide llms.txt workshop skill eui_demo 文档 目录 案例"
   },
   {
     category: "getting-started",
@@ -83,7 +83,7 @@ const docs = [
       title: "Integration Guide",
       desc: "SDK, FetchContent, and CMake setup."
     },
-    tags: "integration cmake sdk install find_package fetchcontent app quick start"
+    tags: "integration cmake sdk install find_package fetchcontent atomgit eui_neo_configure_app linux app quick start 快速开始 依赖"
   },
   {
     category: "fundamentals",
@@ -96,46 +96,46 @@ const docs = [
       title: "DSL and UI Composition",
       desc: "App entry, compose, builders, and primitives."
     },
-    tags: "dsl ui compose builder primitive layout interaction"
+    tags: "dsl ui compose builder primitive layout interaction DslAppConfig DslWindowConfig logicalWindowSize"
   },
   {
     category: "fundamentals",
     href: "../docs/guides/layout.md",
     zh: {
       title: "布局",
-      desc: "Row、Column、Stack、wrapContent 和 flex 行为。"
+      desc: "布局容器、尺寸、flex 与 F12 布局检查器。"
     },
     en: {
       title: "Layout",
-      desc: "Row, Column, Stack, wrapContent, and flex behavior."
+      desc: "Containers, sizing, flex, and the F12 layout inspector."
     },
-    tags: "layout row column stack flex f12 layoutInspector 布局检查"
+    tags: "layout row column stack flow wrapContent flex f12 layoutInspector enableLayoutInspector 布局检查 调试器"
   },
   {
     category: "fundamentals",
     href: "../docs/guides/state.md",
     zh: {
       title: "状态模型",
-      desc: "Runtime 状态、受控组件、Signal 绑定和生命周期。"
+      desc: "Signal 订阅、控件绑定和局部重组。"
     },
     en: {
       title: "State Model",
-      desc: "Runtime state, controlled components, Signal bindings, and lifecycle."
+      desc: "Signal subscriptions, control bindings, and local recomposition."
     },
-    tags: "state signal controlled binding lifecycle reactiveContent bind 局部更新"
+    tags: "ui.state signal controlled binding lifecycle reactiveContent bind get peek notify requestRootUpdate 局部更新 状态作用域"
   },
   {
     category: "fundamentals",
     href: "../docs/guides/events.md",
     zh: {
       title: "事件",
-      desc: "输入队列、hover/press/click、文本输入和焦点。"
+      desc: "键盘与指针、IME、焦点、手势和文件拖放。"
     },
     en: {
       title: "Events",
-      desc: "Input queues, hover/press/click, text input, and focus."
+      desc: "Keys, pointers, IME, focus, gestures, and file drops."
     },
-    tags: "events input ime focus mouse keyboard onGesture onFileDrop 拖放 手势"
+    tags: "events input ime focus mouse keyboard hover press click onGesture onFileDrop FileDropEvent 拖放 手势"
   },
   {
     category: "fundamentals",
@@ -155,20 +155,20 @@ const docs = [
     href: "../docs/guides/components.md",
     zh: {
       title: "组件",
-      desc: "输入、表格、图表与交互控件。"
+      desc: "自动构建、Gallery 源码复制、表格和虚拟列表。"
     },
     en: {
       title: "Components",
-      desc: "Inputs, tables, charts, and controls."
+      desc: "Automatic builds, Gallery snippets, tables, and virtual lists."
     },
-    tags: "components button input chart picker datatable markdown tooltip context menu mouse area signal virtual sort filter resize downsample 撤销 预算 表格 虚拟 排序 筛选 列宽 曲线 降采样"
+    tags: "components build cancel Starter Copy C++ F12 virtualMasonry 瀑布流 button input chart picker datatable markdown tooltip context menu mouse area signal virtual sort filter resize downsample 撤销 预算 表格 虚拟 排序 筛选 列宽 曲线 降采样"
   },
   {
     category: "components",
     href: "../docs/guides/desktop-ui.md",
-    zh: { title: "桌面界面", desc: "表单、下拉框、滑块、菜单与 DPI。" },
-    en: { title: "Desktop UI", desc: "Forms, dropdowns, sliders, menus, and DPI." },
-    tags: "desktop form label dropdown slider datatable menubar dpi 桌面 表单 下拉 滑块 表格 菜单"
+    zh: { title: "桌面界面", desc: "表单绑定、滑块范围、表格选择、菜单与 DPI。" },
+    en: { title: "Desktop UI", desc: "Form bindings, sliders, row selection, menus, and DPI." },
+    tags: "desktop form label dropdown slider datatable menubar dpi bindOpen bindSelection Signal 桌面 表单 下拉 滑块 表格 菜单"
   },
   {
     category: "components",
@@ -187,9 +187,9 @@ const docs = [
   {
     category: "components",
     href: "../docs/skills/eui-neo-ui-replicator/SKILL.md",
-    zh: { title: "UI 设计技能", desc: "界面生成与复刻规范。" },
-    en: { title: "UI Design Skill", desc: "UI generation and replication rules." },
-    tags: "skill design replicate UI 设计 复刻"
+    zh: { title: "UI 设计技能", desc: "从设计稿到 C++ 实现、交互和实机验证。" },
+    en: { title: "UI Design Skill", desc: "From a mockup to a tested C++ interface." },
+    tags: "skill design replicate UI eui-neo-ui-replicator 设计 复刻"
   },
   {
     category: "media",
@@ -248,13 +248,13 @@ const docs = [
     href: "../docs/guides/async.md",
     zh: {
       title: "异步",
-      desc: "异步任务、请求和 Runtime 结果回收。"
+      desc: "任务重启、协作取消与 UI 线程回调。"
     },
     en: {
       title: "Async",
-      desc: "Async tasks, requests, and Runtime result collection."
+      desc: "Task restarts, cancellation, and UI callbacks."
     },
-    tags: "async task request runtime"
+    tags: "app::async runOnce restart cancel CancelToken task request runtime 后台线程"
   },
   {
     category: "extensions",
@@ -267,20 +267,20 @@ const docs = [
       title: "Network",
       desc: "Async text requests, image requests, and network result cache."
     },
-    tags: "network async image request curl"
+    tags: "network async image request curl requestText textResult consumeTextResult"
   },
   {
     category: "extensions",
     href: "../docs/guides/platform.md",
     zh: {
       title: "平台能力",
-      desc: "文件对话框、目录、URL、托盘与窗口。"
+      desc: "多窗口共享状态、文件对话框、URL 和托盘。"
     },
     en: {
       title: "Platform Capabilities",
-      desc: "File dialogs, directories, URLs, tray, and windows."
+      desc: "Shared window state, file dialogs, URLs, and tray."
     },
-    tags: "platform openWindow dialog save directory folder tray clipboard window 保存 目录 文件 对话框"
+    tags: "platform openWindow DslWindowConfig modal layoutInspector Signal 子窗口 dialog save directory folder tray trayTitle trayIcon window 保存 目录 文件 对话框"
   },
   {
     category: "extensions",
@@ -307,13 +307,13 @@ const docs = [
     href: "../docs/architecture/rendering.md",
     zh: {
       title: "渲染架构",
-      desc: "Runtime、窗口与 GPU 后端边界。"
+      desc: "整页与局部重组、脏区绘制和 GPU 后端。"
     },
     en: {
       title: "Rendering Architecture",
-      desc: "Runtime, window, and GPU backend boundaries."
+      desc: "Page and region updates, dirty rectangles, and GPU backends."
     },
-    tags: "opengl vulkan glfw sdl2 backend runtime render dirty rect cache retained layer blur fps"
+    tags: "opengl vulkan glfw sdl2 backend runtime render reactiveContent dirty rect cache retained layer blur fps"
   },
   {
     category: "architecture",
@@ -481,7 +481,7 @@ void compose(eui::Ui& ui, const eui::Screen& screen) {
             ui.text("value").fontSize(48).color(theme.primary)
                 .text(std::to_string(count->get()));
             components::button(ui, "add").text("+1").theme(theme)
-                .onClick([count] { count->set(count->get() + 1); });
+                .onClick([count] { count->set(count->peek() + 1); });
             components::button(ui, "reset").text("Reset").theme(theme, false)
                 .onClick([count] { count->set(0); });
         });
@@ -495,8 +495,8 @@ set(CMAKE_CXX_STANDARD 17)
 
 include(FetchContent)
 FetchContent_Declare(eui_neo
-  GIT_REPOSITORY https://github.com/sudoevolve/EUI-NEO.git
-  GIT_TAG v0.6.9
+  GIT_REPOSITORY https://atomgit.com/sudoevolve/EUI-NEO.git
+  GIT_TAG main
   GIT_SHALLOW TRUE
 )
 FetchContent_MakeAvailable(eui_neo)
@@ -902,6 +902,9 @@ function resolveMarkdownHref(href, sourceHref) {
     if (!["http:", "https:", "mailto:", "file:"].includes(target.protocol)) return "#";
     if (docsAt >= 0 && target.origin === sourceUrl.origin && target.pathname.startsWith(basePath)) {
       const path = target.pathname.slice(basePath.length);
+      if (!path && target.hash.startsWith("#case/")) return target.hash;
+      if (!path) return target.href;
+      if (path === "site/llms.txt") return new URL("./llms.txt", window.location.href).href;
       // Source examples and repository files are not part of the Pages artifact.
       if (/^docs\/(internal|releases)\//.test(path) ||
           (!path.startsWith("docs/") && !path.startsWith("assets/"))) {
