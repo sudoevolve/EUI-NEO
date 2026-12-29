@@ -183,11 +183,25 @@ int main() {
                     });
             });
         };
+        int appF12 = 0;
+        runtime.setKeyEventHandler([&](const core::KeyEvent& event) {
+            if (event.key == core::InputKey::F12) ++appF12;
+        });
+        const auto pressF12 = [&] {
+            core::queueKeyInput(window, {core::InputKey::F12, core::KeyAction::Press, {}});
+            runtime.update(window, 0, 1, 1);
+        };
+        inspect();
+        current->openLayoutInspector();
+        require(!current->layoutInspectorOpen(), "source callbacks must not override the default");
+        pressF12();
+        require(appF12 == 1 && !current->layoutInspectorOpen(), "default F12 must reach the app");
+        runtime.setLayoutInspectorEnabled(true);
         inspect();
         runtime.update(window, 0, 1, 1);
-        core::queueKeyInput(window, {core::InputKey::F12, core::KeyAction::Press, {}});
-        runtime.update(window, 0, 1, 1);
-        require(runtime.composeRequested() && current->layoutInspectorOpen(), "F12 did not enable inspector");
+        pressF12();
+        require(appF12 == 1 && runtime.composeRequested() && current->layoutInspectorOpen(),
+                "enabled inspector must handle F12");
         inspect();
         const auto select = [&](float x, float y) {
             core::queuePointerButton(window, x, y, core::PointerButton::Left, core::PointerAction::Press, {});
@@ -252,6 +266,14 @@ int main() {
         require(runtime.composeRequested() && core::platform::consumeFrameRequest(), "external assignment failed to wake window");
         inspect();
         require(!current->find("check"), "signal did not remove component");
+        pressF12();
+        inspect();
+        runtime.setLayoutInspectorEnabled(false);
+        inspect();
+        pressF12();
+        require(appF12 == 2 && !current->layoutInspectorOpen() && !current->find("__euiInspector"),
+                "disabling the inspector must clear the overlay and restore F12");
+        runtime.setKeyEventHandler({});
         int menuActions = 0;
         const auto menu = [&] {
             runtime.compose("keyboard", 800, 600, [&](auto& ui, const auto&) {

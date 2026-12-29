@@ -1934,14 +1934,14 @@ struct LayoutSelection {
 class Ui {
 public:
     detail::ComponentBuild componentBuild() const { return detail::ComponentBuild(frame_); }
-    /** @brief 每次组合时启用 F12 检查器。可选的源码查询函数根据节点完整 ID 返回可复制的示例。 */
+    /** @brief 为已配置 layoutInspector(true) 的窗口提供本次组合的源码查询函数。此调用不会开启检查器。 */
     void enableLayoutInspector(std::function<std::string(const std::string&)> source = {},
                                std::function<std::string(const std::string&)> starterForSource = {}) {
-        inspector_.enabled = true;
+        if (!inspector_.enabled) return;
         inspector_.source = std::move(source);
         inspector_.starterForSource = std::move(starterForSource);
     }
-    /** @brief 在按钮事件中打开检查器。 */
+    /** @brief 在按钮事件中打开检查器。窗口未配置 layoutInspector(true) 时无效。 */
     void openLayoutInspector() { if (inspector_.enabled) inspector_.active = true; }
     bool layoutInspectorOpen() const { return inspector_.active; }
     const LayoutSelection* inspectedElement() const { return inspector_.selected(); }
@@ -1964,10 +1964,11 @@ public:
     }
     /** @brief 开始一次指定页面的 UI 声明；同一页面的 id 在帧间保持稳定。 */
     void begin(const std::string& pageId = "") {
-        inspector_.enabled = false;
-        inspector_.boundaries.clear();
-        inspector_.source = {};
-        inspector_.starterForSource = {};
+        if (inspector_.enabled) {
+            inspector_.boundaries.clear();
+            inspector_.source = {};
+            inspector_.starterForSource = {};
+        }
         frame_ = std::make_shared<int>(0);
         reactiveRoots_.clear();
         pageId_ = pageId;

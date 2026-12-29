@@ -42,6 +42,13 @@ public:
         fileDropHandler_ = std::move(handler);
     }
 
+    void setLayoutInspectorEnabled(bool enabled) {
+        if (ui_.inspector_.enabled == enabled) return;
+        if (!enabled) ui_.inspector_ = {};
+        ui_.inspector_.enabled = enabled;
+        composeRequested_ = true;
+    }
+
     template <typename ComposeFn>
     void compose(const std::string& pageId, float logicalWidth, float logicalHeight, ComposeFn&& composeFn);
 

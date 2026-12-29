@@ -36,6 +36,7 @@ bool focusProbe = false;
 bool requestEditorFocus = false;
 bool focusedOverlay = false;
 bool darkMode = false;
+bool inspectorOpen = false;
 eui::Signal<int> pageCount{0}, localCount{0};
 int pageValue = -1, localValue = -1, localBuilds = 0;
 #if defined(_WIN32)
@@ -61,6 +62,7 @@ namespace app {
 const DslAppConfig& dslAppConfig() {
     static const auto config = DslAppConfig{}
                                    .title("DSL app lifecycle probe")
+                                   .layoutInspector(true)
                                    .windowDarkMode([] { return darkMode; })
                                    .onStart([] { ++starts; })
                                    .onShutdown([] { ++shutdowns; });
@@ -69,6 +71,7 @@ const DslAppConfig& dslAppConfig() {
 
 void compose(eui::Ui& ui, const eui::Screen&) {
     ++composes;
+    inspectorOpen = ui.layoutInspectorOpen();
     pageValue = pageCount.get();
     ui.stack("counter").position(210, 0).size(100, 32).reactiveContent([](eui::Ui& body) {
         ++localBuilds;
@@ -221,6 +224,16 @@ int main() {
             app::update(window, .016f, 320, 240, 1, 1, false);
             if (!require(pageValue == 3 && composes == stableComposes + 1,
                          "page signal did not wake or repeated equal assignment")) result = 1;
+            for (bool expected : {true, false}) {
+                core::queueKeyInput(window, {core::InputKey::F12, core::KeyAction::Press, {}});
+                app::update(window, 0, 320, 240, 1, 1, false);
+                if (!require(inspectorOpen == expected, "config alone must enable F12 toggling")) result = 1;
+            }
+            app::openWindow(app::DslWindowConfig{}, app::compose);
+            app::openWindow(app::DslWindowConfig{}.layoutInspector(true), app::compose);
+            const auto children = app::consumeWindowRequests();
+            if (!require(children.size() == 2 && !children[0].layoutInspector && children[1].layoutInspector,
+                         "child inspector must be opt-in per window")) result = 1;
             app::shutdown();
             initialized = false;
             if (!require(shutdowns == 1, "onShutdown did not pair with onStart"))

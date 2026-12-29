@@ -4,17 +4,23 @@
 
 ## 布局调试器
 
-在需要调试的窗口中，每次组合都调用 `ui.enableLayoutInspector()`。Gallery 已默认启用。
+布局检查器在 Debug 和 Release 构建中都默认关闭，F12 按普通按键分发。要在主窗口使用检查器，请在 `app::dslAppConfig()` 中显式设置 `.layoutInspector(true)`。Gallery 已在自己的配置里开启。
 
 ```cpp
+const DslAppConfig& dslAppConfig() {
+    static const auto config = DslAppConfig{}.layoutInspector(true);
+    return config;
+}
+
 void compose(eui::Ui& ui, const eui::Screen&) {
-    ui.enableLayoutInspector();
     ui.row("tools").size(320, 80).padding(12).content([&] {
         components::button(ui, "inspect").text("检查布局")
             .onClick([&ui] { ui.openLayoutInspector(); });
     });
 }
 ```
+
+子窗口不继承主窗口的开关，需要单独设置 `DslWindowConfig{}.layoutInspector(true)`。只用 F12 检查布局时，无需在 `compose` 中注册回调。若要像 Gallery 一样提供可复制的源码，可在组合时调用 `ui.enableLayoutInspector(sourceFor, starterFor)`。关闭检查器时，注册回调和调用 `ui.openLayoutInspector()` 均不会打开检查器。
 
 1. 按 **F12** 或点击示例按钮。移动鼠标预览命中区域，单击锁定组件。检查期间会拦截页面点击和键盘输入，避免误触。鼠标放在滚动视口上时仍可用滚轮浏览。
 2. 青色框显示位置和尺寸，橙色框显示外边距范围，蓝紫色框显示扣除内边距后的区域。面板坐标与宽高使用逻辑单位，Margin 和 Padding 按左、上、右、下排列。旋转后的轮廓显示轴对齐包围框。

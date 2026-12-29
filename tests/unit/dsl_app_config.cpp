@@ -108,6 +108,12 @@ int main() {
     assert(keyEvents == 1);
 
     app::DslWindowConfig windowConfig;
+    if (defaults.layoutInspectorValue || config.layoutInspectorValue || windowConfig.layoutInspectorValue)
+        return 1;
+    if (!config.layoutInspector(true).layoutInspectorValue || !windowConfig.layoutInspector(true).layoutInspectorValue)
+        return 1;
+    if (config.layoutInspector(false).layoutInspectorValue || windowConfig.layoutInspector(false).layoutInspectorValue)
+        return 1;
     windowConfig.onKeyEvent([&](const eui::KeyEvent&) { ++keyEvents; });
     assert(static_cast<bool>(windowConfig.keyEventHandler));
     windowConfig.keyEventHandler({});

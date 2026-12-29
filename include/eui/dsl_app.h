@@ -93,6 +93,8 @@ struct DslAppConfig {
     bool logicalWindowSizeValue = false;
     /** @brief 未命中控件或无可靠坐标时的窗口级文件拖入回调。 */
     std::function<void(const eui::FileDropEvent&)> fileDropHandler;
+    /** @brief 允许主窗口使用 F12 布局检查器，所有构建默认关闭。 */
+    bool layoutInspectorValue = false;
 
     /** @brief 设置窗口或组件标题文本。 */
     DslAppConfig& title(std::string value) { titleValue = std::move(value); return *this; }
@@ -180,6 +182,8 @@ struct DslAppConfig {
         showDebugOverlayValue = value;
         return *this;
     }
+    /** @brief 显式启用或关闭布局检查器，独立于调试叠层。 */
+    DslAppConfig& layoutInspector(bool value) { layoutInspectorValue = value; return *this; }
     /** @brief 提供自定义调试叠层组合函数，在窗口 UI 更新阶段执行。 */
     DslAppConfig& onDebugOverlay(std::function<void(eui::Ui&, const eui::Screen&)> callback) {
         debugOverlayCompose = std::move(callback);
@@ -256,6 +260,8 @@ struct DslWindowConfig {
     bool logicalWindowSizeValue = false;
     /** @brief 未命中控件或无可靠坐标时的窗口级文件拖入回调。 */
     std::function<void(const eui::FileDropEvent&)> fileDropHandler;
+    /** @brief 子窗口的 F12 布局检查器默认关闭，不继承主窗口设置。 */
+    bool layoutInspectorValue = false;
 
     /** @brief 设置窗口或组件标题文本。 */
     DslWindowConfig& title(std::string value) { titleValue = std::move(value); return *this; }
@@ -282,6 +288,8 @@ struct DslWindowConfig {
     DslWindowConfig& windowHeight(int value) { windowHeightValue = value; return *this; }
     /** @brief 指定子窗口是否阻止父窗口输入。 */
     DslWindowConfig& modal(bool value = true) { modalValue = value; return *this; }
+    /** @brief 显式启用或关闭此子窗口的布局检查器。 */
+    DslWindowConfig& layoutInspector(bool value) { layoutInspectorValue = value; return *this; }
     /** @brief 绑定键盘逻辑键回调；文字与 IME 输入走独立接口。 */
     DslWindowConfig& onKeyEvent(std::function<void(const eui::KeyEvent&)> handler) {
         keyEventHandler = std::move(handler);

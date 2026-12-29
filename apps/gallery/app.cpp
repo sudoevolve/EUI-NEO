@@ -27,7 +27,7 @@ bool optionFollowSystemTheme = true;
 #endif
 bool optionShaderToy = false;
 float optionAnimationSpeed = 1.0f;
-eui::Color sampleColor = components::theme::defaultPrimary();
+eui::Color sampleColor = eui::Color::fromHex(0x4867DA);
 bool workshopOpen = false;
 bool workshopHeartLiked = false;
 float pageScroll[7] = {};
@@ -500,6 +500,7 @@ const DslAppConfig& dslAppConfig() {
     static DslAppConfig config = DslAppConfig{}
         .title("eui-neo")
         .pageId("gallery")
+        .layoutInspector(true)
         .clearColor({0.07f, 0.08f, 0.10f, 1.0f})
         .windowSize(1600, 1100)
         .windowDarkMode(galleryDarkMode)

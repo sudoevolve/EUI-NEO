@@ -173,6 +173,7 @@ void openWindow(const DslWindowConfig& config, DslWindowCompose composeFn) {
     request.modal = config.modalValue;
     request.onKeyEvent = config.keyEventHandler;
     request.onFileDrop = config.fileDropHandler;
+    request.layoutInspector = config.layoutInspectorValue;
     request.compose = std::move(composeFn);
     detail::dslWindowRequests().push_back(std::move(request));
     requestUpdate();
@@ -311,6 +312,7 @@ bool initialize(core::window::Handle window) {
     core::TextPrimitive::setDefaultFontFiles(config.textFontFileValue, config.iconFontFileValue);
     detail::dslRuntime().setKeyEventHandler(config.keyEventHandler);
     detail::dslRuntime().setFileDropHandler(config.fileDropHandler);
+    detail::dslRuntime().setLayoutInspectorEnabled(config.layoutInspectorValue);
 
     detail::DslAppState& state = detail::dslAppState();
     if (!state.iconApplied) {

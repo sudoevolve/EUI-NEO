@@ -15,6 +15,7 @@ public:
         paintRequested_ = true;
         runtime_.setKeyEventHandler(request_.onKeyEvent);
         runtime_.setFileDropHandler(request_.onFileDrop);
+        runtime_.setLayoutInspectorEnabled(request_.layoutInspector);
         return runtime_.initialize(window);
     }
 

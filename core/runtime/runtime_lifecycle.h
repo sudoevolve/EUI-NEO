@@ -32,7 +32,6 @@ inline void Runtime::compose(const std::string& pageId, float logicalWidth, floa
         eui::detail::SignalReads reads(pageReads_);
         composeFn(ui_, screen);
     }
-    if (!ui_.inspector_.enabled) ui_.inspector_ = {};
     if (ui_.inspector_.active) composeInspector(screen);
     finishComposition(screen, nullptr, elementStructure_);
 }

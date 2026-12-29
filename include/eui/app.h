@@ -35,6 +35,8 @@ struct DslWindowRequest {
     bool logicalSize = false;
     /** @brief 未命中控件或无可靠坐标时的窗口级文件拖入回调。 */
     std::function<void(const eui::FileDropEvent&)> onFileDrop;
+    /** @brief 是否允许此窗口使用 F12 布局检查器。 */
+    bool layoutInspector = false;
 };
 
 /** @brief 借用应用窗口标题的 UTF-8 字符串。 */
