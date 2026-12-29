@@ -1,107 +1,57 @@
 const copy = {
   zh: {
-    "nav.docs": "文档",
-    "nav.rendering": "渲染",
-    "nav.components": "组件",
-    "nav.start": "开始",
-    "hero.eyebrow": "C++17 · OpenGL / Vulkan · GLFW / SDL2",
-    "hero.title": "EUI-NEO",
-    "hero.lede": "跨平台 C++17 UI 框架。",
-    "hero.start": "开始接入",
-    "hero.github": "GitHub",
-    "hero.qq": "加入 QQ 群",
-    "hero.scroll": "开始接入",
-    "stats.window": "窗口后端",
-    "stats.render": "渲染后端",
-    "stats.components": "组件",
-    "why.title": "功能",
-    "why.performance.title": "按需渲染",
-    "why.performance.text": "空闲时等待事件，脏区与图层缓存减少重绘。",
-    "why.backends.title": "后端可选",
-    "why.backends.text": "窗口与渲染后端可独立选择。",
-    "why.cpp.title": "C++ 直写",
-    "why.cpp.text": "用 C++ 声明界面和状态。",
-    "why.components.title": "数据与交互",
-    "why.components.text": "表格排序与筛选、曲线降采样、键盘导航。",
-    "docs.title": "文档",
-    "docs.lede": "文档对应当前源码，发布版本见 Releases。",
-    "docs.searchLabel": "搜索",
-    "docs.searchPlaceholder": "标题或关键词",
-    "docs.empty": "没有匹配的文档。",
-    "docs.count": "篇",
-    "reader.loading": "正在读取文档...",
-    "reader.error": "文档加载失败，请重试。",
-    "rendering.title": "渲染",
-    "flow.compose.title": "Compose",
-    "flow.compose.text": "构建 UI 树，计算布局并派发交互。",
-    "flow.dirty.title": "Dirty Rect",
-    "flow.dirty.text": "合并变化区域，重绘受影响的内容。",
-    "flow.backend.title": "Backend",
-    "flow.backend.text": "OpenGL / Vulkan 管理 GPU 资源与绘制。",
-    "components.title": "组件",
-    "start.title": "快速开始",
-    "start.cmake": "CMakeLists.txt",
-    "start.app": "main.cpp",
-    "start.build": "bash",
-    "start.copy": "复制",
-    "start.copied": "已复制",
-    "start.copyFailed": "复制失败",
-    "start.guide": "集成指南",
-    "filter.all": "全部",
-    "footer.contributors": "贡献者",
-    "footer.rights": " · Apache License 2.0"
+    "nav.home": "概览", "nav.cases": "案例", "nav.start": "快速开始", "nav.components": "组件",
+    "nav.docs": "文档", "nav.rendering": "渲染",
+    "hero.license": "Apache 2.0 开源",
+    "hero.title": "轻量跨平台 C++17 UI 框架",
+    "hero.lede": "用 CMake 接入，无需安装 Qt 或 Flutter SDK。内置表格、图表、菜单等桌面控件，开箱即用。",
+    "hero.browse": "浏览案例", "gallery.source": "查看 EUI Gallery 源码",
+    "gallery.day": "日间", "gallery.night": "夜间", expand: "查看原图",
+    "cases.title": "实战案例", all: "全部", state: "状态与数据", desktop: "桌面交互", visual: "视觉与布局",
+    more: "查看全部 10 个案例", less: "收起案例", steps: "交互行为", tips: "实现要点",
+    environment: "原生应用实机截图 · Windows 10 / GLFW / OpenGL",
+    source: "源码与构建", download: "下载源码", loading: "正在读取…", error: "读取失败，请重试。", retry: "重新加载",
+    "start.lede": "用 CMake 的 FetchContent 接入源码。eui_neo_configure_app() 负责添加窗口入口、链接库并部署运行资源。",
+    "start.prep": "需要 Git、CMake 3.14+ 和 C++17 编译器。Linux 默认构建还需 OpenGL/EGL、CURL、X11、Wayland 和 GLib/GIO 开发包。",
+    "start.files": "将 main.cpp 和 CMakeLists.txt 放在同一目录。首次配置会拉取 v0.6.9 源码，默认使用 GLFW 和 OpenGL。",
+    "start.run": "在该目录执行「构建」命令。Visual Studio 生成 build/Release/my_app.exe，Ninja 和 Make 默认将程序放在 build 目录下。",
+    "start.deps": "平台依赖", "start.guide": "集成指南", build: "构建", copy: "复制", copied: "已复制", failed: "请手动复制",
+    "component.ref": "组件指南", controls: "输入与选择", data: "布局与数据", overlays: "菜单与弹层", style: "样式与交互",
+    clock: "TimeSpot · 世界时钟", "clock.source": "查看源码",
+    search: "搜索文档或 API", empty: "没有匹配的文档，请更换关键词或分类。",
+    "rendering.title": "局部更新与渲染", "rendering.guide": "渲染架构",
+    "flow.compose": "默认重组范围是页面。把 Signal 的读取放进顶层布局的 reactiveContent 回调，可将重组限制在订阅它的区域。",
+    "flow.dirty": "重绘脏区时，渲染器复用符合条件的静态图层。包含动画、交互或滚动的子树不会进入这类缓存。",
+    "flow.backend": "默认使用 GLFW 和 OpenGL。构建时可将窗口后端切换为 SDL2，或将渲染后端切换为 Vulkan，组件代码无需改动。",
+    contributors: "贡献者", qq: "加入 QQ 群", releases: "版本发布",
+    close: "关闭", light: "切换至浅色", dark: "切换至深色", menu: "导航菜单", lang: "English"
   },
   en: {
-    "nav.docs": "Docs",
-    "nav.rendering": "Rendering",
-    "nav.components": "Components",
-    "nav.start": "Start",
-    "hero.eyebrow": "C++17 · OpenGL / Vulkan · GLFW / SDL2",
-    "hero.title": "EUI-NEO",
-    "hero.lede": "A cross-platform C++17 UI framework.",
-    "hero.start": "Get Started",
-    "hero.github": "GitHub",
-    "hero.qq": "Join QQ Group",
-    "hero.scroll": "Get Started",
-    "stats.window": "window backends",
-    "stats.render": "render backends",
-    "stats.components": "components",
-    "why.title": "Features",
-    "why.performance.title": "On-demand rendering",
-    "why.performance.text": "Wait for events when idle; dirty regions and layer caches reduce redraws.",
-    "why.backends.title": "Backend choice",
-    "why.backends.text": "Choose window and render backends independently.",
-    "why.cpp.title": "Native C++",
-    "why.cpp.text": "Declare UI and state in C++.",
-    "why.components.title": "Data and interaction",
-    "why.components.text": "Table sorting and filtering, chart downsampling, and keyboard navigation.",
-    "docs.title": "Docs",
-    "docs.lede": "Docs follow current source; see Releases for published versions.",
-    "docs.searchLabel": "Search",
-    "docs.searchPlaceholder": "Title or keyword",
-    "docs.empty": "No matching documents.",
-    "docs.count": "guides",
-    "reader.loading": "Loading document...",
-    "reader.error": "Could not load this document. Please retry.",
-    "rendering.title": "Rendering",
-    "flow.compose.title": "Compose",
-    "flow.compose.text": "Build the UI tree, compute layout, and dispatch interactions.",
-    "flow.dirty.title": "Dirty Rect",
-    "flow.dirty.text": "Merge changed regions and repaint affected content.",
-    "flow.backend.title": "Backend",
-    "flow.backend.text": "OpenGL / Vulkan manage GPU resources and drawing.",
-    "components.title": "Components",
-    "start.title": "Quick Start",
-    "start.cmake": "CMakeLists.txt",
-    "start.app": "main.cpp",
-    "start.build": "bash",
-    "start.copy": "Copy",
-    "start.copied": "Copied",
-    "start.copyFailed": "Copy failed",
-    "start.guide": "Integration Guide",
-    "filter.all": "All",
-    "footer.contributors": "Contributors",
-    "footer.rights": " · Apache License 2.0"
+    "nav.home": "Overview", "nav.cases": "Examples", "nav.start": "Quick start", "nav.components": "Components",
+    "nav.docs": "Docs", "nav.rendering": "Rendering",
+    "hero.license": "Open source · Apache 2.0",
+    "hero.title": "A lightweight, cross-platform C++17 UI framework",
+    "hero.lede": "Add EUI-NEO to an existing CMake project without installing Qt or the Flutter SDK. Tables, charts and menus come built in.",
+    "hero.browse": "Examples", "gallery.source": "View EUI Gallery source",
+    "gallery.day": "Light", "gallery.night": "Dark", expand: "Enlarge screenshot",
+    "cases.title": "Examples", all: "All", state: "State & data", desktop: "Desktop", visual: "Layout & style",
+    more: "View all 10 examples", less: "Show fewer", steps: "Behavior", tips: "Implementation notes",
+    environment: "Native app screenshots · Windows 10 / GLFW / OpenGL",
+    source: "Source and build", download: "Download C++", loading: "Loading…", error: "Unable to load the file.", retry: "Try again",
+    "start.lede": "FetchContent pulls in the source. eui_neo_configure_app() adds the window entry point, links the library and deploys runtime assets.",
+    "start.prep": "Install Git, CMake 3.14+ and a C++17 compiler. The default Linux build also needs development packages for OpenGL/EGL, CURL, X11, Wayland and GLib/GIO.",
+    "start.files": "Save main.cpp and CMakeLists.txt in one directory. CMake fetches v0.6.9 on first configure and selects GLFW and OpenGL by default.",
+    "start.run": "Run both commands in Build from that directory. Launch build/Release/my_app.exe for Visual Studio builds, or my_app in the build directory for Ninja or Make.",
+    "start.deps": "Dependencies", "start.guide": "Integration guide", build: "Build", copy: "Copy", copied: "Copied", failed: "Copy manually",
+    "component.ref": "Component guide", controls: "Input & selection", data: "Layout & data", overlays: "Menus & overlays", style: "Style & interaction",
+    clock: "TimeSpot · World clock", "clock.source": "View source",
+    search: "Search docs or APIs", empty: "No matches. Try another keyword or category.",
+    "rendering.title": "Local updates and rendering", "rendering.guide": "Rendering architecture",
+    "flow.compose": "Signals trigger page recomposition by default. Read a signal inside a top-level layout’s reactiveContent callback to limit recomposition to subscribed regions.",
+    "flow.dirty": "When repainting dirty regions, the renderer reuses cached static layers. Subtrees with animations, interactions or scrolling are excluded.",
+    "flow.backend": "GLFW and OpenGL are the defaults. Switch to SDL2 for windows or Vulkan for rendering at build time without changing component code.",
+    contributors: "Contributors", qq: "Join QQ", releases: "Releases",
+    close: "Close", light: "Use light theme", dark: "Use dark theme", menu: "Navigation menu", lang: "中文"
   }
 };
 
@@ -159,7 +109,7 @@ const docs = [
       title: "Layout",
       desc: "Row, Column, Stack, wrapContent, and flex behavior."
     },
-    tags: "layout row column stack flex"
+    tags: "layout row column stack flex f12 layoutInspector 布局检查"
   },
   {
     category: "fundamentals",
@@ -172,7 +122,7 @@ const docs = [
       title: "State Model",
       desc: "Runtime state, controlled components, Signal bindings, and lifecycle."
     },
-    tags: "state signal controlled binding lifecycle"
+    tags: "state signal controlled binding lifecycle reactiveContent bind 局部更新"
   },
   {
     category: "fundamentals",
@@ -185,7 +135,7 @@ const docs = [
       title: "Events",
       desc: "Input queues, hover/press/click, text input, and focus."
     },
-    tags: "events input ime focus mouse keyboard"
+    tags: "events input ime focus mouse keyboard onGesture onFileDrop 拖放 手势"
   },
   {
     category: "fundamentals",
@@ -330,7 +280,7 @@ const docs = [
       title: "Platform Capabilities",
       desc: "File dialogs, directories, URLs, tray, and windows."
     },
-    tags: "platform dialog save directory folder tray clipboard window 保存 目录 文件 对话框"
+    tags: "platform openWindow dialog save directory folder tray clipboard window 保存 目录 文件 对话框"
   },
   {
     category: "extensions",
@@ -383,221 +333,445 @@ const docs = [
     href: "../docs/development/build-and-release.md",
     zh: {
       title: "开发与发布",
-      desc: "构建、验证、release 和项目维护流程。"
+      desc: "平台依赖、编译器版本、构建选项和 SDK 打包。"
     },
     en: {
       title: "Development And Release",
-      desc: "Builds, verification, releases, and maintenance workflow."
+      desc: "Platform dependencies, compilers, build options and SDK packaging."
     },
     tags: "development release build verify"
   }
 ];
 
-const components = [
-  "button",
-  "checkbox",
-  "radio",
-  "toggleSwitch",
-  "progress",
-  "slider",
-  "input",
-  "segmented",
-  "stepper",
-  "tabs",
-  "scroll",
-  "scrollView",
-  "markdown",
-  "dropdown",
-  "datePicker",
-  "timePicker",
-  "colorPicker",
-  "dataTable",
-  "dialog",
-  "sidebar",
-  "toast",
-  "tooltip",
-  "contextMenu",
-  "carousel",
-  "lineChart",
-  "barChart",
-  "pieChart",
-  "mouseArea",
-  "panel",
-  "card",
-  "layoutDebugOverlay",
-  "workshop::heartSwitch",
-  "workshop::tiltCard"
-];
-
-let currentLang = localStorage.getItem("eui-site-lang") || "zh";
-let currentTheme = localStorage.getItem("eui-site-theme") || "dark";
+const $ = (selector, root = document) => root.querySelector(selector);
+const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+const icon = (id) => `<svg class="icon" aria-hidden="true"><use href="#${id}"/></svg>`;
+const t = (key) => copy[currentLang][key];
+const reader = $("#docReader");
+const readerBody = $("#readerBody");
+const lightbox = $("#lightbox");
+const searchInput = $("#docSearch");
+let currentLang = "zh";
 let activeCategory = "all";
+let exampleGroup = "all";
+let expanded = false;
+let galleryMode = document.documentElement.dataset.theme || "light";
+let pendingRead;
+try {
+  if (localStorage.getItem("eui-site-lang") === "en") currentLang = "en";
+} catch {}
 
-const searchInput = document.querySelector("#docSearch");
-const filters = document.querySelector("#docFilters");
-const docsGrid = document.querySelector("#docsGrid");
-const reader = document.querySelector("#docReader");
-const readerTitle = document.querySelector("#readerTitle");
-const readerCategory = document.querySelector("#readerCategory");
-const readerBody = document.querySelector("#readerBody");
-const themeButton = document.querySelector("#themeButton");
-const progressBar = document.querySelector("#progressBar");
-const stageSections = Array.from(document.querySelectorAll("main > section"));
-let tickingScroll = false;
-
-function t(key) {
-  return copy[currentLang][key] || copy.zh[key] || key;
+function saveSetting(name, value) {
+  try { localStorage.setItem("eui-site-" + name, value); } catch {}
 }
 
-function setLanguage(lang) {
-  currentLang = lang;
-  localStorage.setItem("eui-site-lang", lang);
-  document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
-  document.querySelectorAll("[data-i18n]").forEach((node) => {
-    node.textContent = t(node.dataset.i18n);
-  });
-  document.querySelectorAll("[data-i18n-placeholder]").forEach((node) => {
-    node.placeholder = t(node.dataset.i18nPlaceholder);
-  });
-  document.querySelectorAll(".lang-button").forEach((button) => {
-    button.classList.toggle("active", button.dataset.lang === lang);
-  });
-  renderFilters();
+function label(button, name) {
+  button.setAttribute("aria-label", name);
+  button.title = name;
+}
+
+function renderTheme() {
+  const dark = document.documentElement.dataset.theme === "dark";
+  label($("#themeButton"), t(dark ? "light" : "dark"));
+  $("#themeButton").innerHTML = icon(dark ? "sun" : "moon");
+  $("#clock").src = dark ? "../docs/assets/images/example-2.jpg" : "../docs/assets/images/example-1.jpg";
+  renderGallery();
+}
+
+function renderGallery() {
+  const dark = galleryMode === "dark";
+  const gallery = $("#gallery");
+  gallery.src = dark ? "./gallery-dark.png" : "./gallery-light.png";
+  gallery.alt = "EUI Gallery · " + t(dark ? "gallery.night" : "gallery.day");
+  $$("[data-mode]").forEach(button => button.setAttribute("aria-pressed", button.dataset.mode === galleryMode));
+}
+
+function renderLanguage() {
+  const zh = currentLang === "zh";
+  document.documentElement.lang = zh ? "zh-CN" : "en";
+  document.title = "EUI-NEO · " + t("hero.title");
+  $$("[data-i18n]").forEach(node => { node.textContent = t(node.dataset.i18n); });
+  $$("[data-label]").forEach(node => label(node, t(node.dataset.label)));
+  $("#langButton span").textContent = zh ? "EN" : "中文";
+  label($("#langButton"), t("lang"));
+  label($("#menuButton"), t("menu"));
+  label(searchInput, t("search"));
+  searchInput.placeholder = t("search");
+  renderTheme();
+  renderCases();
+  renderComponents();
   renderDocs();
+  updateCopyButton($(".start-layout .code-copy"));
 }
 
-function setTheme(theme) {
-  currentTheme = theme;
-  document.documentElement.dataset.theme = theme;
-  localStorage.setItem("eui-site-theme", theme);
-  themeButton.textContent = theme === "dark" ? "☼" : "◐";
+$("#langButton").onclick = () => {
+  currentLang = currentLang === "zh" ? "en" : "zh";
+  saveSetting("lang", currentLang);
+  renderLanguage();
+};
+$("#themeButton").onclick = () => {
+  const root = document.documentElement;
+  root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+  galleryMode = root.dataset.theme;
+  saveSetting("theme", root.dataset.theme);
+  renderTheme();
+};
+$$("[data-mode]").forEach(button => {
+  button.onclick = () => {
+    galleryMode = button.dataset.mode;
+    renderGallery();
+  };
+});
+$("#expandGallery").onclick = () => enlarge($("#gallery"));
+
+function toggleMenu(open) {
+  $("#nav").classList.toggle("open", open);
+  $("#menuButton").setAttribute("aria-expanded", open);
+}
+$("#menuButton").onclick = () => toggleMenu(!$("#nav").classList.contains("open"));
+document.addEventListener("click", event => {
+  if (!event.target.closest("#menuButton")) toggleMenu(false);
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && $("#nav").classList.contains("open")) {
+    toggleMenu(false);
+    $("#menuButton").focus();
+  }
+});
+const links = $$("#nav a");
+const sections = links.map(link => $(link.hash));
+function markSection() {
+  const index = sections.reduce((last, node, i) =>
+    node.getBoundingClientRect().top <= 120 ? i : last, 0);
+  const current = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2
+    ? links.at(-1) : links[index];
+  if (!current.hasAttribute("aria-current")) {
+    links.forEach(link => link.removeAttribute("aria-current"));
+    current.setAttribute("aria-current", "location");
+  }
+}
+window.addEventListener("scroll", markSection, { passive: true });
+window.addEventListener("resize", markSection);
+
+function enlarge(image) {
+  const full = $("img", lightbox);
+  full.src = image.src;
+  full.alt = image.alt;
+  lightbox.showModal();
 }
 
-function renderFilters() {
-  filters.innerHTML = "";
-  const choices = [{ id: "all", zh: copy.zh["filter.all"], en: copy.en["filter.all"] }, ...categories];
-  choices.forEach((category) => {
+const starter = `#include "eui_neo.h"
+#include <string>
+
+namespace app {
+const DslAppConfig& dslAppConfig() {
+    static const auto config = DslAppConfig{}
+        .title("Counter").logicalWindowSize(480, 320)
+        .clearColor("#F5F7FC");
+    return config;
+}
+
+void compose(eui::Ui& ui, const eui::Screen& screen) {
+    auto* count = &ui.state<eui::Signal<unsigned>>("count");
+    auto theme = components::theme::light();
+    theme.primary = "#4867DA";
+    ui.column("root").size(screen.width, screen.height)
+        .align(eui::Align::CENTER, eui::Align::CENTER)
+        .gap(14).content([&] {
+            ui.text("value").fontSize(48).color(theme.primary)
+                .text(std::to_string(count->get()));
+            components::button(ui, "add").text("+1").theme(theme)
+                .onClick([count] { count->set(count->get() + 1); });
+            components::button(ui, "reset").text("Reset").theme(theme, false)
+                .onClick([count] { count->set(0); });
+        });
+}
+} // namespace app`;
+
+function cmake(source) {
+  return `cmake_minimum_required(VERSION 3.14)
+project(my_app LANGUAGES C CXX)
+set(CMAKE_CXX_STANDARD 17)
+
+include(FetchContent)
+FetchContent_Declare(eui_neo
+  GIT_REPOSITORY https://github.com/sudoevolve/EUI-NEO.git
+  GIT_TAG v0.6.9
+  GIT_SHALLOW TRUE
+)
+FetchContent_MakeAvailable(eui_neo)
+
+add_executable(my_app ${source})
+eui_neo_configure_app(my_app)`;
+}
+const commands = `cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release --parallel`;
+
+function highlight(code) {
+  const token = /"[^"\n]*"|\/\/[^\n]*|#[^\n]*|\b(?:void|auto|namespace|const|static|int|float|return|struct|bool|if|else|for|true|false)\b|\b\w+(?=\()/g;
+  let markup = "", offset = 0;
+  for (const match of code.matchAll(token)) {
+    const word = match[0];
+    const kind = word.startsWith('"') ? "string" : /^[#/]/.test(word) ? "comment" :
+      code[match.index + word.length] === "(" ? "call" : "key";
+    markup += escapeHtml(code.slice(offset, match.index));
+    markup += `<span class="tok-${kind}">${escapeHtml(word)}</span>`;
+    offset = match.index + word.length;
+  }
+  return markup + escapeHtml(code.slice(offset));
+}
+
+function updateCopyButton(button, key = "copy") {
+  button.innerHTML = icon("copy") + "<span>" + t(key) + "</span>";
+  label(button, t(key));
+}
+function setupEditor(editor, name, cpp) {
+  const copyButton = $(".code-copy", editor);
+  const code = $("code", editor);
+  const files = { cpp, cmake: cmake(name), build: commands };
+  const buttons = $$("[data-file]", editor);
+  let resetTimer;
+  const select = (active) => {
+    buttons.forEach(button => button.setAttribute("aria-pressed", button === active));
+    code.innerHTML = highlight(files[active.dataset.file]);
+    code.parentElement.scrollTo(0, 0);
+    updateCopyButton(copyButton);
+  };
+  buttons.forEach(button => { button.onclick = () => select(button); });
+  copyButton.onclick = async () => {
+    try {
+      await copyText(code.textContent);
+      updateCopyButton(copyButton, "copied");
+    } catch {
+      updateCopyButton(copyButton, "failed");
+    }
+    clearTimeout(resetTimer);
+    resetTimer = setTimeout(() => updateCopyButton(copyButton), 1800);
+  };
+  select(buttons[0]);
+}
+
+const filters = (container, entries, active, onChange) => {
+  container.replaceChildren();
+  entries.forEach(([id, title, count]) => {
     const button = document.createElement("button");
     button.type = "button";
-    button.className = "filter-button";
-    button.textContent = category[currentLang];
-    const value = category.id;
-    button.classList.toggle("active", value === activeCategory);
-    button.setAttribute("aria-pressed", String(value === activeCategory));
-    button.addEventListener("click", () => {
-      activeCategory = value;
-      renderFilters();
-      renderDocs();
+    button.textContent = title;
+    if (count !== undefined) {
+      const amount = document.createElement("small");
+      amount.textContent = count;
+      button.appendChild(amount);
+    }
+    button.setAttribute("aria-pressed", id === active);
+    button.onclick = () => {
+      onChange(id);
+      $('[aria-pressed="true"]', container).focus({preventScroll: true});
+    };
+    container.appendChild(button);
+  });
+};
+
+function renderCases() {
+  filters($("#caseFilters"), ["all", "state", "desktop", "visual"].map(id => [id, t(id)]),
+    exampleGroup, id => {
+      if (id !== exampleGroup) expanded = false;
+      exampleGroup = id;
+      renderCases();
     });
-    filters.appendChild(button);
+  const more = $("#moreCases");
+  const featured = ["signal_binding", "virtual_masonry", "dynamic_theme"];
+  const ordered = [...featured.map(id => cases.find(item => item.id === id)),
+    ...cases.filter(item => !featured.includes(item.id))];
+  const visible = exampleGroup === "all" ? (expanded ? ordered : ordered.slice(0, 3))
+    : cases.filter(item => item.group === exampleGroup);
+  $("#caseList").innerHTML = visible.map(item => {
+    const info = item[currentLang];
+    return `<a class="case-card" href="#case/${item.id}">
+      <div class="case-image"><img loading="lazy" src="./cases/${item.shots[0].file}.png" width="1140" height="720" alt=""></div>
+      <div class="case-info">
+        <small>${escapeHtml(item.api)}</small>
+        <div><h3>${escapeHtml(info.title)}</h3>${icon("up-right")}</div>
+        <p>${escapeHtml(info.desc)}</p>
+      </div></a>`;
+  }).join("");
+  more.hidden = exampleGroup !== "all";
+  more.setAttribute("aria-expanded", expanded);
+  more.innerHTML = t(expanded ? "less" : "more") + icon("next");
+}
+$("#moreCases").onclick = () => {
+  expanded = !expanded;
+  renderCases();
+  if (!expanded) $("#cases").scrollIntoView();
+};
+
+function renderCase(item) {
+  const info = item[currentLang];
+  const name = item.id + ".cpp";
+  const path = "./cases/" + name;
+  openPanel(info.title, item.api);
+  readerBody.classList.remove("markdown-body");
+  readerBody.innerHTML = `
+    <p>${escapeHtml(info.desc)}</p>
+    <div class="shots">${item.shots.map(shot => `
+      <figure>
+        <button class="shot" type="button" aria-label="${t("expand")}">
+          <img src="./cases/${shot.file}.png" alt="${escapeHtml(shot[currentLang])}">
+        </button>
+        <figcaption>${escapeHtml(shot[currentLang])}</figcaption>
+      </figure>`).join("")}
+    </div>
+    <p><small>${t("environment")}</small></p>
+    <h3>${t("steps")}</h3><p>${escapeHtml(info.steps)}</p>
+    <h3>${t("tips")}</h3>
+    <ul>${info.tips.map(tip => `<li>${inlineMarkdown(tip)}</li>`).join("")}</ul>
+    <div class="source-heading">
+      <h3>${t("source")}</h3>
+      <a href="${path}" download="${name}">${t("download")} · ${name}</a>
+    </div>
+    <div class="source"><p>${t("loading")}</p></div>`;
+  const target = $(".source", readerBody);
+  loadText(path, target, cpp => {
+    const editor = $(".start-layout .editor").cloneNode(true);
+    $("code", editor).removeAttribute("id");
+    $('[data-file="cpp"]', editor).textContent = name;
+    setupEditor(editor, name, cpp);
+    target.replaceChildren(editor);
   });
 }
 
-function docMatches(doc, query) {
-  if (activeCategory !== "all" && doc.category !== activeCategory) {
-    return false;
-  }
-  if (!query) {
-    return true;
-  }
-  const category = categories.find((item) => item.id === doc.category);
-  const haystack = `${doc.zh.title} ${doc.zh.desc} ${doc.en.title} ${doc.en.desc} ${doc.tags} ${category.zh} ${category.en}`.toLowerCase();
-  return haystack.includes(query);
+const componentGroups = {
+  controls: ["button", "checkbox", "radio", "toggleSwitch", "input", "progress", "slider", "segmented",
+    "stepper", "tabs", "form", "dropdown", "datePicker", "timePicker", "colorPicker"],
+  data: ["scroll", "scrollView", "virtualList", "virtualMasonry", "dataTable", "carousel",
+    "lineChart", "barChart", "pieChart", "markdown"],
+  overlays: ["dialog", "sidebar", "toast", "tooltip", "contextMenu", "menuBar"],
+  style: ["panel", "card", "layoutDebugOverlay", "mouseArea", "workshop::heartSwitch", "workshop::tiltCard"]
+};
+
+function componentLink(name) {
+  if (name === "virtualMasonry") return "#case/virtual_masonry";
+  if (name === "form") return "../docs/guides/desktop-ui.md" + "#form-与标签";
+  if (name === "menuBar") return "../docs/guides/desktop-ui.md" + "#menubar";
+  const group = ["checkbox--radio--toggleswitch", "progress--slider", "segmented--tabs",
+    "datepicker--timepicker--colorpicker", "card--layoutdebugoverlay"].find(
+    names => names.split("--").includes(name.toLowerCase()));
+  const heading = name.startsWith("workshop::") ? "workshop" : name === "panel" ? "基础包装" : name.toLowerCase();
+  return "../docs/guides/components.md" + "#" + (group || heading);
+}
+
+function renderComponents() {
+  $("#componentList").innerHTML = Object.entries(componentGroups).map(([group, names]) => `
+    <div class="component-set"><h3>${t(group)}</h3>
+      <div>${names.map(name => `<a href="${componentLink(name)}">${name}</a>`).join("")}</div>
+    </div>`).join("");
 }
 
 function renderDocs() {
   const query = searchInput.value.trim().toLowerCase();
-  const matched = docs.filter((doc) => docMatches(doc, query));
-  docsGrid.innerHTML = "";
-  if (!matched.length) {
-    const empty = document.createElement("div");
-    empty.className = "empty-state";
-    empty.textContent = t("docs.empty");
-    docsGrid.appendChild(empty);
-    return;
+  const matched = docs.filter(doc => {
+    const group = categories.find(category => category.id === doc.category);
+    return [doc.zh.title, doc.zh.desc, doc.en.title, doc.en.desc, doc.tags, group.zh, group.en]
+      .join(" ").toLowerCase().includes(query);
+  });
+  const groups = categories.map(group => ({
+    ...group, docs: matched.filter(doc => doc.category === group.id)
+  }));
+  filters($("#docFilters"), [["all", t("all"), matched.length],
+    ...groups.map(group => [group.id, group[currentLang], group.docs.length])],
+  activeCategory, id => {
+    activeCategory = id;
+    renderDocs();
+    if ($("#docs").getBoundingClientRect().top < 0) $("#docs").scrollIntoView();
+  });
+  const visible = groups.filter(group => group.docs.length && (activeCategory === "all" || activeCategory === group.id));
+  $("#docsGrid").innerHTML = visible.map(group => `
+    <div class="doc-group">
+      <h3>${group[currentLang]}</h3>
+      ${group.docs.map(doc => `<a class="doc-card" href="${doc.href}">
+        <h4>${escapeHtml(doc[currentLang].title)}</h4>
+        <p>${escapeHtml(doc[currentLang].desc)}</p>${icon("next")}
+      </a>`).join("")}
+    </div>`).join("") || `<p>${t("empty")}</p>`;
+}
+searchInput.addEventListener("input", renderDocs);
+
+function openPanel(title, category) {
+  $("#readerTitle").textContent = title;
+  $("#readerCategory").textContent = category;
+  if (!reader.open) reader.showModal();
+  readerBody.scrollTop = 0;
+}
+
+async function loadText(path, target, render) {
+  pendingRead?.abort();
+  pendingRead = new AbortController();
+  const {signal} = pendingRead;
+  target.textContent = t("loading");
+  try {
+    const response = await fetch(path, {signal});
+    if (!response.ok) throw new Error(String(response.status));
+    const text = await response.text();
+    if (!signal.aborted) render(text);
+  } catch (error) {
+    if (signal.aborted) return;
+    target.innerHTML = `<p>${t("error")} <button type="button" class="inline-link">${t("retry")}</button></p>`;
+    $("button", target).onclick = () => loadText(path, target, render);
   }
-  categories.forEach((category) => {
-    const groupDocs = matched.filter((doc) => doc.category === category.id);
-    if (!groupDocs.length) return;
-    const group = document.createElement("div");
-    group.className = "doc-group";
-    group.setAttribute("role", "group");
-    group.setAttribute("aria-labelledby", `doc-group-${category.id}`);
-    group.innerHTML = `
-      <div class="doc-group-heading">
-        <h3 id="doc-group-${category.id}">${category[currentLang]}</h3>
-        <span class="doc-group-count">${groupDocs.length} ${t("docs.count")}</span>
-      </div>
-    `;
-    groupDocs.forEach((doc) => {
-      const index = docs.indexOf(doc);
-      const localized = doc[currentLang];
-      const card = document.createElement("a");
-      card.className = "doc-card";
-      card.href = doc.href;
-      card.addEventListener("click", (event) => {
-        event.preventDefault();
-        openReader(doc);
-      });
-      card.innerHTML = `
-        <span class="doc-number">${String(index + 1).padStart(2, "0")}</span>
-        <div class="doc-copy">
-          <h4>${escapeHtml(localized.title)}</h4>
-          <p>${escapeHtml(localized.desc)}</p>
-        </div>
-        <span class="doc-arrow" aria-hidden="true">›</span>
-      `;
-      group.appendChild(card);
-      observeReveal(card, "doc", index);
-    });
-    docsGrid.appendChild(group);
+}
+
+function openReader(doc, fragment) {
+  openPanel(doc[currentLang].title, categoryLabel(doc.category));
+  readerBody.classList.add("markdown-body");
+  loadText(doc.href, readerBody, markdown => {
+    readerBody.innerHTML = renderMarkdown(markdown, doc.href);
+    readerBody.scrollTop = 0;
+    if (fragment) {
+      const id = decodeURIComponent(fragment.slice(1));
+      $("#" + CSS.escape(id), readerBody)?.scrollIntoView({block: "start"});
+    }
   });
 }
 
-async function openReader(doc, fragment = "") {
-  const localized = doc[currentLang];
-  readerTitle.textContent = localized.title;
-  readerCategory.textContent = categoryLabel(doc.category);
-  readerBody.innerHTML = `<p>${escapeHtml(t("reader.loading"))}</p>`;
-  reader.classList.add("open");
-  reader.setAttribute("aria-hidden", "false");
-  document.body.classList.add("reader-open");
-  try {
-    const response = await fetch(doc.href);
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}`);
-    }
-    const markdown = await response.text();
-    const content = doc.section
-      ? extractMarkdownSection(markdown, doc.section)
-      : markdown;
-    readerBody.innerHTML = renderMarkdown(content, doc.href);
-    readerBody.scrollTop = 0;
-    if (fragment) {
-      const heading = readerBody.querySelector(`[id="${CSS.escape(decodeURIComponent(fragment.slice(1)))}"]`);
-      if (heading) heading.scrollIntoView({ block: "start" });
-    }
-  } catch (error) {
-    readerBody.innerHTML = `<p>${escapeHtml(t("reader.error"))}</p>`;
-  }
+function routeExample() {
+  const item = cases.find(item => "#case/" + item.id === location.hash);
+  if (item) renderCase(item);
+  else if (reader.open) reader.close();
 }
-
-function extractMarkdownSection(markdown, heading) {
-  const lines = markdown.replace(/\r\n/g, "\n").split("\n");
-  const start = lines.findIndex((line) => line.trim() === `## ${heading}`);
-  if (start < 0) {
-    return markdown;
+window.addEventListener("hashchange", routeExample);
+reader.onclose = () => {
+  pendingRead?.abort();
+  if (location.hash.startsWith("#case/")) {
+    if (history.state?.fromExampleLink) history.back();
+    else history.replaceState(null, "", "#cases");
   }
-  const end = lines.findIndex((line, index) =>
-    index > start && /^##\s+/.test(line)
-  );
-  return lines.slice(start, end < 0 ? undefined : end).join("\n");
-}
+};
 
-function closeReader() {
-  reader.classList.remove("open");
-  reader.setAttribute("aria-hidden", "true");
-  document.body.classList.remove("reader-open");
+document.addEventListener("click", event => {
+  const shot = event.target.closest(".shot");
+  if (shot) return enlarge($("img", shot));
+  const close = event.target.closest("[data-close]");
+  if (close) return close.closest("dialog").close();
+  const link = event.target.closest("a[href]");
+  if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || link.hasAttribute("download")) return;
+  if (link.getAttribute("href").startsWith("#case/")) {
+    event.preventDefault();
+    history.pushState({fromExampleLink: true}, "", link.hash);
+    routeExample();
+    return;
+  }
+  const doc = findDocumentByHref(link.href);
+  if (doc) {
+    event.preventDefault();
+    openReader(doc, link.hash);
+  }
+});
+for (const dialog of [reader, lightbox]) {
+  dialog.addEventListener("click", event => {
+    if (event.target !== dialog) return;
+    const rect = dialog.getBoundingClientRect();
+    if (event.clientX < rect.left || event.clientX > rect.right ||
+        event.clientY < rect.top || event.clientY > rect.bottom) dialog.close();
+  });
 }
 
 function renderMarkdown(markdown, sourceHref) {
@@ -725,16 +899,19 @@ function resolveMarkdownHref(href, sourceHref) {
     const target = new URL(href, sourceUrl);
     const docsAt = sourceUrl.pathname.indexOf("/docs/");
     const basePath = sourceUrl.pathname.slice(0, docsAt + 1);
+    if (!["http:", "https:", "mailto:", "file:"].includes(target.protocol)) return "#";
     if (docsAt >= 0 && target.origin === sourceUrl.origin && target.pathname.startsWith(basePath)) {
       const path = target.pathname.slice(basePath.length);
       // Source examples and repository files are not part of the Pages artifact.
-      if (!path.startsWith("docs/") && !path.startsWith("assets/")) {
-        return `https://github.com/sudoevolve/EUI-NEO/blob/main/${path}${target.hash}`;
+      if (/^docs\/(internal|releases)\//.test(path) ||
+          (!path.startsWith("docs/") && !path.startsWith("assets/"))) {
+        const kind = path.endsWith("/") ? "tree" : "blob";
+        return `https://github.com/sudoevolve/EUI-NEO/${kind}/main/${path}${target.hash}`;
       }
     }
     return target.href;
   } catch (error) {
-    return href;
+    return "#";
   }
 }
 
@@ -758,18 +935,6 @@ function escapeHtml(value) {
     "\"": "&quot;",
     "'": "&#039;"
   }[character]));
-}
-
-function renderComponents() {
-  const list = document.querySelector("#componentList");
-  list.innerHTML = "";
-  components.forEach((name, index) => {
-    const item = document.createElement("span");
-    item.className = "component-pill";
-    item.textContent = name;
-    list.appendChild(item);
-    observeReveal(item, "component", index);
-  });
 }
 
 const CONTRIBUTORS_ENDPOINT =
@@ -808,19 +973,20 @@ function renderContributors(list) {
     return;
   }
   if (!list.length) {
-    wrapper.classList.add("is-empty");
+    wrapper.hidden = true;
     return;
   }
   const markup = list
+    .filter(person => /^https:\/\/github\.com\//.test(person.url) && /^https:\/\/avatars\.githubusercontent\.com\//.test(person.avatar))
     .map(
       (person) =>
-        `<a class="contributor" href="${person.url}" target="_blank" rel="noopener">` +
-        `<img src="${person.avatar}" alt="" loading="lazy" width="26" height="26">` +
+        `<a class="contributor" href="${escapeHtml(person.url)}" target="_blank" rel="noopener">` +
+        `<img src="${escapeHtml(person.avatar)}" alt="" loading="lazy" width="26" height="26">` +
         `<span>${escapeHtml(person.login)}</span></a>`
     )
     .join("");
-  // Duplicate the list once so the marquee loop has no visible seam.
-  track.innerHTML = markup + markup;
+  wrapper.hidden = false;
+  track.innerHTML = markup;
 }
 
 async function loadContributors() {
@@ -843,49 +1009,9 @@ async function loadContributors() {
     writeContributorCache(list);
     renderContributors(list);
   } catch (error) {
-    document.querySelector(".footer-contributors")?.classList.add("is-empty");
+    $(".footer-contributors").hidden = true;
   }
 }
-
-document.querySelectorAll(".lang-button").forEach((button) => {
-  button.addEventListener("click", () => setLanguage(button.dataset.lang));
-});
-
-themeButton.addEventListener("click", () => {
-  setTheme(currentTheme === "dark" ? "light" : "dark");
-});
-
-document.querySelectorAll(".start-links a").forEach((link) => {
-  link.addEventListener("click", (event) => {
-    const doc = findDocumentByHref(link.href);
-    if (!doc) {
-      return;
-    }
-    event.preventDefault();
-    openReader(doc, new URL(link.href).hash);
-  });
-});
-
-document.querySelectorAll(".code-copy").forEach((button) => {
-  button.addEventListener("click", async () => {
-    const code = button.parentElement.querySelector("code");
-    if (!code) {
-      return;
-    }
-    try {
-      await copyText(code.textContent);
-      button.textContent = t("start.copied");
-      window.setTimeout(() => {
-        button.textContent = t("start.copy");
-      }, 1400);
-    } catch (error) {
-      button.textContent = t("start.copyFailed");
-      window.setTimeout(() => {
-        button.textContent = t("start.copy");
-      }, 1800);
-    }
-  });
-});
 
 async function copyText(value) {
   if (navigator.clipboard && window.isSecureContext) {
@@ -897,7 +1023,7 @@ async function copyText(value) {
   textarea.setAttribute("readonly", "");
   textarea.style.position = "fixed";
   textarea.style.opacity = "0";
-  document.body.appendChild(textarea);
+  (reader.open ? reader : document.body).appendChild(textarea);
   textarea.select();
   const copied = document.execCommand("copy");
   textarea.remove();
@@ -906,158 +1032,10 @@ async function copyText(value) {
   }
 }
 
-document.querySelectorAll("[data-close-reader]").forEach((node) => {
-  node.addEventListener("click", closeReader);
-});
 
-readerBody.addEventListener("click", (event) => {
-  const link = event.target.closest("a");
-  if (!link) {
-    return;
-  }
-  const doc = findDocumentByHref(link.href);
-  if (doc) {
-    event.preventDefault();
-    openReader(doc, new URL(link.href).hash);
-  }
-});
-
-window.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") {
-    closeReader();
-  }
-});
-
-function updateScrollState() {
-  const max = document.documentElement.scrollHeight - window.innerHeight;
-  const progress = max > 0 ? window.scrollY / max : 0;
-  const breath = (Math.sin(progress * Math.PI * 2.8) + 1) * 0.5;
-  const activeIndex = activeStageIndex();
-
-  progressBar.style.transform = `scaleX(${progress})`;
-  document.documentElement.style.setProperty("--scroll-progress", (0.72 + progress * 0.28).toFixed(4));
-  document.documentElement.style.setProperty("--breath", breath.toFixed(4));
-  document.documentElement.style.setProperty("--stage", String(activeIndex));
-  document.documentElement.style.setProperty("--breath-shift", `${(breath * 10).toFixed(2)}px`);
-  document.documentElement.style.setProperty("--breath-shift-neg", `${(breath * -10).toFixed(2)}px`);
-  document.documentElement.style.setProperty("--breath-small-up", `${(breath * -4).toFixed(2)}px`);
-  document.documentElement.style.setProperty("--breath-small-down", `${(breath * 3).toFixed(2)}px`);
-  document.documentElement.style.setProperty("--breath-scale", (1 + breath * 0.012).toFixed(4));
-  document.documentElement.style.setProperty("--breath-grid-opacity", (0.48 + breath * 0.22).toFixed(4));
-  document.documentElement.style.setProperty("--breath-glow", `${(12 + breath * 20).toFixed(2)}px`);
-  document.documentElement.style.setProperty("--stage-primary-mix", `${(22 + breath * 34).toFixed(2)}%`);
-
-  stageSections.forEach((section, index) => {
-    section.classList.toggle("active-stage", index === activeIndex);
-  });
-  tickingScroll = false;
-}
-
-function requestScrollState() {
-  if (tickingScroll) {
-    return;
-  }
-  tickingScroll = true;
-  window.requestAnimationFrame(updateScrollState);
-}
-
-function activeStageIndex() {
-  const probe = window.innerHeight * 0.42;
-  let bestIndex = 0;
-  let bestDistance = Number.POSITIVE_INFINITY;
-  stageSections.forEach((section, index) => {
-    const rect = section.getBoundingClientRect();
-    const distance = Math.abs(rect.top + rect.height * 0.28 - probe);
-    if (distance < bestDistance) {
-      bestDistance = distance;
-      bestIndex = index;
-    }
-  });
-  return bestIndex;
-}
-
-window.addEventListener("scroll", requestScrollState, { passive: true });
-window.addEventListener("resize", requestScrollState, { passive: true });
-
-window.addEventListener("pointermove", (event) => {
-  const x = (event.clientX / window.innerWidth - 0.5) * 18;
-  const y = (event.clientY / window.innerHeight - 0.5) * 18;
-  document.documentElement.style.setProperty("--mx", `${x}px`);
-  document.documentElement.style.setProperty("--my", `${y}px`);
-}, { passive: true });
-
-const revealObserver = new IntersectionObserver((entries) => {
-  entries.forEach((entry) => {
-    if (entry.isIntersecting) {
-      entry.target.classList.add("revealed");
-    }
-  });
-}, { threshold: 0.14 });
-
-function revealKindForSection(node) {
-  if (node.classList.contains("hero") || node.classList.contains("manifest")) {
-    return "hero";
-  }
-  if (node.classList.contains("doc-search")) {
-    return "docs";
-  }
-  if (node.classList.contains("rendering")) {
-    return "render";
-  }
-  if (node.classList.contains("showcase")) {
-    return "showcase";
-  }
-  if (node.classList.contains("components-band")) {
-    return "components";
-  }
-  if (node.classList.contains("start")) {
-    return "build";
-  }
-  return "hero";
-}
-
-function observeReveal(node, kind = "section", index = 0) {
-  node.classList.add("reveal");
-  node.style.setProperty("--reveal-index", String(Math.min(index, 18)));
-  const revealKind = kind === "section" ? revealKindForSection(node) : kind;
-  node.classList.add(`reveal-stage-${revealKind}`);
-  revealObserver.observe(node);
-}
-
-document.querySelectorAll("main > section").forEach((node, index) => {
-  observeReveal(node, "section", index);
-});
-document.querySelectorAll(".flow-item").forEach((node, index) => {
-  observeReveal(node, "flow", index);
-});
-document.querySelectorAll(".start-step").forEach((node, index) => {
-  observeReveal(node, "code", index);
-});
-
-document.querySelectorAll("[data-start-tab]").forEach((tab) => {
-  tab.addEventListener("click", () => {
-    const selected = tab.dataset.startTab;
-    document.querySelectorAll("[data-start-tab]").forEach((item) => {
-      const active = item === tab;
-      item.classList.toggle("active", active);
-      item.setAttribute("aria-selected", active ? "true" : "false");
-    });
-    document.querySelectorAll("[data-start-panel]").forEach((panel) => {
-      const active = panel.dataset.startPanel === selected;
-      panel.classList.toggle("active", active);
-      panel.hidden = !active;
-    });
-  });
-});
-
-searchInput.addEventListener("input", renderDocs);
-renderComponents();
-setTheme(currentTheme);
-setLanguage(currentLang);
-updateScrollState();
-
-const footerYear = document.querySelector("#footerYear");
-if (footerYear) {
-  footerYear.textContent = String(new Date().getFullYear());
-}
+setupEditor($(".start-layout .editor"), "main.cpp", starter);
+renderLanguage();
+routeExample();
+markSection();
+$("#footerYear").textContent = new Date().getFullYear();
 loadContributors();

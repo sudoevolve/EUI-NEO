@@ -1,6 +1,6 @@
 # EUI-NEO
 
-> EUI-NEO is a lightweight C++17 desktop UI framework. It provides a declarative UI DSL, retained rendering, built-in controls, and GLFW or SDL2 window backends with OpenGL or Vulkan rendering. These docs describe the current source tree; check release tags when targeting a published SDK.
+> EUI-NEO is a lightweight, open-source C++17 desktop UI framework for Windows, macOS and Linux, licensed under Apache 2.0. It integrates with CMake without requiring Qt or the Flutter SDK. The default build uses GLFW and OpenGL. SDL2 and Vulkan are build-time options.
 
 Use this file as the starting point when answering questions or generating EUI-NEO applications. Prefer the public facade and current examples over inferred APIs.
 
@@ -22,7 +22,7 @@ For a normal application:
 4. Define `const DslAppConfig& dslAppConfig()` and `void compose(eui::Ui&, const eui::Screen&)`.
 5. Create the executable and call `eui_neo_configure_app(target)`. Do not add a framework app-main source manually.
 6. Compose structure with `ui.row`, `ui.column`, `ui.stack`, and `ui.flow`; use `components::*` for standard controls.
-7. Give every element a stable, unique ID and finish every builder with `.build()`.
+7. Give every element a stable, unique ID. Temporary component builders build at the end of the statement. Use `.build()` for immediate construction or `.cancel()` to skip construction.
 
 Minimal source-tree integration:
 
@@ -104,6 +104,8 @@ Keep `add_executable(...)` and `eui_neo_configure_app(...)` unchanged. Configure
 - Controlled values: pass the current value to a component and update owner state in `onChange`, or use `eui::Signal<T>` with the component's `bind(...)` method when supported.
 - Animation: create a short `eui::Transition`, pass it with `.transition(...)`, and select animated properties with `.animate(...)` when required.
 - Multiple windows: use `app::openWindow(DslWindowConfig, composeFn)`.
+- The layout inspector is off by default. Set `.layoutInspector(true)` on each window configuration that should handle F12.
+- The [website examples](https://sudoevolve.github.io/EUI-NEO/#cases) pair native screenshots with C++ source and build commands.
 
 Composition is declarative. Do not create backend drawing objects in UI code, and do not poll GLFW or SDL input from a component.
 

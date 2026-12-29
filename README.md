@@ -20,7 +20,7 @@
   <a href="https://sudoevolve.github.io/EUI-NEO/">Website</a>
 </p>
 
-EUI-NEO is a cross-platform C++17 framework for native desktop UIs. It provides a declarative DSL and reusable components. Each build selects one window backend, GLFW or SDL2, and one renderer, OpenGL or Vulkan.
+EUI-NEO is a lightweight, open-source C++17 desktop UI framework for Windows, macOS, and Linux. Add it to an existing CMake project without installing Qt or the Flutter SDK. Tables, charts, and menus come built in. The default build uses GLFW and OpenGL, with SDL2 and Vulkan available as build-time options.
 
 ## Preview
 

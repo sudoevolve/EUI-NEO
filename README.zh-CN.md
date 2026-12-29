@@ -22,7 +22,7 @@
   <a href="https://atomgit.com/sudoevolve/EUI-NEO">AtomGit镜像</a>
 </p>
 
-EUI-NEO 是面向原生桌面 UI 的跨平台 C++17 框架，提供声明式 DSL 和可复用组件。每个构建配置选择一个窗口后端（GLFW 或 SDL2）和一个渲染后端（OpenGL 或 Vulkan）。
+EUI-NEO 是一款轻量、开源的跨平台 C++17 桌面 UI 框架，支持 Windows、macOS 和 Linux。用 CMake 即可接入现有工程，无需安装 Qt 或 Flutter SDK。表格、图表、菜单等控件内置，默认使用 GLFW 和 OpenGL，构建时可选 SDL2 和 Vulkan。
 
 ## 预览
 

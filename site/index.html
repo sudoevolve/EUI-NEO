@@ -3,278 +3,202 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="dark light">
-  <title>EUI-NEO · C++17 UI Framework</title>
-  <meta name="description" content="跨平台 C++17 UI 框架，支持 GLFW/SDL2 与 OpenGL/Vulkan。">
+  <meta name="color-scheme" content="light dark">
+  <title>EUI-NEO · 轻量跨平台 C++17 UI 框架</title>
+  <meta name="description" content="EUI-NEO 是基于 Apache 2.0 开源的轻量跨平台 C++17 UI 框架。通过 CMake 接入 Windows、macOS 和 Linux 桌面项目，无需安装 Qt 或 Flutter SDK。">
   <link rel="icon" href="../assets/icon.svg">
   <link rel="alternate" type="text/plain" href="./llms.txt" title="EUI-NEO LLM documentation">
+  <script>
+    try {
+      if (localStorage.getItem("eui-site-theme") === "dark") document.documentElement.dataset.theme = "dark";
+    } catch {}
+  </script>
   <link rel="stylesheet" href="./styles.css">
+  <script defer src="./cases.js"></script>
+  <script defer src="./app.js"></script>
 </head>
-<body>
-  <div class="progress-bar" id="progressBar" aria-hidden="true"></div>
-  <div class="shell">
-    <header class="topbar">
-      <a class="brand" href="#top" aria-label="EUI-NEO">
-        <img src="../assets/icon.svg" alt="">
-        <span>EUI-NEO</span>
-      </a>
-      <nav class="nav" aria-label="Primary">
-        <a href="#start" data-i18n="nav.start">开始</a>
+<body id="top">
+  <svg class="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+    <symbol id="next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="up-right" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+    <symbol id="braces" viewBox="0 0 24 24"><path d="m7 6-6 6 6 6m10-12 6 6-6 6M14 3l-4 18"/></symbol>
+    <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+    <symbol id="moon" viewBox="0 0 24 24"><path d="M21 14a9.25 9.25 0 1 1-11-11 8 8 0 0 0 11 11Z"/></symbol>
+    <symbol id="lang" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4" ry="9.5"/><path d="M3 12h18"/></symbol>
+    <symbol id="github" viewBox="0 0 16 16"><path stroke="none" fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38v-1.49c-2.23.48-2.69-1.08-2.69-1.08-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.22.83 1.22.83.71 1.23 1.87.87 2.33.67.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82a7.65 7.65 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.32c0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></symbol>
+    <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16a2 2 0 0 1-1-2V5c0-1 .8-2 2-2h9a2 2 0 0 1 2 2"/></symbol>
+    <symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
+    <symbol id="search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+    <symbol id="menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
+  </svg>
+
+  <header class="topbar">
+    <div class="wrap bar">
+      <a class="brand" href="#top"><img src="../assets/icon.svg" width="34" height="34" alt="">EUI-NEO</a>
+      <nav id="nav" aria-label="Primary">
+        <a href="#top" data-i18n="nav.home">概览</a>
+        <a href="#cases" data-i18n="nav.cases">案例</a>
+        <a href="#start" data-i18n="nav.start">快速开始</a>
         <a href="#components" data-i18n="nav.components">组件</a>
         <a href="#docs" data-i18n="nav.docs">文档</a>
         <a href="#rendering" data-i18n="nav.rendering">渲染</a>
       </nav>
-      <div class="language" aria-label="Language">
-        <button class="theme-button" id="themeButton" type="button" aria-label="Toggle theme">◐</button>
-        <button class="lang-button active" type="button" data-lang="zh">中</button>
-        <button class="lang-button" type="button" data-lang="en">EN</button>
+      <div class="tools">
+        <button id="langButton" type="button"><svg class="icon" aria-hidden="true"><use href="#lang"/></svg><span>EN</span></button>
+        <button class="icon-button" id="themeButton" type="button"><svg class="icon" aria-hidden="true"><use href="#moon"/></svg></button>
+        <a class="github" href="https://github.com/sudoevolve/EUI-NEO" target="_blank" rel="noopener" aria-label="GitHub"><svg class="icon" aria-hidden="true"><use href="#github"/></svg><span>GitHub</span></a>
+        <button id="menuButton" class="icon-button" type="button" aria-controls="nav" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#menu"/></svg></button>
       </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="wrap hero-layout">
+        <div class="intro">
+          <div class="release">
+            <a class="version" href="https://github.com/sudoevolve/EUI-NEO/releases/tag/v0.6.9" target="_blank" rel="noopener">
+              <i></i><span>v0.6.9</span><svg class="icon" aria-hidden="true"><use href="#next"/></svg>
+            </a>
+            <a href="https://github.com/sudoevolve/EUI-NEO/blob/main/LICENSE" data-i18n="hero.license">Apache 2.0 开源</a>
+          </div>
+          <h1>EUI<span>-</span>NEO</h1>
+          <h2 data-i18n="hero.title">轻量跨平台 C++17 UI 框架</h2>
+          <p data-i18n="hero.lede">用 CMake 接入，无需安装 Qt 或 Flutter SDK。内置表格、图表、菜单等桌面控件，开箱即用。</p>
+          <div class="actions">
+            <a class="action primary" href="#start"><span data-i18n="nav.start">快速开始</span><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>
+            <a class="action" href="#cases"><svg class="icon" aria-hidden="true"><use href="#braces"/></svg><span data-i18n="hero.browse">浏览案例</span></a>
+          </div>
+          <div class="platforms" aria-label="Windows, macOS, Linux">
+            <span><svg class="icon" aria-hidden="true" viewBox="0 0 20 20"><path d="M1 3.5 8.3 2.4V9H1zm8.4-1.3L19 1v8H9.4zM1 10.2h7.3v6.9L1 16zm8.4 0H19V19l-9.6-1.6z"/></svg>Windows</span>
+            <span><svg class="icon" aria-hidden="true" viewBox="0 0 20 20"><path d="M14 0c.2 1.4-.5 2.7-1.2 3.5-.9.9-1.9 1.5-3.2 1.4-.1-1.3.5-2.5 1.3-3.3A5 5 0 0 1 14 0Zm3.8 6.9c-3.5 2.2-2.7 6.4.6 7.6-.5 1.5-2.3 5.1-4.2 5.1-1.4.1-1.8-.9-3.7-.9-1.8 0-2.5.9-3.7.9C4.6 19.6 1.6 14 1.6 10.7c0-3.1 2.2-5.6 5-5.6 1.4 0 2.6 1 3.7 1 1.1 0 2.4-1.1 4.1-1.1 1.5 0 2.7.7 3.4 1.9Z"/></svg>macOS</span>
+            <span><svg class="icon" aria-hidden="true" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 0c-3 0-4 2.4-4 6 0 3-4 6-4 10l2-1c-1 1-3 3-2 4l4 1 2-1h4l2 1 4-1c1-1-1-3-2-4l2 1c0-4-4-7-4-10 0-3.6-1-6-4-6Zm-1.8 3.7c-.9 0-1.2 1.6-.8 2.4l1.9-.7c.1-.9-.3-1.7-1.1-1.7Zm3.6 0c.9 0 1.2 1.6.8 2.4l-1.9-.7c-.1-.9.3-1.7 1.1-1.7ZM7.4 7l2.6 1.4L12.6 7 10 6Zm.8 1.6c-.8 2.7-5.3 7.7.1 9a7.6 7.6 0 0 0 3.4 0c5.4-1.3.9-6.3.1-9L10 9.5Z"/></svg>Linux</span>
+          </div>
+        </div>
+
+        <figure class="gallery-preview">
+          <figcaption>
+            <a href="https://github.com/sudoevolve/EUI-NEO/tree/v0.6.9/apps/gallery" data-label="gallery.source">EUI Gallery<svg class="icon" aria-hidden="true"><use href="#up-right"/></svg></a>
+            <div class="gallery-modes" role="group" aria-label="EUI Gallery">
+              <button type="button" data-mode="light" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#sun"/></svg><span data-i18n="gallery.day">日间</span></button>
+              <button type="button" data-mode="dark" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#moon"/></svg><span data-i18n="gallery.night">夜间</span></button>
+            </div>
+            <button type="button" class="icon-button" id="expandGallery" data-label="expand"><svg class="icon" aria-hidden="true"><use href="#expand"/></svg></button>
+          </figcaption>
+          <button class="shot" type="button" data-label="expand">
+            <img id="gallery" width="1770" height="1188" fetchpriority="high" src="./gallery-light.png" alt="EUI Gallery · 日间">
+          </button>
+        </figure>
+      </div>
+    </section>
+
+    <section id="cases" class="section wrap">
+      <div class="section-heading">
+        <h2 data-i18n="cases.title">实战案例</h2>
+        <div class="filters" id="caseFilters" role="group" aria-label="Examples"></div>
+      </div>
+      <div class="case-grid" id="caseList"></div>
+      <button type="button" class="action more" id="moreCases" aria-controls="caseList" aria-expanded="false"></button>
+    </section>
+
+    <section id="start" class="band">
+      <div class="wrap section start-layout">
+        <div class="start-intro">
+          <h2 data-i18n="nav.start">快速开始</h2>
+          <p data-i18n="start.lede">用 CMake 的 FetchContent 接入源码。eui_neo_configure_app() 负责添加窗口入口、链接库并部署运行资源。</p>
+          <ol>
+            <li data-i18n="start.prep"></li>
+            <li data-i18n="start.files"></li>
+            <li data-i18n="start.run"></li>
+          </ol>
+          <div class="links">
+            <a href="../docs/development/build-and-release.md#编译器要求"><span data-i18n="start.deps">平台依赖</span><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>
+            <a href="../docs/guides/integration.md"><span data-i18n="start.guide">集成指南</span><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>
+          </div>
+        </div>
+        <div class="editor">
+          <div class="editor-head">
+            <div class="tabs" role="group" aria-label="Files">
+              <button type="button" data-file="cpp" aria-pressed="true">main.cpp</button>
+              <button type="button" data-file="cmake" aria-pressed="false">CMakeLists.txt</button>
+              <button type="button" data-file="build" aria-pressed="false" data-i18n="build">构建</button>
+            </div>
+            <button type="button" class="code-copy"></button>
+          </div>
+          <pre tabindex="0"><code id="quickCode"></code></pre>
+        </div>
+      </div>
+    </section>
+
+    <section id="components" class="wrap section">
+      <div class="section-heading">
+        <h2 data-i18n="nav.components">组件</h2>
+        <a class="inline-link" href="../docs/guides/components.md"><span data-i18n="component.ref">组件指南</span><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>
+      </div>
+      <div class="component-layout">
+        <div id="componentList"></div>
+        <figure class="showcase">
+          <button class="shot" type="button" data-label="expand"><img id="clock" loading="lazy" width="1502" height="1046" src="../docs/assets/images/example-1.jpg" alt="TimeSpot"></button>
+          <figcaption><span data-i18n="clock">TimeSpot · 世界时钟</span>
+            <a class="inline-link" href="https://github.com/sudoevolve/EUI-NEO/tree/v0.6.9/apps/clock" data-i18n="clock.source">查看源码</a>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="band" id="docs">
+      <div class="section wrap">
+        <div class="section-heading">
+          <h2 data-i18n="nav.docs">文档</h2>
+          <label class="search-box"><svg class="icon" aria-hidden="true"><use href="#search"/></svg><input id="docSearch" type="search" autocomplete="off"></label>
+        </div>
+        <div class="docs-layout">
+          <div class="doc-filters" id="docFilters" role="group" aria-label="Document filters"></div>
+          <div class="docs-grid" id="docsGrid" aria-live="polite"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section wrap" id="rendering">
+      <div class="section-heading">
+        <h2 data-i18n="rendering.title">渲染流程</h2>
+        <a class="inline-link" href="../docs/architecture/rendering.md"><span data-i18n="rendering.guide">渲染架构</span><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>
+      </div>
+      <div class="flow">
+        <div><h3>01　reactiveContent</h3><p data-i18n="flow.compose"></p></div>
+        <div><h3>02　Retained Layers</h3><p data-i18n="flow.dirty"></p></div>
+        <div><h3>03　Backends</h3><p data-i18n="flow.backend"></p></div>
+      </div>
+    </section>
+  </main>
+  <footer class="band">
+    <div class="wrap">
+      <div class="footer-contributors" hidden>
+        <p data-i18n="contributors">贡献者</p><div id="contributorTrack"></div>
+      </div>
+      <div class="footer-links">
+        <span>© <span id="footerYear"></span> <a href="https://github.com/sudoevolve">sudoevolve</a> · Apache License 2.0</span>
+        <div class="links">
+          <a href="./llms.txt">llms.txt</a>
+          <a href="https://qm.qq.com/q/vEKvyhA9he" target="_blank" rel="noopener" data-i18n="qq">加入 QQ 群</a>
+          <a href="https://github.com/sudoevolve/EUI-NEO/releases" data-i18n="releases">版本发布</a>
+          <a href="https://github.com/sudoevolve/EUI-NEO">GitHub</a>
+        </div>
+      </div>
+    </div>
+  </footer>
+  <dialog id="docReader" aria-labelledby="readerTitle">
+    <header class="reader-header">
+      <div><small id="readerCategory"></small><h2 id="readerTitle"></h2></div>
+      <button class="icon-button" type="button" data-close data-label="close" autofocus><svg class="icon" aria-hidden="true"><use href="#close"/></svg></button>
     </header>
-
-    <main id="top">
-      <section class="hero">
-        <div class="hero-layout">
-          <div class="hero-copy">
-            <p class="eyebrow" data-i18n="hero.eyebrow">C++17 · OpenGL / Vulkan · GLFW / SDL2</p>
-            <h1 data-i18n="hero.title">EUI-NEO</h1>
-            <p class="hero-lede" data-i18n="hero.lede">跨平台 C++17 UI 框架。</p>
-            <div class="hero-actions">
-              <a class="primary-action" href="#start" data-i18n="hero.start">开始接入</a>
-              <a class="secondary-action" href="https://github.com/sudoevolve/EUI-NEO" data-i18n="hero.github">GitHub</a>
-              <a class="secondary-action" href="https://qm.qq.com/q/vEKvyhA9he" target="_blank" rel="noopener" data-i18n="hero.qq">加入 QQ 群</a>
-            </div>
-          </div>
-          <div class="hero-preview" aria-hidden="true">
-            <div class="preview-bar">
-              <span></span>
-              <span></span>
-              <span></span>
-            </div>
-            <img class="preview-image preview-image-light" src="../docs/assets/images/screenshot-1.jpg" alt="">
-            <img class="preview-image preview-image-dark" src="../docs/assets/images/screenshot-2.jpg" alt="">
-          </div>
-        </div>
-        <div class="hero-stats" aria-label="Highlights">
-          <div>
-            <strong>2</strong>
-            <span data-i18n="stats.window">窗口后端</span>
-          </div>
-          <div>
-            <strong>2</strong>
-            <span data-i18n="stats.render">渲染后端</span>
-          </div>
-          <div>
-            <strong>30+</strong>
-            <span data-i18n="stats.components">组件</span>
-          </div>
-        </div>
-        <a class="scroll-cue" href="#start" data-i18n="hero.scroll">开始接入</a>
-      </section>
-
-      <section class="manifest">
-        <div class="manifest-copy">
-          <h2 data-i18n="why.title">功能</h2>
-        </div>
-        <div class="why-grid" aria-label="EUI-NEO advantages">
-          <div class="why-item">
-            <span>01</span>
-            <h3 data-i18n="why.performance.title">按需渲染</h3>
-            <p data-i18n="why.performance.text">空闲时等待事件，脏区与图层缓存减少重绘。</p>
-          </div>
-          <div class="why-item">
-            <span>02</span>
-            <h3 data-i18n="why.backends.title">后端可选</h3>
-            <p data-i18n="why.backends.text">窗口与渲染后端可独立选择。</p>
-          </div>
-          <div class="why-item">
-            <span>03</span>
-            <h3 data-i18n="why.cpp.title">C++ 直写</h3>
-            <p data-i18n="why.cpp.text">用 C++ 声明界面和状态。</p>
-          </div>
-          <div class="why-item">
-            <span>04</span>
-            <h3 data-i18n="why.components.title">数据与交互</h3>
-            <p data-i18n="why.components.text">表格排序与筛选、曲线降采样、键盘导航。</p>
-          </div>
-        </div>
-      </section>
-
-      <section class="start" id="start">
-        <div class="section-heading">
-          <h2 data-i18n="start.title">快速开始</h2>
-        </div>
-        <div class="start-steps">
-          <article class="start-step">
-            <span>01</span>
-            <h3 data-i18n="start.cmake">CMakeLists.txt</h3>
-            <div class="code-block">
-              <button class="code-copy" type="button" data-i18n="start.copy">复制</button>
-            <pre><code>cmake_minimum_required(VERSION 3.14)
-project(my_app LANGUAGES C CXX)
-
-set(CMAKE_CXX_STANDARD 17)
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
-
-include(FetchContent)
-
-set(eui_neo_repository "https://github.com/sudoevolve/EUI-NEO.git")
-execute_process(
-  COMMAND git ls-remote ${eui_neo_repository} HEAD
-  RESULT_VARIABLE eui_neo_github_status
-  OUTPUT_QUIET ERROR_QUIET
-  TIMEOUT 8
-)
-if(NOT eui_neo_github_status EQUAL 0)
-  set(eui_neo_repository "https://atomgit.com/sudoevolve/EUI-NEO.git")
-endif()
-
-FetchContent_Declare(eui_neo
-  GIT_REPOSITORY ${eui_neo_repository}
-  GIT_TAG main
-  GIT_SHALLOW TRUE
-)
-FetchContent_MakeAvailable(eui_neo)
-
-add_executable(my_app main.cpp)
-eui_neo_configure_app(my_app)</code></pre>
-            </div>
-          </article>
-          <article class="start-step">
-            <span>02</span>
-            <h3 data-i18n="start.app">main.cpp</h3>
-            <div class="code-block">
-              <button class="code-copy" type="button" data-i18n="start.copy">复制</button>
-              <pre><code>#include "eui_neo.h"
-
-#include &lt;iostream&gt;
-
-namespace app {
-const DslAppConfig&amp; dslAppConfig() {
-    static const DslAppConfig config = DslAppConfig{}
-        .title("Hello EUI-NEO")
-        .windowSize(800, 520);
-    return config;
-}
-
-void compose(eui::Ui&amp; ui, const eui::Screen&amp; screen) {
-    ui.column("root")
-        .size(screen.width, screen.height)
-        .padding(32.0f)
-        .gap(18.0f)
-        .content([&amp;] {
-            ui.text("title")
-                .text("Hello, EUI-NEO!")
-                .fontSize(32.0f)
-                .build();
-
-            components::button(ui, "button")
-                .text("Click me")
-                .onClick([] {
-                    std::cout &lt;&lt; "Button clicked" &lt;&lt; std::endl;
-                })
-                .build();
-        })
-        .build();
-}
-}</code></pre>
-            </div>
-          </article>
-          <article class="start-step">
-            <span>03</span>
-            <h3 data-i18n="start.build">bash</h3>
-            <div class="code-block">
-              <button class="code-copy" type="button" data-i18n="start.copy">复制</button>
-              <pre><code>cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build --config Release --parallel
-
-# Windows: .\build\Release\my_app.exe
-# Linux/macOS: ./build/my_app</code></pre>
-            </div>
-          </article>
-        </div>
-        <div class="start-links">
-          <a class="secondary-action" href="../docs/guides/integration.md" data-i18n="start.guide">集成指南</a>
-        </div>
-      </section>
-
-      <section class="components-band" id="components">
-        <div>
-          <h2 data-i18n="components.title">组件</h2>
-        </div>
-        <div class="component-list" id="componentList"></div>
-      </section>
-
-      <section class="showcase" aria-label="Gallery">
-        <img src="../docs/assets/images/example-1.jpg" alt="EUI-NEO example interface">
-        <img src="../docs/assets/images/example-2.jpg" alt="EUI-NEO example interface">
-      </section>
-
-      <section class="doc-search" id="docs">
-        <div class="section-heading split-heading">
-          <div>
-            <h2 data-i18n="docs.title">文档</h2>
-          </div>
-          <p data-i18n="docs.lede">文档对应当前源码，发布版本见 Releases。</p>
-        </div>
-        <div class="search-panel">
-          <label class="search-box">
-            <span data-i18n="docs.searchLabel">搜索</span>
-            <input id="docSearch" type="search" autocomplete="off" data-i18n-placeholder="docs.searchPlaceholder" placeholder="标题或关键词">
-          </label>
-          <div class="filters" id="docFilters" aria-label="Document filters"></div>
-        </div>
-        <div class="docs-grid docs-index" id="docsGrid"></div>
-      </section>
-
-      <section class="rendering" id="rendering">
-        <div class="section-heading">
-          <h2 data-i18n="rendering.title">渲染</h2>
-        </div>
-        <div class="render-flow">
-          <div class="flow-item">
-            <span>01</span>
-            <h3 data-i18n="flow.compose.title">Compose</h3>
-            <p data-i18n="flow.compose.text">构建 UI 树，计算布局并派发交互。</p>
-          </div>
-          <div class="flow-item">
-            <span>02</span>
-            <h3 data-i18n="flow.dirty.title">Dirty Rect</h3>
-            <p data-i18n="flow.dirty.text">合并变化区域，重绘受影响的内容。</p>
-          </div>
-          <div class="flow-item">
-            <span>03</span>
-            <h3 data-i18n="flow.backend.title">Backend</h3>
-            <p data-i18n="flow.backend.text">OpenGL / Vulkan 管理 GPU 资源与绘制。</p>
-          </div>
-        </div>
-      </section>
-    </main>
-
-    <footer class="site-footer">
-      <div class="footer-contributors">
-        <p class="footer-label" data-i18n="footer.contributors">贡献者</p>
-        <div class="contributor-marquee" id="contributorMarquee" aria-label="Contributors">
-          <div class="contributor-track" id="contributorTrack"></div>
-        </div>
-      </div>
-      <p class="footer-copyright">© <span id="footerYear"></span> <a href="https://github.com/sudoevolve" target="_blank" rel="noopener">sudoevolve</a><span data-i18n="footer.rights"> · Apache License 2.0</span></p>
-    </footer>
-  </div>
-
-  <aside class="doc-reader" id="docReader" aria-hidden="true">
-    <div class="reader-backdrop" data-close-reader></div>
-    <article class="reader-panel">
-      <header class="reader-header">
-        <div>
-          <p class="reader-kicker" id="readerCategory">Docs</p>
-          <h2 id="readerTitle">Document</h2>
-        </div>
-        <button class="reader-close" type="button" data-close-reader aria-label="Close">×</button>
-      </header>
-      <div class="reader-body markdown-body" id="readerBody"></div>
-    </article>
-  </aside>
-
-  <script src="./app.js"></script>
+    <div id="readerBody" class="reader-body"></div>
+  </dialog>
+  <dialog id="lightbox" aria-label="Preview">
+    <button type="button" class="icon-button" data-close data-label="close" autofocus><svg class="icon" aria-hidden="true"><use href="#close"/></svg></button>
+    <img alt="">
+  </dialog>
 </body>
 </html>
